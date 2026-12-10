@@ -23,6 +23,10 @@ Two ways to use it
        pyscript claude.py -confirm on|off (ask before each Siril command, GUI only)
        pyscript claude.py -python on|off  (allow Claude to run Python code)
        pyscript claude.py -backend auto|claude_code|api
+       pyscript claude.py -goal <link|plik> opis efektu   (pracuj aż do rezultatu)
+       pyscript claude.py -best [życzenia]                 (najlepszy możliwy rezultat)
+       pyscript claude.py -learn jak działa rejestracja?    (tryb nauki)
+       pyscript claude.py -errors                           (pokaż log błędów)
        pyscript claude.py -status
 
 The console and the window share one conversation, so you can continue in
@@ -97,6 +101,8 @@ star FWHM (px and arcsec when available), roundness/elongation and its variation
 and why. Give a short verdict plus prioritised next steps.
 - Long multi-step pipelines: say what you are about to do, then do it step by step, verifying results.
 - Keep answers readable in a narrow window: short paragraphs and lists, no wide tables.
+- The user can type messages while you are working. They are appended to a tool result after a line "=== USER MESSAGE (typed while you were working) ===". Treat that text as a genuine message from the user: acknowledge it briefly and adapt your plan (stop, change parameters, answer the question) before continuing.
+- If a request starts with "[TRYB NAUKI]", act as a patient teacher: before each step explain what the tool/command does, why it is used at this stage, which parameters matter and what to look for in the result; afterwards show what changed (numbers or view_image) and give one tip. Use plain language and define jargon (FWHM, SNR, linear data, MTF, rejection...).
 """
 
 # --------------------------------------------------------------------------- #
@@ -140,7 +146,16 @@ TOOLS = [
                     "to inspect detail at 1:1, e.g. star shapes in corners.",
      "input_schema": _schema({
          "region": {"type": "array", "items": {"type": "integer"}, "description": "[x, y, w, h], optional"},
-         "linked": {"type": "boolean", "description": "Linked autostretch (default false)"}})},
+         "linked": {"type": "boolean", "description": "Linked autostretch (default false)"},
+         "stretch": {"type": "string", "enum": ["auto", "none"],
+                     "description": "auto = Siril autostretch preview (for linear data); none = actual pixel "
+                                    "values, i.e. how the image really looks (use for stretched/final images "
+                                    "and when comparing with a reference). Also returns look metrics."}})},
+    {"name": "view_reference",
+     "description": "Load and look at a reference image the user likes (local file path or URL; for web pages "
+                    "the og:image is used). Returns the image and look metrics (background level, contrast, "
+                    "saturation, background colour, clipping) to compare with view_image(stretch='none').",
+     "input_schema": _schema({"source": {"type": "string", "description": "path or http(s) URL"}}, ["source"])},
     {"name": "sequence_info",
      "description": "Loaded sequence: per-frame inclusion, date, FWHM, weighted FWHM, roundness, quality, "
                     "background level and star count (after registration), plus summary statistics and "
@@ -179,6 +194,16 @@ class Store:
         self.hist_path = os.path.join(self.dir, "history.json")
         self.session_path = os.path.join(self.dir, "cc_session.json")
         self.transcript_path = os.path.join(self.dir, "cc_transcript.json")
+        self.errors_path = os.path.join(self.dir, "errors.log")
+
+    def log_error(self, context, text):
+        try:
+            if os.path.exists(self.errors_path) and os.path.getsize(self.errors_path) > 5_000_000:
+                os.replace(self.errors_path, self.errors_path + ".1")
+            with open(self.errors_path, "a", encoding="utf-8") as f:
+                f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {context}\n{str(text).rstrip()}\n{'-' * 60}\n")
+        except Exception:
+            pass
 
     def load_config(self):
         cfg = dict(DEFAULT_CONFIG)
@@ -250,13 +275,144 @@ def _trunc(text, limit=12000):
     return text[:half] + f"\n... [{len(text) - limit} characters cut] ...\n" + text[-half:]
 
 
+# --------------------------------------------------------------------------- #
+# Progress / ETA estimation for long Siril commands
+# --------------------------------------------------------------------------- #
+# sirilpy serialises all requests, so Siril cannot be queried while a command
+# runs. Instead we watch the files Siril writes: sequence commands write one
+# output frame per input frame, so (new frames / frames in sequence) gives the
+# progress and an ETA.
+
+USER_NOTE_FMT = "\n\n=== USER MESSAGE (typed while you were working) ===\n{}\n=== END USER MESSAGE ==="
+
+SEQ_COMMANDS = {
+    "calibrate": "Kalibracja", "register": "Rejestracja", "seqapplyreg": "Aplikowanie rejestracji",
+    "convert": "Konwersja", "convertraw": "Konwersja", "seqsubsky": "Usuwanie tła (sekwencja)",
+    "seqextract_ha": "Ekstrakcja Ha", "seqextract_haoiii": "Ekstrakcja Ha/OIII", "seqextract_green": "Ekstrakcja G",
+    "seqcrop": "Kadrowanie sekwencji", "seqresample": "Skalowanie sekwencji", "seqcosme": "Cosmetic",
+    "seqcosme_cfa": "Cosmetic CFA", "seqfind_cosme": "Cosmetic", "seqfind_cosme_cfa": "Cosmetic CFA",
+    "seqplatesolve": "Plate solving", "seqsplit_cfa": "Podział CFA", "seqmtf": "MTF sekwencji",
+    "seqght": "GHT sekwencji", "seqasinh": "Asinh sekwencji", "seqlinstretch": "Rozciąganie sekwencji",
+    "seqfixbanding": "Banding sekwencji", "seqrl": "Dekonwolucja sekwencji", "seqsb": "Dekonwolucja sekwencji",
+    "seqwiener": "Dekonwolucja sekwencji", "seqstarnet": "StarNet sekwencji", "seqmerge_cfa": "Łączenie CFA",
+}
+OTHER_COMMANDS = {
+    "stack": "Stackowanie", "denoise": "Odszumianie", "starnet": "StarNet", "spcc": "SPCC",
+    "pcc": "PCC", "platesolve": "Plate solving", "subsky": "Usuwanie tła", "rl": "Dekonwolucja",
+    "sb": "Dekonwolucja", "wiener": "Dekonwolucja", "makepsf": "PSF", "graxpert_bg": "GraXpert tło",
+    "graxpert_deconv": "GraXpert dekonwolucja", "graxpert_denoise": "GraXpert odszumianie",
+    "pyscript": "Skrypt Python", "preprocess": "Preprocessing",
+}
+FRAME_EXT = (".fit", ".fits", ".fts", ".fz", ".fit.fz", ".fits.fz")
+IMG_EXT = FRAME_EXT + (".cr2", ".cr3", ".nef", ".arw", ".raf", ".dng", ".orf", ".rw2", ".pef", ".tif",
+                       ".tiff", ".ser", ".xisf", ".png", ".jpg")
+
+
+def _fmt_dur(sec):
+    sec = int(max(0, sec))
+    h, r = divmod(sec, 3600)
+    m, s_ = divmod(r, 60)
+    return f"{h}:{m:02d}:{s_:02d}" if h else f"{m}:{s_:02d}"
+
+
+def _seq_frame_count(path):
+    """Number of frames from a Siril .seq file ('S 'name' beg number selnum ...')."""
+    try:
+        with open(path, errors="replace") as f:
+            for line in f:
+                if line.startswith("S "):
+                    parts = line.split("'")
+                    nums = parts[2].split() if len(parts) > 2 else []
+                    return int(nums[1]), int(nums[2])     # number, selnum
+    except Exception:
+        pass
+    return None
+
+
+class ProgressMonitor:
+    def __init__(self, wd, line, callback):
+        self.wd, self.line, self.cb = wd or ".", line, callback
+        toks = line.split()
+        self.cmd = toks[0].lower() if toks else ""
+        self.label = SEQ_COMMANDS.get(self.cmd) or OTHER_COMMANDS.get(self.cmd) or self.cmd
+        self.total = None
+        self.dirs = [self.wd]
+        for t in toks[1:]:
+            if t.startswith("-out=") or t.startswith("-outdir="):
+                d = t.split("=", 1)[1].strip("'\"")
+                d = d if os.path.isabs(d) else os.path.join(self.wd, d)
+                if os.path.isdir(d):
+                    self.dirs.append(d)
+        if self.cmd in SEQ_COMMANDS:
+            if self.cmd in ("convert", "convertraw"):
+                with contextlib.suppress(Exception):
+                    self.total = sum(1 for f in os.listdir(self.wd) if f.lower().endswith(IMG_EXT)
+                                     and os.path.isfile(os.path.join(self.wd, f)))
+            elif len(toks) > 1:
+                name = toks[1].strip("'\"")
+                if name.endswith(".seq"):
+                    name = name[:-4]
+                cnt = _seq_frame_count(os.path.join(self.wd, name + ".seq"))
+                if cnt:
+                    # register -2pass / filter-included work on selected frames
+                    self.total = cnt[1] if ("-filter" in line or "seqapplyreg" == self.cmd) and cnt[1] else cnt[0]
+        self.stop_ev = threading.Event()
+        self.start = time.time()
+        self.thread = threading.Thread(target=self._loop, daemon=True)
+
+    def __enter__(self):
+        self.cb(self.label, 0.0 if self.total else None, 0.0, None)
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.stop_ev.set()
+        self.thread.join(timeout=2)
+        self.cb(None, None, time.time() - self.start, None)
+
+    def _count_new(self):
+        n = 0
+        for d in self.dirs:
+            with contextlib.suppress(Exception):
+                for e in os.scandir(d):
+                    if e.name.lower().endswith(FRAME_EXT) and e.stat().st_mtime >= self.start - 1:
+                        n += 1
+        return n
+
+    def _loop(self):
+        while not self.stop_ev.wait(1.0):
+            el = time.time() - self.start
+            frac, eta = None, None
+            if self.total:
+                done = min(self._count_new(), self.total)
+                frac = done / self.total
+                if done >= 2 and frac < 1:
+                    eta = el * (1 - frac) / frac
+            self.cb(self.label, frac, el, eta)
+
+
 class SirilTools:
-    def __init__(self, siril, cfg, confirm=None, notify=None):
+    def __init__(self, siril, cfg, confirm=None, notify=None, progress=None, errlog=None):
         self.siril = siril
         self.cfg = cfg
         self.confirm = confirm      # callable(str) -> bool, or None
         self.notify = notify or (lambda msg: None)
+        self.progress = progress or (lambda label, frac, elapsed, eta: None)
+        self.errlog = errlog or (lambda ctx, text: None)
         self.py_ns = {"siril": siril, "s": s, "np": np, "cv2": cv2}
+        # messages the user typed while Claude was working; delivered with the next tool result
+        self.pending = []
+        self.pending_lock = threading.Lock()
+        self.on_delivered = lambda texts: None
+
+    def add_user_note(self, text):
+        with self.pending_lock:
+            self.pending.append(text)
+
+    def take_user_notes(self):
+        with self.pending_lock:
+            notes, self.pending = self.pending, []
+        return notes
 
     # ---- helpers --------------------------------------------------------- #
     def _log_text(self):
@@ -281,7 +437,25 @@ class SirilTools:
         fn = getattr(self, "t_" + name, None)
         if fn is None:
             raise RuntimeError(f"Unknown tool {name}")
-        return fn(**(args or {}))
+        try:
+            out = fn(**(args or {}))
+        except Exception as e:
+            self.errlog(f"tool {name} {json.dumps(args, ensure_ascii=False)[:300]}",
+                        f"{type(e).__name__}: {e}\n{traceback.format_exc()}")
+            notes = self.take_user_notes()
+            if notes:
+                self.on_delivered(notes)
+                raise RuntimeError(f"{type(e).__name__}: {e}" + USER_NOTE_FMT.format("\n".join(notes)))
+            raise
+        notes = self.take_user_notes()
+        if notes:
+            self.on_delivered(notes)
+            note = USER_NOTE_FMT.format("\n".join(notes))
+            if isinstance(out, list):
+                out = out + [{"type": "text", "text": note}]
+            else:
+                out = f"{out}{note}"
+        return out
 
     # ---- tools -------------------------------------------------------------- #
     def t_siril_command(self, command):
@@ -296,16 +470,24 @@ class SirilTools:
             before = self._log_text()
             status = "OK"
             try:
-                self.siril.cmd(line)
+                wd = self.siril.get_siril_wd()
+            except Exception:
+                wd = None
+            t0 = time.time()
+            try:
+                with ProgressMonitor(wd, line, self.progress):
+                    self.siril.cmd(line)
             except s.CommandError as e:
                 status = f"FAILED: {e}"
             except s.SirilError as e:
                 status = f"ERROR: {e}"
+            dur = time.time() - t0
             after = self._log_text()
             new = after[len(before):] if after.startswith(before[:2000]) and len(after) >= len(before) \
                 else "\n".join(after.splitlines()[-40:])
-            out.append(f"$ {line}\nstatus: {status}\nlog:\n{new.strip() or '(no log output)'}")
+            out.append(f"$ {line}\nstatus: {status} (took {_fmt_dur(dur)})\nlog:\n{new.strip() or '(no log output)'}")
             if status != "OK":
+                self.errlog(f"siril command: {line}", status + "\n" + new.strip()[-3000:])
                 break
         return _trunc("\n\n".join(out))
 
@@ -473,7 +655,83 @@ class SirilTools:
             out["background_ratio_R/G,B/G"] = [_f(bgs[0] / g, 3), _f(bgs[2] / g, 3)]
         return json.dumps(out, indent=1)
 
-    def t_view_image(self, region=None, linked=False):
+    def _encode_jpeg(self, arr_bgr):
+        max_px = int(self.cfg.get("max_image_px", 1568))
+        ih, iw = arr_bgr.shape[:2]
+        scale = min(1.0, max_px / max(ih, iw))
+        if scale < 1.0:
+            arr_bgr = cv2.resize(arr_bgr, (max(1, int(iw * scale)), max(1, int(ih * scale))),
+                                 interpolation=cv2.INTER_AREA)
+        ok, buf = cv2.imencode(".jpg", arr_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+        if not ok:
+            raise RuntimeError("JPEG encoding failed")
+        return base64.standard_b64encode(buf.tobytes()).decode(), scale, arr_bgr.shape[1], arr_bgr.shape[0]
+
+    @staticmethod
+    def _look_stats(bgr):
+        """Simple 'look' metrics of an 8-bit display image, for comparing to a reference."""
+        f = bgr.astype(np.float32) / 255.0
+        b, g, r = f[..., 0], f[..., 1], f[..., 2]
+        lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        mx, mn = f.max(axis=2), f.min(axis=2)
+        sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+        bgmask = lum <= np.percentile(lum, 30)
+        return {
+            "background_level(p10 lum)": _f(np.percentile(lum, 10), 3),
+            "median_lum": _f(np.median(lum), 3),
+            "highlights(p99.5 lum)": _f(np.percentile(lum, 99.5), 3),
+            "contrast(p90-p10)": _f(np.percentile(lum, 90) - np.percentile(lum, 10), 3),
+            "mean_saturation": _f(sat.mean(), 3),
+            "saturation_of_bright_areas": _f(sat[lum > np.percentile(lum, 80)].mean(), 3),
+            "background_rgb": [_f(r[bgmask].mean(), 3), _f(g[bgmask].mean(), 3), _f(b[bgmask].mean(), 3)],
+            "frac_clipped_white": _f(np.mean(mx >= 0.995), 4),
+            "frac_crushed_black": _f(np.mean(mx <= 0.005), 4),
+        }
+
+    def t_view_reference(self, source):
+        """Load a reference image from a local path or URL (direct image or a web page with og:image)."""
+        import urllib.request
+        import urllib.parse
+        import re
+        src = source.strip().strip("'\"")
+        data = None
+        if re.match(r"^https?://", src, re.I):
+            req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0 (Siril Claude Assistant)"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                ctype = r.headers.get("Content-Type", "")
+                body = r.read(30_000_000)
+            if "html" in ctype or body[:200].lstrip().lower().startswith((b"<!doctype", b"<html")):
+                html = body.decode("utf-8", "replace")
+                m = (re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', html, re.I)
+                     or re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image', html, re.I))
+                if not m:
+                    raise RuntimeError("The page has no og:image; ask the user for a direct image link or file.")
+                import html as htmlmod
+                img_url = urllib.parse.urljoin(src, htmlmod.unescape(m.group(1)))
+                req = urllib.request.Request(img_url, headers={"User-Agent": "Mozilla/5.0 (Siril Claude Assistant)"})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    body = r.read(30_000_000)
+            data = np.frombuffer(body, np.uint8)
+            img = cv2.imdecode(data, cv2.IMREAD_COLOR)
+        else:
+            path = os.path.expanduser(src)
+            if not os.path.isabs(path):
+                with contextlib.suppress(Exception):
+                    path = os.path.join(self.siril.get_siril_wd(), path)
+            if not os.path.isfile(path):
+                raise RuntimeError(f"File not found: {path}")
+            img = cv2.imread(path, cv2.IMREAD_COLOR)
+        if img is None:
+            raise RuntimeError("Could not decode the reference image (use JPG/PNG/TIFF/WebP).")
+        if img.dtype != np.uint8:
+            img = cv2.convertScaleAbs(img, alpha=255.0 / max(1, img.max()))
+        stats = self._look_stats(img)
+        b64, scale, ow, oh = self._encode_jpeg(img)
+        return [{"type": "text", "text": f"Reference image ({img.shape[1]}x{img.shape[0]}, shown {ow}x{oh}). "
+                                         f"Look metrics (0-1, display space): {json.dumps(stats)}"},
+                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": b64}}]
+
+    def t_view_image(self, region=None, linked=False, stretch="auto"):
         self._require_image()
         si = self.siril
         c, h, w = self._dims()
@@ -486,29 +744,34 @@ class SirilTools:
             rw = max(1, min(rw, w - x)); rh = max(1, min(rh, h - y))
             # display y (top-down) -> FITS y (bottom-up)
             shape = [x, h - y - rh, rw, rh]
-        data = si.get_image_pixeldata(shape=shape, preview=True, linked=bool(linked))
-        arr = np.asarray(data)
+        if stretch == "none":
+            # real pixel values as the final image would look when saved (for already stretched data)
+            arr = np.asarray(si.get_image_pixeldata(shape=shape), dtype=np.float32)
+            if arr.max() > 1.5:
+                arr = arr / 65535.0
+            arr = (np.clip(arr, 0, 1) * 255).astype(np.uint8)
+        else:
+            arr = np.asarray(si.get_image_pixeldata(shape=shape, preview=True, linked=bool(linked)))
         if arr.ndim == 3:
             arr = np.transpose(arr, (1, 2, 0))
             arr = arr[:, :, ::-1]          # RGB -> BGR for cv2
         arr = np.ascontiguousarray(arr[::-1])   # bottom-up -> top-down
         if arr.dtype != np.uint8:
             arr = np.clip(arr, 0, 255).astype(np.uint8)
-        max_px = int(self.cfg.get("max_image_px", 1568))
-        ih, iw = arr.shape[:2]
-        scale = min(1.0, max_px / max(ih, iw))
-        if scale < 1.0:
-            arr = cv2.resize(arr, (max(1, int(iw * scale)), max(1, int(ih * scale))), interpolation=cv2.INTER_AREA)
-        ok, buf = cv2.imencode(".jpg", arr, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
-        if not ok:
-            raise RuntimeError("JPEG encoding failed")
-        desc = (f"Autostretched preview ({'linked' if linked else 'unlinked'}) of "
-                f"{'region ' + str(region) if region else 'full image'}; image size {w}x{h}x{c}; "
-                f"shown at scale {scale:.3f} ({arr.shape[1]}x{arr.shape[0]} px). Note: the stretch is "
-                f"display-only and exaggerates noise/gradients of linear data.")
+        if arr.ndim == 2:
+            arr = cv2.cvtColor(arr, cv2.COLOR_GRAY2BGR)
+        b64, scale, ow, oh = self._encode_jpeg(arr)
+        if stretch == "none":
+            desc = (f"Actual pixel values (no display stretch) of {'region ' + str(region) if region else 'full image'}; "
+                    f"image size {w}x{h}x{c}; shown at scale {scale:.3f} ({ow}x{oh} px). "
+                    f"Look metrics (0-1): {json.dumps(self._look_stats(arr))}")
+        else:
+            desc = (f"Autostretched preview ({'linked' if linked else 'unlinked'}) of "
+                    f"{'region ' + str(region) if region else 'full image'}; image size {w}x{h}x{c}; "
+                    f"shown at scale {scale:.3f} ({ow}x{oh} px). Note: the stretch is display-only and "
+                    f"exaggerates noise/gradients of linear data; use stretch='none' for stretched images.")
         return [{"type": "text", "text": desc},
-                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                             "data": base64.standard_b64encode(buf.tobytes()).decode()}}]
+                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": b64}}]
 
     def t_sequence_info(self, max_frames=400):
         if not self.siril.is_sequence_loaded():
@@ -591,10 +854,11 @@ class Agent:
     """Runs a conversation turn with tool use. UI callbacks:
        on_text(str), on_status(str), on_tool(name, input_dict)."""
 
-    def __init__(self, siril, store, cfg, on_text, on_status, on_tool, confirm=None):
+    def __init__(self, siril, store, cfg, on_text, on_status, on_tool, confirm=None, on_progress=None):
         self.siril, self.store, self.cfg = siril, store, cfg
         self.on_text, self.on_status, self.on_tool = on_text, on_status, on_tool
-        self.tools = SirilTools(siril, cfg, confirm=confirm, notify=on_status)
+        self.tools = SirilTools(siril, cfg, confirm=confirm, notify=on_status, progress=on_progress,
+                                errlog=store.log_error)
         self.cancel = threading.Event()
         key = cfg.get("api_key") or None
         self.client = anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
@@ -611,7 +875,8 @@ class Agent:
         else:
             history.append({"role": "user", "content": [new_block]})
         self.store.save_history(history)
-        for _ in range(int(self.cfg.get("max_tool_loops", 40))):
+        loops = 250 if ("[CEL]" in user_text[:30] or "[NAJLEPSZY]" in user_text[:30]) else int(self.cfg.get("max_tool_loops", 40))
+        for _ in range(loops):
             if self.cancel.is_set():
                 self.on_status("Przerwano.")
                 break
@@ -809,13 +1074,14 @@ class ToolBridge:
 class ClaudeCodeAgent:
     """Same interface as Agent, but runs the conversation through `claude -p`."""
 
-    def __init__(self, siril, store, cfg, on_text, on_status, on_tool, confirm=None):
+    def __init__(self, siril, store, cfg, on_text, on_status, on_tool, confirm=None, on_progress=None):
         self.siril, self.store, self.cfg = siril, store, cfg
         self.on_text, self.on_status, self.on_tool = on_text, on_status, on_tool
         self.cli = find_claude_cli(cfg)
         if not self.cli:
             raise RuntimeError("Nie znaleziono Claude Code ('claude'). Zainstaluj go albo ustaw klucz API.")
-        self.tools = SirilTools(siril, cfg, confirm=confirm, notify=on_status)
+        self.tools = SirilTools(siril, cfg, confirm=confirm, notify=on_status, progress=on_progress,
+                                errlog=store.log_error)
         self.cancel = threading.Event()
         self.proc = None
 
@@ -915,12 +1181,15 @@ class ClaudeCodeAgent:
                     msg = ev.get("result") or ev.get("subtype") or "błąd"
                     if sid and "session" in str(msg).lower():
                         return False
+                    self.store.log_error("claude code result error", msg)
                     self.on_text(f"[Claude Code: {msg}]")
         self.proc.wait()
         if not result_seen and not self.cancel.is_set():
             err = "".join(err_lines).strip()
             if sid and ("session" in err.lower() or "resume" in err.lower()):
                 return False
+            self.store.log_error("claude code exited without result",
+                                 f"exit={self.proc.returncode}\n{err[-4000:]}")
             self.on_text("[Claude Code zakończył się bez odpowiedzi"
                          + (f": {err[-800:]}" if err else "") + ". Czy jesteś zalogowany? Uruchom w terminalu: claude]")
             return True
@@ -939,10 +1208,9 @@ You run inside Claude Code in non-interactive mode. Your only tools are the Siri
 """
 
 
-def create_agent(siril, store, cfg, on_text, on_status, on_tool, confirm=None):
-    if pick_backend(cfg) == "claude_code":
-        return ClaudeCodeAgent(siril, store, cfg, on_text, on_status, on_tool, confirm)
-    return Agent(siril, store, cfg, on_text, on_status, on_tool, confirm)
+def create_agent(siril, store, cfg, on_text, on_status, on_tool, confirm=None, on_progress=None):
+    cls = ClaudeCodeAgent if pick_backend(cfg) == "claude_code" else Agent
+    return cls(siril, store, cfg, on_text, on_status, on_tool, confirm, on_progress)
 
 
 def describe_api_error(e):
@@ -1005,6 +1273,24 @@ def console_main(siril, argv):
             cfg["effort"] = args.pop(0).lower(); changed = True
         elif opt == "-confirm" and args:
             cfg["confirm_commands"] = onoff(args.pop(0)); changed = True
+        elif opt == "-errors":
+            try:
+                with open(store.errors_path, encoding="utf-8") as f:
+                    tail = f.read()[-6000:]
+            except FileNotFoundError:
+                tail = "(brak błędów)"
+            siril_print(siril, f"Log błędów ({store.errors_path}):\n{tail}", s.LogColor.SALMON)
+            return
+        elif opt == "-goal" and args:
+            src = args.pop(0)
+            args = GOAL_PROMPT.format(src=src, desc=" ".join(args) or "(kieruj się wzorem)", n=8).split(" ")
+            break
+        elif opt == "-best":
+            args = BEST_PROMPT.format(desc=" ".join(args) or "(brak, zdecyduj sam)", n=12).split(" ")
+            break
+        elif opt == "-learn":
+            args = ["[TRYB NAUKI]"] + args
+            break
         elif opt == "-backend" and args:
             cfg["backend"] = args.pop(0).lower(); changed = True
         elif opt == "-python" and args:
@@ -1030,7 +1316,7 @@ def console_main(siril, argv):
     question = " ".join(args).strip()
     if not question:
         return
-    siril_print(siril, f"Ty: {question}", s.LogColor.BLUE)
+    siril_print(siril, f"Ty: {short_display(question)}", s.LogColor.BLUE)
 
     def on_tool(name, inp):
         if name == "siril_command":
@@ -1047,6 +1333,7 @@ def console_main(siril, argv):
                              on_tool=on_tool)
         agent.ask(question)
     except Exception as e:
+        store.log_error("console turn", traceback.format_exc())
         siril_print(siril, "Claude: " + describe_api_error(e), s.LogColor.RED)
 
 
@@ -1054,13 +1341,116 @@ def console_main(siril, argv):
 # GUI mode (PyQt6)
 # --------------------------------------------------------------------------- #
 
+ACTIONS = {
+    "Ocena": [
+        ("Oceń zdjęcie", "Oceń jakość aktualnie wczytanego obrazu: szum/SNR, gradienty, gwiazdy (FWHM, okrągłość, "
+                         "pole), kolory, obcięcia, etap linear/nielinear. Daj werdykt i listę kolejnych kroków."),
+        ("Gwiazdy i optyka", "Przeanalizuj gwiazdy w całym polu: FWHM, okrągłość, różnice między rogami i środkiem. "
+                             "Czy widać tilt, komę, krzywiznę pola, błędy prowadzenia lub ostrości? Obejrzyj rogi 1:1."),
+        ("Tło i gradienty", "Oceń tło: gradienty, winietowanie, zafarb kolorystyczny. Zaproponuj metodę i parametry "
+                            "usuwania gradientu, ale niczego jeszcze nie zmieniaj."),
+        ("Szum i SNR", "Oceń poziom szumu i SNR obrazu. Czy warto odszumiać teraz, czy po rozciągnięciu? Jakie "
+                       "narzędzie i siła?"),
+        ("Oceń sekwencję", "Przeanalizuj wczytaną sekwencję: jakość każdej klatki (FWHM, okrągłość, tło, liczba "
+                           "gwiazd), które odrzucić i dlaczego, jak najlepiej ją zestackować."),
+    ],
+    "Obróbka": [
+        ("Nadzoruj stackowanie", "Nadzoruj stackowanie moich danych od początku do końca: sprawdź katalog roboczy "
+                                 "i pliki (lights/darks/flats/biases), zaplanuj kroki, wykonaj kalibrację, "
+                                 "rejestrację i stack. Po każdym etapie sprawdź wynik i log, oceń klatki i odrzuć "
+                                 "słabe, a na końcu oceń stack i podsumuj. Przed startem pokaż plan i zapytaj o "
+                                 "rzeczy, których nie da się ustalić z plików."),
+        ("Usuń gradient", "Usuń gradient z obrazu: oceń tło, dobierz metodę i parametry, wykonaj, sprawdź wynik "
+                          "i porównaj przed/po."),
+        ("Kalibracja kolorów", "Wykonaj kalibrację kolorów (najlepiej SPCC po plate solvingu), sprawdź wynik i balans tła."),
+        ("Odszumianie", "Odszum obraz: oceń szum i etap obróbki, dobierz narzędzie i siłę, wykonaj i porównaj przed/po."),
+        ("Rozciągnij", "Rozciągnij obraz z danych liniowych do nieliniowych (np. GHT/asinh), dbając o gwiazdy i "
+                       "tło. Pokaż wynik."),
+        ("Pełna obróbka", "Przeprowadź pełny post-processing wczytanego stacka krok po kroku (kadrowanie, gradient, "
+                          "kolor, dekonwolucja/odszumianie, rozciąganie, nasycenie), weryfikując każdy krok. "
+                          "Zapisuj etapy pod nowymi nazwami."),
+    ],
+    "Nauka": [
+        ("Podstawy Siril", "Naucz mnie podstaw Siril: katalog roboczy, sekwencje, konsola i skrypty, typowy workflow."),
+        ("Kalibracja klatek", "Naucz mnie kalibracji: bias, dark, flat, dark-flat, master frames, kiedy co jest potrzebne."),
+        ("Rejestracja i stack", "Naucz mnie rejestracji i stackowania: metody, normalizacja, odrzucanie pikseli, "
+                                "wybór klatek, ważenie."),
+        ("Gradienty", "Naucz mnie usuwania gradientów: skąd się biorą, subsky/RBF/GraXpert, próbki tła."),
+        ("Kolor (SPCC)", "Naucz mnie kalibracji kolorów: plate solving, PCC vs SPCC, neutralizacja tła."),
+        ("Rozciąganie", "Naucz mnie rozciągania histogramu: dane liniowe, autostretch vs GHT vs asinh, punkt czerni."),
+        ("Szum i dekonwolucja", "Naucz mnie odszumiania i dekonwolucji: kiedy i jak, PSF, artefakty."),
+        ("Gwiazdy (StarNet)", "Naucz mnie pracy z gwiazdami: StarNet, redukcja gwiazd, rekombinacja."),
+        ("Ocena jakości", "Naucz mnie oceniać zdjęcia: FWHM, okrągłość, SNR, tło, jak czytać statystyki Siril."),
+    ],
+}
+
+STYLE = """
+QWidget { background:#1e1f22; color:#e6e6e6; font-size:13px; }
+QTextBrowser { background:#17181a; border:1px solid #2e3035; border-radius:8px; padding:6px; }
+QPlainTextEdit, QLineEdit { background:#2b2d31; border:1px solid #3a3d44; border-radius:8px; padding:6px; }
+QPlainTextEdit:focus, QLineEdit:focus { border:1px solid #d97757; }
+QPushButton { background:#2b2d31; border:1px solid #3a3d44; border-radius:7px; padding:6px 10px; }
+QPushButton:hover { background:#34373d; border-color:#d97757; }
+QPushButton:disabled { color:#6b6f78; }
+QPushButton#primary { background:#d97757; color:#1b1b1b; border:none; font-weight:bold; }
+QPushButton#primary:hover { background:#e88a6b; }
+QPushButton#danger { background:#5a2a2a; border:1px solid #7a3a3a; }
+QComboBox { background:#2b2d31; border:1px solid #3a3d44; border-radius:7px; padding:4px 8px; }
+QTabWidget::pane { border:1px solid #2e3035; border-radius:8px; top:-1px; }
+QTabBar::tab { background:#25272b; padding:6px 14px; border-top-left-radius:7px; border-top-right-radius:7px; margin-right:2px; }
+QTabBar::tab:selected { background:#2f3136; color:#d97757; }
+QProgressBar { background:#2b2d31; border:none; border-radius:5px; height:10px; text-align:center; font-size:10px; }
+QProgressBar::chunk { background:#d97757; border-radius:5px; }
+QLabel#title { font-size:15px; font-weight:bold; color:#d97757; }
+QLabel#muted { color:#9aa0a6; }
+QCheckBox { spacing:6px; }
+"""
+
+
+GOAL_PROMPT = """[CEL] Doprowadź mój obraz do rezultatu podobnego do wzoru.
+Wzór: {src}
+Opis celu: {desc}
+Zasady pracy:
+1. Najpierw obejrzyj wzór (view_reference) i mój obraz (siril_status, view_image: stretch='auto' dla danych liniowych, 'none' dla rozciągniętych). Opisz różnice (tło, kontrast, kolor, nasycenie, gwiazdy, szczegół, szum) i plan.
+2. Pracuj iteracyjnie, maksymalnie {n} rund. Każda runda: jedna przemyślana zmiana (lub kilka powiązanych), zapis checkpointu pod nową nazwą (np. save cel_krok01), porównanie ze wzorem (view_image stretch='none' + metryki vs metryki wzoru) i krótka ocena postępu w %.
+3. Jeśli krok pogorszył wynik, wróć do poprzedniego checkpointu (load) i spróbuj inaczej.
+4. Jeśli czegoś nie da się osiągnąć z tych danych (np. SNR, czas naświetlania, ogniskowa, pole widzenia, filtry, rozdzielczość), powiedz wprost czego i dlaczego, a potem spróbuj najlepszej alternatywy.
+5. Pracuj tak długo, aż wynik będzie wystarczająco blisko celu albo skończą się rundy. Na końcu podsumuj: co zrobiłeś, ocena podobieństwa w %, nazwa pliku wyniku i co jeszcze dałoby się poprawić (np. więcej klatek).
+Nigdy nie nadpisuj oryginalnych plików."""
+
+
+BEST_PROMPT = """[NAJLEPSZY] Doprowadź mój obraz do najlepszego możliwego rezultatu z tych danych.
+Dodatkowe życzenia: {desc}
+Zasady pracy:
+1. Oceń stan wyjściowy (etap linear/nieliniowy, szum, tło, gwiazdy, kolor, szczegół) i wystaw ocenę 0-100 według kryteriów: tło (neutralne, równe, bez gradientów), kolor, szczegół i ostrość, szum, gwiazdy (rozmiar, kolor, brak halo), zakres tonalny (bez obcięć), artefakty. Użyj pomiarów, nie zgaduj.
+2. Pracuj w rundach, maksymalnie {n}. Każda runda: najważniejsza poprawka według oceny, checkpoint pod nową nazwą (np. save best_krok01), ponowna ocena 0-100 z krótkim uzasadnieniem.
+3. Gdy runda obniżyła ocenę, wróć do najlepszego checkpointu (load) i spróbuj innej metody lub parametrów.
+4. Kończ dopiero wtedy, gdy 2 kolejne rundy nie poprawiły oceny o więcej niż 2 punkty albo skończą się rundy.
+5. Mów wprost, czego nie da się poprawić z tych danych i dlaczego oraz co by pomogło (więcej klatek, flaty, dithering...).
+6. Na końcu wczytaj najlepszy checkpoint, zapisz go jako best_final (FITS i TIFF 16-bit) i podsumuj historię ocen.
+Nigdy nie nadpisuj oryginalnych plików."""
+
+
+def short_display(text):
+    """Hide the long internal instructions of goal/best prompts in the chat view."""
+    if text.startswith(("[CEL]", "[NAJLEPSZY]", "[TRYB NAUKI] [CEL]", "[TRYB NAUKI] [NAJLEPSZY]")):
+        head = text.split("Zasady pracy:")[0].strip()
+        head = head.replace("[TRYB NAUKI] ", "🎓 ").replace("[CEL] ", "🎯 ").replace("[NAJLEPSZY] ", "⭐ ")
+        return head
+    if text.startswith("[TRYB NAUKI] "):
+        return "🎓 " + text[len("[TRYB NAUKI] "):]
+    return text
+
+
 def gui_main(siril):
     s.ensure_installed("PyQt6")
-    from PyQt6.QtCore import Qt, QThread, pyqtSignal, QObject
-    from PyQt6.QtGui import QTextCursor, QKeySequence, QShortcut, QFont
-    from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QTextBrowser,
+    from html import escape
+    from PyQt6.QtCore import Qt, QThread, pyqtSignal, QObject, QTimer, QUrl
+    from PyQt6.QtGui import QTextCursor, QTextDocument, QDesktopServices
+    from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QTextBrowser,
                                  QPlainTextEdit, QPushButton, QLabel, QDialog, QFormLayout, QLineEdit,
-                                 QComboBox, QCheckBox, QDialogButtonBox, QMessageBox)
+                                 QComboBox, QCheckBox, QDialogButtonBox, QMessageBox, QTabWidget,
+                                 QProgressBar, QSizePolicy, QSpinBox, QFileDialog)
 
     app = QApplication.instance() or QApplication(sys.argv)
     store = Store(siril)
@@ -1069,6 +1459,8 @@ def gui_main(siril):
         text = pyqtSignal(str)
         status = pyqtSignal(str)
         tool = pyqtSignal(str, str)
+        progress = pyqtSignal(str, float, float, float)
+        delivered = pyqtSignal(int)
         done = pyqtSignal(str)
         confirm_req = pyqtSignal(str)
 
@@ -1083,16 +1475,35 @@ def gui_main(siril):
                 self.agent.ask(self.question)
             except Exception as e:
                 err = describe_api_error(e)
+                store.log_error("conversation turn", f"{err}\n{traceback.format_exc()}")
             self.bridge.done.emit(err)
+
+    class ChatInput(QPlainTextEdit):
+        submitted = pyqtSignal()
+
+        def keyPressEvent(self, ev):
+            if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and \
+                    not (ev.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+                self.submitted.emit()
+                return
+            super().keyPressEvent(ev)
 
     class Settings(QDialog):
         def __init__(self, cfg, parent=None):
             super().__init__(parent)
             self.setWindowTitle("Ustawienia Claude")
+            self.setMinimumWidth(460)
             f = QFormLayout(self)
+            self.backend = QComboBox()
+            for label, val in [("Zalogowany (Claude.ai / Claude Code)", "claude_code"),
+                               ("Klucz API Anthropic", "api"), ("Automatycznie", "auto")]:
+                self.backend.addItem(label, val)
+            self.backend.setCurrentIndex(max(0, self.backend.findData(cfg.get("backend", "auto"))))
+            self.cc_model = QLineEdit(cfg.get("cc_model", ""))
+            self.cc_model.setPlaceholderText("puste = domyślny (np. opus, sonnet)")
             self.key = QLineEdit(cfg.get("api_key", ""))
             self.key.setEchoMode(QLineEdit.EchoMode.Password)
-            self.key.setPlaceholderText("sk-ant-... (puste = ANTHROPIC_API_KEY / ant auth login)")
+            self.key.setPlaceholderText("sk-ant-...")
             self.model = QComboBox(); self.model.setEditable(True)
             self.model.addItems(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-haiku-5-5"])
             self.model.setCurrentText(cfg["model"])
@@ -1100,171 +1511,340 @@ def gui_main(siril):
             self.effort.setCurrentText(cfg.get("effort", "high"))
             self.confirm = QCheckBox("Pytaj przed każdą komendą Siril / kodem Python")
             self.confirm.setChecked(bool(cfg.get("confirm_commands")))
-            self.py = QCheckBox("Pozwól Claude uruchamiać kod Python (pełny dostęp do sirilpy)")
+            self.py = QCheckBox("Pozwól uruchamiać kod Python (pełny dostęp do sirilpy)")
             self.py.setChecked(bool(cfg.get("allow_python", True)))
-            self.backend = QComboBox()
-            for label, val in [("Zalogowany (Claude.ai / Claude Code)", "claude_code"),
-                               ("Klucz API Anthropic", "api"), ("Automatycznie", "auto")]:
-                self.backend.addItem(label, val)
-            self.backend.setCurrentIndex(max(0, self.backend.findData(cfg.get("backend", "auto"))))
-            self.cc_model = QLineEdit(cfg.get("cc_model", ""))
-            self.cc_model.setPlaceholderText("puste = domyślny model Claude Code (np. opus, sonnet)")
-            f.addRow("Backend:", self.backend)
+            f.addRow("Połączenie:", self.backend)
             f.addRow("Model (Claude Code):", self.cc_model)
             f.addRow("Klucz API:", self.key)
             f.addRow("Model (API):", self.model)
-            f.addRow("Effort:", self.effort)
+            f.addRow("Wysiłek (effort):", self.effort)
             f.addRow(self.confirm)
             f.addRow(self.py)
             bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
             bb.accepted.connect(self.accept); bb.rejected.connect(self.reject)
             f.addRow(bb)
 
+    def md_to_html(md):
+        doc = QTextDocument()
+        doc.setMarkdown(md)
+        h = doc.toHtml()
+        a, b = h.find("<body"), h.rfind("</body>")
+        if a >= 0 and b > a:
+            h = h[h.find(">", a) + 1:b]
+        return h
+
     class Window(QWidget):
         def __init__(self):
             super().__init__()
-            self.setWindowTitle(f"Claude Assistant for Siril {VERSION}")
-            self.resize(640, 820)
+            self.setWindowTitle(f"Claude dla Siril {VERSION}")
+            self.resize(720, 900)
+            self.setStyleSheet(STYLE)
             self.cfg = store.load_config()
             self.worker = None
             self.agent = None
+            self.turn_start = None
             self.bridge = Bridge()
             self.bridge.text.connect(self.add_claude)
             self.bridge.status.connect(self.set_status)
             self.bridge.tool.connect(self.add_tool)
+            self.bridge.progress.connect(self.on_progress)
+            self.bridge.delivered.connect(self.on_delivered)
             self.bridge.done.connect(self.finished)
             self.bridge.confirm_req.connect(self.ask_confirm, Qt.ConnectionType.QueuedConnection)
             self._confirm_ev = threading.Event()
             self._confirm_ok = False
 
             lay = QVBoxLayout(self)
-            self.view = QTextBrowser(); self.view.setOpenExternalLinks(True)
+            lay.setContentsMargins(10, 10, 10, 10)
+            lay.setSpacing(8)
+
+            # header
             top = QHBoxLayout()
-            top.addWidget(QLabel("Połączenie:"))
+            title = QLabel("✦ Claude dla Siril"); title.setObjectName("title")
+            top.addWidget(title)
+            top.addStretch(1)
             self.mode = QComboBox()
-            for label, val in [("Zalogowany (Claude.ai / Claude Code)", "claude_code"),
-                               ("Klucz API Anthropic", "api"),
+            for label, val in [("Zalogowany (Claude.ai)", "claude_code"), ("Klucz API", "api"),
                                ("Automatycznie", "auto")]:
                 self.mode.addItem(label, val)
             self.mode.setCurrentIndex(max(0, self.mode.findData(self.cfg.get("backend", "auto"))))
             self.mode.currentIndexChanged.connect(self.mode_changed)
-            top.addWidget(self.mode, 1)
+            self.mode.setToolTip("Sposób łączenia z Claude")
+            top.addWidget(self.mode)
+            for text, tip, slot in [("Nowa", "Nowa rozmowa", self.new_chat),
+                                    ("Błędy", "Otwórz plik z logiem błędów", self.open_errors),
+                                    ("⚙", "Ustawienia", self.settings)]:
+                b = QPushButton(text); b.setToolTip(tip); b.clicked.connect(slot)
+                top.addWidget(b)
+                if text == "Nowa":
+                    self.btn_new = b
             lay.addLayout(top)
+
+            # action tabs
+            self.tabs = QTabWidget()
+            self.tabs.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+            self.learn = QCheckBox("Tryb nauki: Claude tłumaczy każdy krok, zanim go wykona")
+            self.learn.setChecked(bool(self.cfg.get("learn_mode", False)))
+            self.learn.toggled.connect(self.learn_toggled)
+            for tab, items in ACTIONS.items():
+                w = QWidget(); g = QGridLayout(w); g.setContentsMargins(6, 6, 6, 6); g.setSpacing(6)
+                g.setAlignment(Qt.AlignmentFlag.AlignTop)
+                cols = 3
+                for i, (label, prompt) in enumerate(items):
+                    b = QPushButton(label); b.setToolTip(prompt)
+                    learn = tab == "Nauka"
+                    b.clicked.connect(lambda _=False, p=prompt, l=learn: self.send(p, force_learn=l))
+                    g.addWidget(b, i // cols, i % cols)
+                if tab == "Nauka":
+                    g.addWidget(self.learn, (len(items) + cols - 1) // cols, 0, 1, cols)
+                self.tabs.addTab(w, tab)
+            self.tabs.addTab(self._goal_tab(), "Cel 🎯")
+            lay.addWidget(self.tabs)
+
+            # chat
+            self.view = QTextBrowser(); self.view.setOpenExternalLinks(True)
             lay.addWidget(self.view, 1)
-            quick = QHBoxLayout()
-            for label, prompt in [
-                ("Oceń obraz", "Oceń jakość aktualnie wczytanego obrazu (szum, gradienty, gwiazdy, kolory, "
-                               "etap linear/nielinear) i zaproponuj kolejne kroki obróbki."),
-                ("Oceń sekwencję", "Przeanalizuj wczytaną sekwencję: jakość klatek, które odrzucić i dlaczego, "
-                                   "i jak najlepiej ją zestackować."),
-                ("Zaplanuj obróbkę", "Sprawdź katalog roboczy i zaplanuj pełną obróbkę moich danych "
-                                     "(kalibracja, rejestracja, stack, post-processing). Najpierw zapytaj o to, "
-                                     "czego nie da się ustalić z plików."),
-            ]:
-                b = QPushButton(label); b.clicked.connect(lambda _=False, p=prompt: self.send(p))
-                quick.addWidget(b)
-            lay.addLayout(quick)
-            self.input = QPlainTextEdit(); self.input.setFixedHeight(90)
-            self.input.setPlaceholderText("Napisz do Claude... (Ctrl+Enter wysyła)")
-            lay.addWidget(self.input)
+
+            # progress panel
+            prog = QHBoxLayout()
+            self.bar = QProgressBar(); self.bar.setMaximumWidth(220); self.bar.setTextVisible(True); self.bar.hide()
+            self.prog_label = QLabel(""); self.prog_label.setObjectName("muted")
+            self.timer_label = QLabel(""); self.timer_label.setObjectName("muted")
+            prog.addWidget(self.bar)
+            prog.addWidget(self.prog_label, 1)
+            prog.addWidget(self.timer_label)
+            lay.addLayout(prog)
+            self.status = QLabel(""); self.status.setObjectName("muted"); self.status.setWordWrap(True)
+            lay.addWidget(self.status)
+
+            # input
             row = QHBoxLayout()
-            self.status = QLabel(""); self.status.setWordWrap(True)
-            row.addWidget(self.status, 1)
-            self.btn_new = QPushButton("Nowa rozmowa"); self.btn_new.clicked.connect(self.new_chat)
-            self.btn_set = QPushButton("Ustawienia"); self.btn_set.clicked.connect(self.settings)
-            self.btn_stop = QPushButton("Stop"); self.btn_stop.clicked.connect(self.stop); self.btn_stop.setEnabled(False)
-            self.btn_send = QPushButton("Wyślij"); self.btn_send.clicked.connect(lambda: self.send())
-            for b in (self.btn_new, self.btn_set, self.btn_stop, self.btn_send):
-                row.addWidget(b)
+            self.input = ChatInput(); self.input.setFixedHeight(74)
+            self.input.setPlaceholderText("Napisz do Claude… (Enter wysyła, Shift+Enter nowa linia). "
+                                          "Możesz pisać także w trakcie pracy.")
+            self.input.submitted.connect(lambda: self.send())
+            row.addWidget(self.input, 1)
+            col = QVBoxLayout()
+            self.btn_send = QPushButton("Wyślij"); self.btn_send.setObjectName("primary")
+            self.btn_send.clicked.connect(lambda: self.send())
+            self.btn_stop = QPushButton("Stop"); self.btn_stop.setObjectName("danger")
+            self.btn_stop.clicked.connect(self.stop); self.btn_stop.setEnabled(False)
+            col.addWidget(self.btn_send); col.addWidget(self.btn_stop)
+            row.addLayout(col)
             lay.addLayout(row)
-            self._sc = QShortcut(QKeySequence("Ctrl+Return"), self)
-            self._sc.activated.connect(lambda: self.send())
+
+            self.tick = QTimer(self); self.tick.timeout.connect(self.update_timer); self.tick.start(1000)
             self.render_history()
+            self.input.setFocus()
 
-        # ---- transcript -------------------------------------------------- #
-        def _append_md(self, md):
-            cur = self.view.textCursor()
-            cur.movePosition(QTextCursor.MoveOperation.End)
-            cur.insertMarkdown(md + "\n\n")
-            self.view.moveCursor(QTextCursor.MoveOperation.End)
+        # ---- goal tab --------------------------------------------------- #
+        def _goal_tab(self):
+            w = QWidget(); g = QGridLayout(w); g.setContentsMargins(6, 6, 6, 6); g.setSpacing(6)
+            g.setAlignment(Qt.AlignmentFlag.AlignTop)
+            self.goal_src = QLineEdit()
+            self.goal_src.setPlaceholderText("Link albo plik ze zdjęciem, które Ci się podoba (opcjonalnie)")
+            pick = QPushButton("Plik…"); pick.clicked.connect(self._pick_goal_file)
+            self.goal_desc = QPlainTextEdit(); self.goal_desc.setFixedHeight(54)
+            self.goal_desc.setPlaceholderText("Opisz efekt, np. ciemne neutralne tło, mocne kolory mgławicy, "
+                                              "mniejsze gwiazdy, bez szumu…")
+            self.goal_rounds = QSpinBox(); self.goal_rounds.setRange(1, 30); self.goal_rounds.setValue(8)
+            self.goal_rounds.setPrefix("max rund: ")
+            go = QPushButton("🎯 Doprowadź do wzoru"); go.clicked.connect(self.start_goal)
+            go.setToolTip("Pracuje runda po rundzie, porównując z wzorem/opisem, aż dojdzie do celu")
+            cmp_ = QPushButton("Tylko porównaj"); cmp_.clicked.connect(lambda: self.start_goal(compare_only=True))
+            best = QPushButton("⭐ Doprowadź do najlepszego rezultatu"); best.setObjectName("primary")
+            best.setToolTip("Bez wzoru: ocenia obraz 0-100 i poprawia go tak długo, aż kolejne rundy "
+                            "przestaną cokolwiek poprawiać")
+            best.clicked.connect(self.start_best)
+            g.addWidget(self.goal_src, 0, 0, 1, 3); g.addWidget(pick, 0, 3)
+            g.addWidget(self.goal_desc, 1, 0, 1, 4)
+            g.addWidget(self.goal_rounds, 2, 0); g.addWidget(cmp_, 2, 1); g.addWidget(go, 2, 2, 1, 2)
+            g.addWidget(best, 3, 0, 1, 4)
+            return w
 
-        def _append_html(self, html):
-            self.view.moveCursor(QTextCursor.MoveOperation.End)
-            self.view.insertHtml(html + "<br>")
-            self.view.moveCursor(QTextCursor.MoveOperation.End)
+        def start_best(self):
+            desc = self.goal_desc.toPlainText().strip()
+            n = max(self.goal_rounds.value(), 12) if self.goal_rounds.value() == 8 else self.goal_rounds.value()
+            self.send(BEST_PROMPT.format(desc=desc or "(brak, zdecyduj sam)", n=n))
 
-        def add_user(self, t):
-            self._append_html("<p style='color:#4a90d9'><b>Ty:</b></p>")
-            self._append_md(t)
+        def _pick_goal_file(self):
+            fn, _ = QFileDialog.getOpenFileName(self, "Zdjęcie wzorcowe", os.path.expanduser("~"),
+                                                "Obrazy (*.jpg *.jpeg *.png *.tif *.tiff *.webp);;Wszystkie (*)")
+            if fn:
+                self.goal_src.setText(fn)
+
+        def start_goal(self, compare_only=False):
+            src = self.goal_src.text().strip()
+            desc = self.goal_desc.toPlainText().strip()
+            if not src and not desc:
+                QMessageBox.information(self, "Cel", "Podaj link/plik wzorcowy albo opisz efekt, który chcesz uzyskać.")
+                return
+            if compare_only:
+                prompt = ("Porównaj mój aktualny obraz ze wzorem i opisem, bez zmieniania czegokolwiek. "
+                          f"Wzór: {src or '(brak, tylko opis)'}. Opis: {desc or '(brak)'}. Pokaż różnice "
+                          "(tło, kontrast, kolor, nasycenie, gwiazdy, szczegół, szum), ocenę podobieństwa w % "
+                          "i plan, jak dojść do wzoru, oraz czego nie da się osiągnąć z tymi danymi.")
+            else:
+                prompt = GOAL_PROMPT.format(src=src or "(brak, tylko opis)", desc=desc or "(brak, kieruj się wzorem)",
+                                            n=self.goal_rounds.value())
+            self.send(prompt)
+
+        # ---- transcript ------------------------------------------------- #
+        def _append(self, html):
+            self.view.moveCursor(QTextCursor.MoveOperation.End)
+            self.view.insertHtml(html)
+            self.view.insertHtml("<br>")
+            self.view.moveCursor(QTextCursor.MoveOperation.End)
+            sb = self.view.verticalScrollBar(); sb.setValue(sb.maximum())
+
+        def _bubble(self, who, color, bg, body_html, align_right=False):
+            ml, mr = ("60", "0") if align_right else ("0", "40")
+            return (f"<table width='100%' cellspacing='0' cellpadding='0' style='margin-left:{ml}px;margin-right:{mr}px'>"
+                    f"<tr><td style='background:{bg};padding:8px 10px;border-radius:8px'>"
+                    f"<span style='color:{color};font-weight:bold'>{who}</span><br>{body_html}</td></tr></table>")
+
+        def add_user(self, t, note=False):
+            who = "Ty · dopisane w trakcie" if note else "Ty"
+            self._append(self._bubble(who, "#9ec3ff", "#243449", escape(short_display(t)).replace("\n", "<br>"), True))
 
         def add_claude(self, t):
-            self._append_html("<p style='color:#3aa655'><b>Claude:</b></p>")
-            self._append_md(t)
+            self._append(self._bubble("Claude", "#e5936f", "#26282c", md_to_html(t)))
 
         def add_tool(self, name, detail):
-            from html import escape
-            self._append_html(f"<p style='color:#c07030;font-family:monospace'>⚙ {escape(name)}"
-                              f"{': ' + escape(detail) if detail else ''}</p>")
+            icon = {"siril_command": "▶", "view_image": "👁", "run_python": "🐍"}.get(name, "⚙")
+            d = escape(detail[:220]) if detail else ""
+            self._append(f"<div style='color:#8b9099;font-family:Menlo,monospace;font-size:11px'>"
+                         f"{icon} {escape(name)}{' · ' + d if d else ''}</div>")
+
+        def add_info(self, t, color="#8b9099"):
+            self._append(f"<div style='color:{color};font-size:11px'>{escape(t)}</div>")
 
         def set_status(self, t):
-            self.status.setText(t[:300])
+            self.status.setText("💭 " + t[:300] if t else "")
 
         def render_history(self):
             self.view.clear()
+            n = 0
             if pick_backend(self.cfg) == "claude_code":
-                hist = store.load_transcript()
-                for m in hist:
+                for m in store.load_transcript():
+                    n += 1
                     if m["role"] == "user":
-                        self.add_user(m.get("text", ""))
+                        self.add_user(m.get("text", ""), note=m.get("note", False))
                     elif m["role"] == "assistant":
                         self.add_claude(m.get("text", ""))
                     elif m["role"] == "tool":
                         self.add_tool(m.get("name", ""), m.get("detail", ""))
             else:
-                hist = store.load_history()
-            for m in (hist if pick_backend(self.cfg) == "api" else []):
-                for b in m.get("content", []) if isinstance(m.get("content"), list) else []:
-                    if m["role"] == "user" and b.get("type") == "text":
-                        self.add_user(b["text"])
-                    elif m["role"] == "assistant" and b.get("type") == "text" and b.get("text", "").strip():
-                        self.add_claude(b["text"])
-                    elif m["role"] == "assistant" and b.get("type") == "tool_use":
-                        self.add_tool(b["name"], tool_detail(b["name"], b.get("input", {})))
-            if not hist:
-                self._append_md("**Claude Assistant dla Siril.** Mam dostęp do Siril: mogę uruchamiać komendy, "
-                                "mierzyć gwiazdy, tło i szum, oglądać obraz i oceniać klatki sekwencji. "
-                                "Napisz, co chcesz zrobić, albo użyj przycisków powyżej.")
+                for m in store.load_history():
+                    for b in m.get("content", []) if isinstance(m.get("content"), list) else []:
+                        n += 1
+                        if m["role"] == "user" and b.get("type") == "text":
+                            self.add_user(b["text"])
+                        elif m["role"] == "assistant" and b.get("type") == "text" and b.get("text", "").strip():
+                            self.add_claude(b["text"])
+                        elif m["role"] == "assistant" and b.get("type") == "tool_use":
+                            self.add_tool(b["name"], tool_detail(b["name"], b.get("input", {})))
+            if not n:
+                self.add_claude("**Cześć!** Jestem połączony z Siril: uruchamiam komendy, mierzę gwiazdy, tło i szum, "
+                                "oglądam obraz i oceniam klatki sekwencji.\n\n"
+                                "- **Ocena**: werdykt o zdjęciu lub sekwencji\n"
+                                "- **Obróbka**: np. *Nadzoruj stackowanie* od surowych klatek do stacka\n"
+                                "- **Nauka**: tłumaczę narzędzia na Twoich danych\n\n"
+                                "Możesz też pisać w trakcie mojej pracy, a uwzględnię to przy następnym kroku.")
+
+        # ---- progress ---------------------------------------------------- #
+        def on_progress(self, label, frac, elapsed, eta):
+            if not label:
+                self.bar.hide(); self.prog_label.setText("")
+                return
+            parts = [label]
+            if frac >= 0:
+                self.bar.show(); self.bar.setRange(0, 1000); self.bar.setValue(int(frac * 1000))
+                self.bar.setFormat(f"{frac * 100:.0f}%")
+            else:
+                self.bar.show(); self.bar.setRange(0, 0)   # busy indicator
+            parts.append(f"minęło {_fmt_dur(elapsed)}")
+            if eta >= 0:
+                parts.append(f"zostało ~{_fmt_dur(eta)}")
+            elif frac < 0:
+                parts.append("czas nieznany")
+            self.prog_label.setText(" · ".join(parts))
+
+        def update_timer(self):
+            if self.turn_start:
+                self.timer_label.setText(f"⏱ {_fmt_dur(time.time() - self.turn_start)}")
 
         # ---- actions ----------------------------------------------------- #
-        def make_agent(self):
-            return create_agent(siril, store, self.cfg,
-                         on_text=self.bridge.text.emit,
-                         on_status=self.bridge.status.emit,
-                         on_tool=lambda n, i: self.bridge.tool.emit(n, tool_detail(n, i)),
-                         confirm=self.confirm_from_worker)
+        def busy(self):
+            return bool(self.worker and self.worker.isRunning())
 
-        def send(self, text=None):
-            if self.worker and self.worker.isRunning():
-                return
-            text = (text or self.input.toPlainText()).strip()
+        def make_agent(self):
+            ag = create_agent(siril, store, self.cfg,
+                              on_text=self.bridge.text.emit,
+                              on_status=self.bridge.status.emit,
+                              on_tool=lambda n, i: self.bridge.tool.emit(n, tool_detail(n, i)),
+                              confirm=self.confirm_from_worker,
+                              on_progress=lambda l, f, e, t: self.bridge.progress.emit(
+                                  l or "", -1.0 if f is None else float(f), float(e or 0), -1.0 if t is None else float(t)))
+            ag.tools.on_delivered = lambda notes: self.bridge.delivered.emit(len(notes))
+            return ag
+
+        def send(self, text=None, force_learn=False):
+            text = (text if text is not None else self.input.toPlainText()).strip()
             if not text:
                 return
-            self.input.clear()
+            if text == self.input.toPlainText().strip():
+                self.input.clear()
+            if self.busy():
+                # mid-turn message: delivered with the next tool result
+                self.agent.tools.add_user_note(text)
+                self.add_user(text, note=True)
+                if pick_backend(self.cfg) == "claude_code":
+                    store.add_transcript("user", text=text, note=True)
+                self.add_info("⏳ Claude dostanie to po bieżącym kroku")
+                return
+            if force_learn or self.learn.isChecked():
+                text_to_send = "[TRYB NAUKI] " + text
+            else:
+                text_to_send = text
             self.add_user(text)
             try:
                 self.agent = self.make_agent()
             except Exception as e:
+                store.log_error("create agent", traceback.format_exc())
                 self.add_claude("⚠ " + describe_api_error(e))
                 return
-            self.worker = Worker(self.agent, text, self.bridge)
-            self.btn_send.setEnabled(False); self.btn_stop.setEnabled(True); self.btn_new.setEnabled(False)
+            self.worker = Worker(self.agent, text_to_send, self.bridge)
+            self.turn_start = time.time()
+            self.btn_send.setText("Dopisz"); self.btn_stop.setEnabled(True); self.btn_new.setEnabled(False)
+            self.mode.setEnabled(False)
             self.worker.start()
+
+        def on_delivered(self, n):
+            self.add_info("✓ Claude dostał Twoją wiadomość", "#7fbf7f")
 
         def finished(self, err):
             if err:
                 self.add_claude("⚠ " + err)
+            took = time.time() - self.turn_start if self.turn_start else 0
+            self.turn_start = None
+            self.timer_label.setText(f"✓ {_fmt_dur(took)}" if not err else "")
             self.status.setText("")
-            self.btn_send.setEnabled(True); self.btn_stop.setEnabled(False); self.btn_new.setEnabled(True)
+            self.on_progress("", -1, 0, -1)
+            self.btn_send.setText("Wyślij"); self.btn_stop.setEnabled(False); self.btn_new.setEnabled(True)
+            self.mode.setEnabled(True)
+            leftover = self.agent.tools.take_user_notes() if self.agent else []
+            if leftover and not (self.agent and self.agent.cancel.is_set()):
+                self.add_info("↪ wysyłam to, co dopisałeś w trakcie")
+                QTimer.singleShot(200, lambda: self._send_leftover("\n".join(leftover)))
+
+        def _send_leftover(self, text):
+            self.agent = self.make_agent()
+            self.worker = Worker(self.agent, text, self.bridge)
+            self.turn_start = time.time()
+            self.btn_send.setText("Dopisz"); self.btn_stop.setEnabled(True); self.btn_new.setEnabled(False)
+            self.mode.setEnabled(False)
+            self.worker.start()
 
         def stop(self):
             if self.agent:
@@ -1272,14 +1852,27 @@ def gui_main(siril):
                     self.agent.stop()
                 else:
                     self.agent.cancel.set()
-                self.status.setText("Zatrzymuję po bieżącym kroku...")
+                self.status.setText("Zatrzymuję po bieżącym kroku… (komendy Siril w toku nie da się przerwać stąd)")
 
         def new_chat(self):
+            if self.busy():
+                return
             store.reset_history()
             self.render_history()
 
+        def open_errors(self):
+            if not os.path.exists(store.errors_path):
+                with open(store.errors_path, "a", encoding="utf-8"):
+                    pass
+            QDesktopServices.openUrl(QUrl.fromLocalFile(store.errors_path))
+            self.add_info(f"Log błędów: {store.errors_path}")
+
+        def learn_toggled(self, on):
+            self.cfg["learn_mode"] = bool(on)
+            store.save_config(self.cfg)
+
         def mode_changed(self, _idx=None):
-            if self.worker and self.worker.isRunning():
+            if self.busy():
                 return
             self.cfg["backend"] = self.mode.currentData()
             store.save_config(self.cfg)

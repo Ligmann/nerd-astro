@@ -44,6 +44,21 @@ pyscript claude.py -status
 ```
 Odpowiedzi i wykonywane komendy pojawiają się w logu Siril. Konsola i okno korzystają z **tej samej rozmowy**.
 
+## Okno: zakładki i funkcje
+
+- **Ocena**: ocena zdjęcia, gwiazd i optyki, tła i gradientów, szumu i SNR, sekwencji.
+- **Obróbka**: *Nadzoruj stackowanie* (od surowych klatek do stacka, z kontrolą każdego etapu i odrzucaniem słabych klatek), usuwanie gradientu, kalibracja kolorów, odszumianie, rozciąganie, pełna obróbka.
+- **Nauka**: lekcje o narzędziach na Twoich danych oraz *Tryb nauki*, w którym Claude tłumaczy każdy krok przed wykonaniem.
+- **Cel 🎯**:
+  - *Doprowadź do wzoru*: wklej link albo wybierz zdjęcie, które Ci się podoba, i opisz efekt. Claude pracuje runda po rundzie, porównując wynik z wzorem, aż dojdzie do celu. Jeśli czegoś nie da się osiągnąć z Twoich danych, mówi to wprost i próbuje innej drogi.
+  - *Doprowadź do najlepszego rezultatu*: bez wzoru. Claude ocenia obraz w skali 0–100 i poprawia go, dopóki kolejne rundy coś zmieniają. Na końcu zapisuje `best_final`.
+  - *Tylko porównaj*: ocena podobieństwa do wzoru i plan, bez zmian w obrazie.
+- **Pisanie w trakcie pracy**: gdy Claude pracuje, przycisk zmienia się na *Dopisz*. Twoja wiadomość trafia do Claude po bieżącym kroku, a w czacie pojawia się potwierdzenie „✓ Claude dostał Twoją wiadomość”.
+- **Postęp i pozostały czas**: przy komendach na sekwencjach (kalibracja, rejestracja, konwersja…) pasek pokazuje procent, czas, który minął, i szacowany czas do końca. Szacunek opiera się na liczbie zapisanych klatek. Przy stackowaniu pokazywany jest tylko czas, który minął.
+- **Błędy**: wszystkie błędy (komend Siril, narzędzi, połączenia) trafiają do pliku `…/org.siril.Siril/siril/claude-assistant/errors.log`. Otwierasz go przyciskiem *Błędy* albo przez `pyscript claude.py -errors`.
+
+W konsoli działają też: `-goal <link|plik> opis`, `-best [życzenia]` i `-learn pytanie`.
+
 ## Narzędzia, których używa Claude
 
 | narzędzie | co robi |
@@ -54,7 +69,8 @@ Odpowiedzi i wykonywane komendy pojawiają się w logu Siril. Konsola i okno kor
 | `image_header` | nagłówek FITS i historia obróbki |
 | `analyze_stars` | FWHM (px i ″), okrągłość, nasycenie, mapa 3×3 pola (tilt, koma) |
 | `analyze_background` | siatka median tła: gradienty i zafarb |
-| `view_image` | podgląd z autostretchem (cały obraz albo wycinek 1:1), który Claude ogląda |
+| `view_image` | podgląd z autostretchem albo z rzeczywistymi wartościami pikseli, cały obraz albo wycinek 1:1 |
+| `view_reference` | zdjęcie wzorcowe z pliku albo linku, z metrykami wyglądu do porównania |
 | `sequence_info` | FWHM, wFWHM, okrągłość, tło i liczba gwiazd dla każdej klatki oraz podejrzane klatki |
 | `list_files`, `read_log` | pliki i log |
 | `run_python` | kod Python z pełnym `sirilpy` (można wyłączyć) |
