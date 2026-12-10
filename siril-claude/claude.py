@@ -1103,8 +1103,8 @@ def gui_main(siril):
             self.py = QCheckBox("Pozwól Claude uruchamiać kod Python (pełny dostęp do sirilpy)")
             self.py.setChecked(bool(cfg.get("allow_python", True)))
             self.backend = QComboBox()
-            for label, val in [("Automatycznie", "auto"), ("Claude Code (subskrypcja Claude.ai)", "claude_code"),
-                               ("API Anthropic (klucz)", "api")]:
+            for label, val in [("Zalogowany (Claude.ai / Claude Code)", "claude_code"),
+                               ("Klucz API Anthropic", "api"), ("Automatycznie", "auto")]:
                 self.backend.addItem(label, val)
             self.backend.setCurrentIndex(max(0, self.backend.findData(cfg.get("backend", "auto"))))
             self.cc_model = QLineEdit(cfg.get("cc_model", ""))
@@ -1139,6 +1139,17 @@ def gui_main(siril):
 
             lay = QVBoxLayout(self)
             self.view = QTextBrowser(); self.view.setOpenExternalLinks(True)
+            top = QHBoxLayout()
+            top.addWidget(QLabel("Połączenie:"))
+            self.mode = QComboBox()
+            for label, val in [("Zalogowany (Claude.ai / Claude Code)", "claude_code"),
+                               ("Klucz API Anthropic", "api"),
+                               ("Automatycznie", "auto")]:
+                self.mode.addItem(label, val)
+            self.mode.setCurrentIndex(max(0, self.mode.findData(self.cfg.get("backend", "auto"))))
+            self.mode.currentIndexChanged.connect(self.mode_changed)
+            top.addWidget(self.mode, 1)
+            lay.addLayout(top)
             lay.addWidget(self.view, 1)
             quick = QHBoxLayout()
             for label, prompt in [
@@ -1267,6 +1278,19 @@ def gui_main(siril):
             store.reset_history()
             self.render_history()
 
+        def mode_changed(self, _idx=None):
+            if self.worker and self.worker.isRunning():
+                return
+            self.cfg["backend"] = self.mode.currentData()
+            store.save_config(self.cfg)
+            if self.cfg["backend"] == "api" and not (self.cfg.get("api_key") or os.environ.get("ANTHROPIC_API_KEY")):
+                QMessageBox.information(self, "Klucz API", "Wpisz klucz API Anthropic w Ustawieniach.")
+                self.settings()
+            elif self.cfg["backend"] == "claude_code" and not find_claude_cli(self.cfg):
+                QMessageBox.warning(self, "Claude Code", "Nie znaleziono programu 'claude' (Claude Code). "
+                                    "Zainstaluj go i zaloguj się, albo wybierz klucz API.")
+            self.render_history()
+
         def settings(self):
             d = Settings(self.cfg, self)
             if d.exec():
@@ -1275,6 +1299,9 @@ def gui_main(siril):
                                 allow_python=d.py.isChecked(), backend=d.backend.currentData(),
                                 cc_model=d.cc_model.text().strip())
                 store.save_config(self.cfg)
+                self.mode.blockSignals(True)
+                self.mode.setCurrentIndex(max(0, self.mode.findData(self.cfg.get("backend", "auto"))))
+                self.mode.blockSignals(False)
                 self.render_history()
 
         # ---- confirmation (called from worker thread) -------------------- #

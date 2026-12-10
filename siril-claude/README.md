@@ -15,7 +15,7 @@ Potem w Siril użyj **Scripts → Reload scripts** (albo uruchom Siril ponownie)
 
 Jeśli masz zainstalowany i zalogowany **Claude Code** (`claude`), plugin z niego korzysta, więc działa na Twojej subskrypcji Claude.ai. Klucz API nie jest wtedy potrzebny.
 Narzędzia Siril trafiają do Claude Code przez lokalny serwer MCP (127.0.0.1, zabezpieczony tokenem), a rozmowa jest kontynuowana między kolejnymi pytaniami.
-Wybór backendu: w Ustawieniach albo `pyscript claude.py -backend auto|claude_code|api`. Domyślne `auto` używa klucza API, jeśli jest ustawiony, a w przeciwnym razie Claude Code.
+Wybór połączenia: lista **Połączenie** na górze okna (Zalogowany / Klucz API / Automatycznie), w Ustawieniach albo `pyscript claude.py -backend auto|claude_code|api`. Domyślne `auto` używa klucza API, jeśli jest ustawiony, a w przeciwnym razie Claude Code.
 
 ## Klucz API (opcjonalnie)
 
