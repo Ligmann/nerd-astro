@@ -22,13 +22,17 @@ Two ways to use it
        pyscript claude.py -effort high    (low|medium|high|xhigh|max)
        pyscript claude.py -confirm on|off (ask before each Siril command, GUI only)
        pyscript claude.py -python on|off  (allow Claude to run Python code)
+       pyscript claude.py -backend auto|claude_code|api
        pyscript claude.py -status
 
 The console and the window share one conversation, so you can continue in
 either. Answers from the console mode are printed in the Siril log.
 
-Credentials: ANTHROPIC_API_KEY env var, an `ant auth login` profile, or a key
-saved with -key / the settings dialog (stored in Siril's config directory).
+Backends:
+- claude_code : uses your Claude Code login (Claude.ai Pro/Max subscription),
+                no API key needed. Siril tools are exposed to it over a local MCP bridge.
+- api         : Anthropic API key (ANTHROPIC_API_KEY, -key, or settings dialog).
+- auto        : api if a key is set, otherwise Claude Code if installed.
 """
 
 import sys
@@ -58,6 +62,9 @@ DEFAULT_CONFIG = {
     "allow_python": True,
     "max_image_px": 1568,
     "max_tool_loops": 40,
+    "backend": "auto",        # auto | claude_code | api
+    "cc_model": "",           # model for Claude Code backend ("" = its default)
+    "claude_path": "",
 }
 BETAS = ["server-side-fallback-2026-07-01", "thinking-display-updates-2026-08-18"]
 
@@ -170,6 +177,8 @@ class Store:
         os.makedirs(self.dir, exist_ok=True)
         self.cfg_path = os.path.join(self.dir, "config.json")
         self.hist_path = os.path.join(self.dir, "history.json")
+        self.session_path = os.path.join(self.dir, "cc_session.json")
+        self.transcript_path = os.path.join(self.dir, "cc_transcript.json")
 
     def load_config(self):
         cfg = dict(DEFAULT_CONFIG)
@@ -203,8 +212,24 @@ class Store:
         os.replace(tmp, self.hist_path)
 
     def reset_history(self):
-        with contextlib.suppress(FileNotFoundError):
-            os.remove(self.hist_path)
+        for p in (self.hist_path, self.session_path, self.transcript_path):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(p)
+
+    def load_transcript(self):
+        try:
+            with open(self.transcript_path) as f:
+                return json.load(f)
+        except Exception:
+            return []
+
+    def add_transcript(self, role, **kw):
+        tr = self.load_transcript()
+        tr.append(dict(role=role, **kw))
+        tmp = self.transcript_path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(tr, f)
+        os.replace(tmp, self.transcript_path)
 
 
 # --------------------------------------------------------------------------- #
@@ -642,6 +667,284 @@ class Agent:
             self.on_text("[Osiągnięto limit kroków narzędzi w tej turze.]")
 
 
+# --------------------------------------------------------------------------- #
+# Claude Code backend (uses the user's Claude.ai subscription via `claude -p`)
+# --------------------------------------------------------------------------- #
+#
+# The plugin runs a tiny HTTP bridge on 127.0.0.1 that executes SirilTools
+# inside this (Siril-connected) process. A stdlib-only MCP stdio proxy, written
+# to the config dir and started by Claude Code, forwards tool calls to it.
+
+MCP_PROXY_SRC = r'''#!/usr/bin/env python3
+# MCP stdio proxy -> Claude Assistant for Siril bridge. Stdlib only.
+import json, os, sys, urllib.request
+URL = os.environ["SIRIL_BRIDGE"]; TOKEN = os.environ["SIRIL_BRIDGE_TOKEN"]
+def bridge(path, payload=None):
+    req = urllib.request.Request(URL + path, data=json.dumps(payload or {}).encode(),
+                                 headers={"Content-Type": "application/json", "X-Token": TOKEN})
+    with urllib.request.urlopen(req, timeout=None) as r:
+        return json.loads(r.read().decode())
+def send(msg):
+    sys.stdout.write(json.dumps(msg) + "\n"); sys.stdout.flush()
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    try:
+        msg = json.loads(line)
+    except Exception:
+        continue
+    mid, method = msg.get("id"), msg.get("method")
+    if mid is None:
+        continue  # notification
+    try:
+        if method == "initialize":
+            res = {"protocolVersion": msg.get("params", {}).get("protocolVersion", "2025-06-18"),
+                   "capabilities": {"tools": {}},
+                   "serverInfo": {"name": "siril", "version": "1.0"}}
+        elif method == "tools/list":
+            res = {"tools": bridge("/tools")["tools"]}
+        elif method == "tools/call":
+            p = msg.get("params", {})
+            res = bridge("/call", {"name": p.get("name"), "arguments": p.get("arguments") or {}})
+        elif method == "ping":
+            res = {}
+        else:
+            send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": "Method not found"}})
+            continue
+        send({"jsonrpc": "2.0", "id": mid, "result": res})
+    except Exception as e:
+        send({"jsonrpc": "2.0", "id": mid, "result": {"isError": True,
+              "content": [{"type": "text", "text": "Bridge error: %s" % e}]}})
+'''
+
+
+def find_claude_cli(cfg=None):
+    import shutil
+    cands = []
+    if cfg and cfg.get("claude_path"):
+        cands.append(os.path.expanduser(cfg["claude_path"]))
+    w = shutil.which("claude")
+    if w:
+        cands.append(w)
+    home = os.path.expanduser("~")
+    cands += [os.path.join(home, ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude",
+              os.path.join(home, ".claude/local/claude"), os.path.join(home, ".npm-global/bin/claude")]
+    for c in cands:
+        if c and os.path.isfile(c) and os.access(c, os.X_OK):
+            return c
+    return None
+
+
+def pick_backend(cfg):
+    b = cfg.get("backend", "auto")
+    if b in ("api", "claude_code"):
+        return b
+    if cfg.get("api_key") or os.environ.get("ANTHROPIC_API_KEY"):
+        return "api"
+    if find_claude_cli(cfg):
+        return "claude_code"
+    return "api"
+
+
+class ToolBridge:
+    def __init__(self, tools):
+        import http.server
+        import secrets
+        self.tools = tools
+        self.token = secrets.token_hex(16)
+        self.lock = threading.Lock()
+        bridge = self
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                if self.headers.get("X-Token") != bridge.token:
+                    self.send_response(403); self.end_headers(); return
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n) or b"{}")
+                if self.path == "/tools":
+                    out = {"tools": [{"name": t["name"], "description": t["description"],
+                                      "inputSchema": t["input_schema"]} for t in bridge.tool_defs()]}
+                else:
+                    out = bridge.call(body.get("name", ""), body.get("arguments") or {})
+                data = json.dumps(out).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def tool_defs(self):
+        return [t for t in TOOLS if t["name"] != "run_python" or self.tools.cfg.get("allow_python", True)]
+
+    def call(self, name, args):
+        with self.lock:
+            try:
+                out = self.tools.run(name, args)
+            except Exception as e:
+                return {"isError": True, "content": [{"type": "text", "text": f"{type(e).__name__}: {e}"}]}
+        if isinstance(out, list):
+            content = []
+            for b in out:
+                if b.get("type") == "image":
+                    content.append({"type": "image", "data": b["source"]["data"],
+                                    "mimeType": b["source"]["media_type"]})
+                else:
+                    content.append({"type": "text", "text": b.get("text", "")})
+            return {"content": content}
+        return {"content": [{"type": "text", "text": str(out)}]}
+
+    def close(self):
+        with contextlib.suppress(Exception):
+            self.server.shutdown()
+
+
+class ClaudeCodeAgent:
+    """Same interface as Agent, but runs the conversation through `claude -p`."""
+
+    def __init__(self, siril, store, cfg, on_text, on_status, on_tool, confirm=None):
+        self.siril, self.store, self.cfg = siril, store, cfg
+        self.on_text, self.on_status, self.on_tool = on_text, on_status, on_tool
+        self.cli = find_claude_cli(cfg)
+        if not self.cli:
+            raise RuntimeError("Nie znaleziono Claude Code ('claude'). Zainstaluj go albo ustaw klucz API.")
+        self.tools = SirilTools(siril, cfg, confirm=confirm, notify=on_status)
+        self.cancel = threading.Event()
+        self.proc = None
+
+    def _session(self):
+        try:
+            with open(self.store.session_path) as f:
+                return json.load(f).get("session_id")
+        except Exception:
+            return None
+
+    def _save_session(self, sid):
+        if sid:
+            with open(self.store.session_path, "w") as f:
+                json.dump({"session_id": sid}, f)
+
+    def ask(self, user_text):
+        self.store.add_transcript("user", text=user_text)
+        bridge = ToolBridge(self.tools)
+        try:
+            proxy = os.path.join(self.store.dir, "siril_mcp_proxy.py")
+            with open(proxy, "w") as f:
+                f.write(MCP_PROXY_SRC)
+            py = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else (sys.executable or "python3")
+            mcp_cfg = os.path.join(self.store.dir, "mcp.json")
+            with open(mcp_cfg, "w") as f:
+                json.dump({"mcpServers": {"siril": {
+                    "command": py, "args": [proxy],
+                    "env": {"SIRIL_BRIDGE": bridge.url, "SIRIL_BRIDGE_TOKEN": bridge.token}}}}, f)
+            os.chmod(mcp_cfg, 0o600)
+            sid = self._session()
+            ok = self._run(user_text, mcp_cfg, sid)
+            if not ok and sid and not self.cancel.is_set():
+                # session could not be resumed: start a fresh one
+                self.on_status("Nowa sesja Claude Code...")
+                self._run(user_text, mcp_cfg, None)
+        finally:
+            bridge.close()
+
+    def _run(self, user_text, mcp_cfg, sid):
+        import subprocess
+        cmd = [self.cli, "-p", user_text,
+               "--output-format", "stream-json", "--verbose",
+               "--mcp-config", mcp_cfg, "--strict-mcp-config",
+               "--tools", "",
+               "--allowedTools", "mcp__siril",
+               "--permission-mode", "dontAsk",
+               "--system-prompt", SYSTEM_PROMPT + CC_PROMPT_SUFFIX]
+        if self.cfg.get("cc_model"):
+            cmd += ["--model", self.cfg["cc_model"]]
+        if self.cfg.get("effort"):
+            cmd += ["--effort", self.cfg["effort"]]
+        if sid:
+            cmd += ["--resume", sid]
+        env = dict(os.environ)
+        env.setdefault("MCP_TOOL_TIMEOUT", "7200000")     # long Siril jobs (stacking...)
+        env.setdefault("MCP_TIMEOUT", "60000")
+        env["PATH"] = env.get("PATH", "") + ":/usr/local/bin:/opt/homebrew/bin:" + os.path.expanduser("~/.local/bin")
+        try:
+            wd = self.siril.get_siril_wd() or os.path.expanduser("~")
+        except Exception:
+            wd = os.path.expanduser("~")
+        if not os.path.isdir(wd):
+            wd = os.path.expanduser("~")
+        self.on_status("Claude Code myśli...")
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True, cwd=wd, env=env, bufsize=1)
+        result_seen, ok, err_lines = False, False, []
+        threading.Thread(target=lambda: err_lines.extend(self.proc.stderr.readlines()), daemon=True).start()
+        for line in self.proc.stdout:
+            if self.cancel.is_set():
+                self.proc.terminate()
+                self.on_status("Przerwano.")
+                break
+            try:
+                ev = json.loads(line)
+            except Exception:
+                continue
+            t = ev.get("type")
+            if ev.get("session_id"):
+                self._save_session(ev["session_id"])
+            if t == "assistant":
+                for b in ev.get("message", {}).get("content", []):
+                    if b.get("type") == "text" and b.get("text", "").strip():
+                        self.on_text(b["text"])
+                        self.store.add_transcript("assistant", text=b["text"])
+                    elif b.get("type") == "tool_use":
+                        name = b.get("name", "").replace("mcp__siril__", "")
+                        self.on_tool(name, b.get("input") or {})
+                        self.store.add_transcript("tool", name=name, detail=tool_detail(name, b.get("input") or {}))
+                        self.on_status(f"Wykonuję {name}...")
+                    elif b.get("type") == "thinking" and b.get("thinking", "").strip():
+                        self.on_status(b["thinking"].strip())
+            elif t == "result":
+                result_seen = True
+                ok = not ev.get("is_error")
+                if ev.get("is_error"):
+                    msg = ev.get("result") or ev.get("subtype") or "błąd"
+                    if sid and "session" in str(msg).lower():
+                        return False
+                    self.on_text(f"[Claude Code: {msg}]")
+        self.proc.wait()
+        if not result_seen and not self.cancel.is_set():
+            err = "".join(err_lines).strip()
+            if sid and ("session" in err.lower() or "resume" in err.lower()):
+                return False
+            self.on_text("[Claude Code zakończył się bez odpowiedzi"
+                         + (f": {err[-800:]}" if err else "") + ". Czy jesteś zalogowany? Uruchom w terminalu: claude]")
+            return True
+        return ok or self.cancel.is_set() or result_seen
+
+    def stop(self):
+        self.cancel.set()
+        if self.proc and self.proc.poll() is None:
+            with contextlib.suppress(Exception):
+                self.proc.terminate()
+
+
+CC_PROMPT_SUFFIX = """
+You run inside Claude Code in non-interactive mode. Your only tools are the Siril tools \
+(mcp__siril__*); there is no shell or file editor - use siril_command / run_python for everything.
+"""
+
+
+def create_agent(siril, store, cfg, on_text, on_status, on_tool, confirm=None):
+    if pick_backend(cfg) == "claude_code":
+        return ClaudeCodeAgent(siril, store, cfg, on_text, on_status, on_tool, confirm)
+    return Agent(siril, store, cfg, on_text, on_status, on_tool, confirm)
+
+
 def describe_api_error(e):
     if isinstance(e, anthropic.AuthenticationError):
         return ("Brak/niepoprawny klucz API. Ustaw go: w oknie (Ustawienia) albo w konsoli "
@@ -702,12 +1005,15 @@ def console_main(siril, argv):
             cfg["effort"] = args.pop(0).lower(); changed = True
         elif opt == "-confirm" and args:
             cfg["confirm_commands"] = onoff(args.pop(0)); changed = True
+        elif opt == "-backend" and args:
+            cfg["backend"] = args.pop(0).lower(); changed = True
         elif opt == "-python" and args:
             cfg["allow_python"] = onoff(args.pop(0)); changed = True
         elif opt == "-gui":
             return gui_main(siril)
         elif opt == "-status":
-            siril_print(siril, f"Claude Assistant {VERSION}: model={cfg['model']} effort={cfg['effort']} "
+            siril_print(siril, f"Claude Assistant {VERSION}: backend={pick_backend(cfg)} "
+                               f"(claude cli: {find_claude_cli(cfg) or 'brak'}) model={cfg['model']} effort={cfg['effort']} "
                                f"python={'on' if cfg['allow_python'] else 'off'} "
                                f"key={'zapisany' if cfg.get('api_key') else ('env' if os.environ.get('ANTHROPIC_API_KEY') else 'brak')} "
                                f"rozmowa={len(store.load_history())} wiadomości", s.LogColor.BLUE)
@@ -734,11 +1040,11 @@ def console_main(siril, argv):
         else:
             siril_print(siril, f"Claude -> {name} {json.dumps(inp, ensure_ascii=False) if inp else ''}", s.LogColor.SALMON)
 
-    agent = Agent(siril, store, cfg,
-                  on_text=lambda t: siril_print(siril, "Claude: " + t, s.LogColor.GREEN),
-                  on_status=lambda t: siril_print(siril, "  … " + t, s.LogColor.DEFAULT),
-                  on_tool=on_tool)
     try:
+        agent = create_agent(siril, store, cfg,
+                             on_text=lambda t: siril_print(siril, "Claude: " + t, s.LogColor.GREEN),
+                             on_status=lambda t: siril_print(siril, "  … " + t, s.LogColor.DEFAULT),
+                             on_tool=on_tool)
         agent.ask(question)
     except Exception as e:
         siril_print(siril, "Claude: " + describe_api_error(e), s.LogColor.RED)
@@ -796,8 +1102,17 @@ def gui_main(siril):
             self.confirm.setChecked(bool(cfg.get("confirm_commands")))
             self.py = QCheckBox("Pozwól Claude uruchamiać kod Python (pełny dostęp do sirilpy)")
             self.py.setChecked(bool(cfg.get("allow_python", True)))
+            self.backend = QComboBox()
+            for label, val in [("Automatycznie", "auto"), ("Claude Code (subskrypcja Claude.ai)", "claude_code"),
+                               ("API Anthropic (klucz)", "api")]:
+                self.backend.addItem(label, val)
+            self.backend.setCurrentIndex(max(0, self.backend.findData(cfg.get("backend", "auto"))))
+            self.cc_model = QLineEdit(cfg.get("cc_model", ""))
+            self.cc_model.setPlaceholderText("puste = domyślny model Claude Code (np. opus, sonnet)")
+            f.addRow("Backend:", self.backend)
+            f.addRow("Model (Claude Code):", self.cc_model)
             f.addRow("Klucz API:", self.key)
-            f.addRow("Model:", self.model)
+            f.addRow("Model (API):", self.model)
             f.addRow("Effort:", self.effort)
             f.addRow(self.confirm)
             f.addRow(self.py)
@@ -885,8 +1200,18 @@ def gui_main(siril):
 
         def render_history(self):
             self.view.clear()
-            hist = store.load_history()
-            for m in hist:
+            if pick_backend(self.cfg) == "claude_code":
+                hist = store.load_transcript()
+                for m in hist:
+                    if m["role"] == "user":
+                        self.add_user(m.get("text", ""))
+                    elif m["role"] == "assistant":
+                        self.add_claude(m.get("text", ""))
+                    elif m["role"] == "tool":
+                        self.add_tool(m.get("name", ""), m.get("detail", ""))
+            else:
+                hist = store.load_history()
+            for m in (hist if pick_backend(self.cfg) == "api" else []):
                 for b in m.get("content", []) if isinstance(m.get("content"), list) else []:
                     if m["role"] == "user" and b.get("type") == "text":
                         self.add_user(b["text"])
@@ -901,7 +1226,7 @@ def gui_main(siril):
 
         # ---- actions ----------------------------------------------------- #
         def make_agent(self):
-            return Agent(siril, store, self.cfg,
+            return create_agent(siril, store, self.cfg,
                          on_text=self.bridge.text.emit,
                          on_status=self.bridge.status.emit,
                          on_tool=lambda n, i: self.bridge.tool.emit(n, tool_detail(n, i)),
@@ -932,7 +1257,10 @@ def gui_main(siril):
 
         def stop(self):
             if self.agent:
-                self.agent.cancel.set()
+                if hasattr(self.agent, "stop"):
+                    self.agent.stop()
+                else:
+                    self.agent.cancel.set()
                 self.status.setText("Zatrzymuję po bieżącym kroku...")
 
         def new_chat(self):
@@ -944,8 +1272,10 @@ def gui_main(siril):
             if d.exec():
                 self.cfg.update(api_key=d.key.text().strip(), model=d.model.currentText().strip(),
                                 effort=d.effort.currentText(), confirm_commands=d.confirm.isChecked(),
-                                allow_python=d.py.isChecked())
+                                allow_python=d.py.isChecked(), backend=d.backend.currentData(),
+                                cc_model=d.cc_model.text().strip())
                 store.save_config(self.cfg)
+                self.render_history()
 
         # ---- confirmation (called from worker thread) -------------------- #
         def confirm_from_worker(self, what):
@@ -961,7 +1291,10 @@ def gui_main(siril):
 
         def closeEvent(self, ev):
             if self.agent:
-                self.agent.cancel.set()
+                if hasattr(self.agent, "stop"):
+                    self.agent.stop()
+                else:
+                    self.agent.cancel.set()
             if self.worker and self.worker.isRunning():
                 self.worker.wait(3000)
             ev.accept()

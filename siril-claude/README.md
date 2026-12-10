@@ -11,7 +11,13 @@ Plugin (skrypt Python, Siril ≥ 1.4), dzięki któremu Claude ma pełny dostęp
 Skrypt trafia do `~/Library/Application Support/org.siril.Siril/scripts/claude.py`. Przy pierwszym uruchomieniu Siril sam doinstaluje pakiet `anthropic` do swojego venv.
 Potem w Siril użyj **Scripts → Reload scripts** (albo uruchom Siril ponownie).
 
-## Klucz API
+## Logowanie: subskrypcja Claude.ai (bez klucza API)
+
+Jeśli masz zainstalowany i zalogowany **Claude Code** (`claude`), plugin z niego korzysta, więc działa na Twojej subskrypcji Claude.ai. Klucz API nie jest wtedy potrzebny.
+Narzędzia Siril trafiają do Claude Code przez lokalny serwer MCP (127.0.0.1, zabezpieczony tokenem), a rozmowa jest kontynuowana między kolejnymi pytaniami.
+Wybór backendu: w Ustawieniach albo `pyscript claude.py -backend auto|claude_code|api`. Domyślne `auto` używa klucza API, jeśli jest ustawiony, a w przeciwnym razie Claude Code.
+
+## Klucz API (opcjonalnie)
 
 Wybierz jedną z opcji:
 - w oknie: **Ustawienia → Klucz API**,
