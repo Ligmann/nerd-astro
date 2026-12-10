@@ -57,6 +57,13 @@ Odpowiedzi i wykonywane komendy pojawiają się w logu Siril. Konsola i okno kor
 - **Postęp i pozostały czas**: przy komendach na sekwencjach (kalibracja, rejestracja, konwersja…) pasek pokazuje procent, czas, który minął, i szacowany czas do końca. Szacunek opiera się na liczbie zapisanych klatek. Przy stackowaniu pokazywany jest tylko czas, który minął.
 - **Błędy**: wszystkie błędy (komend Siril, narzędzi, połączenia) trafiają do pliku `…/org.siril.Siril/siril/claude-assistant/errors.log`. Otwierasz go przyciskiem *Błędy* albo przez `pyscript claude.py -errors`.
 
+- **Historia kroków i przed/po**: każda zmiana obrazu zapisuje się jako osobny plik w folderze `process-nerd-astro-code` w katalogu roboczym Siril: `000_start.fit`, `001_crop.fit`, `002_subsky.fit`… Plik z poprzedniego kroku to stan *przed*. W tym samym folderze powstają:
+  - `historia.md`: co Claude zrobił i dlaczego, z komendą oraz plikami przed i po,
+  - `kroki.ssf`: skrypt Siril, którym powtórzysz te same kroki na innym obrazie,
+  - `podglad/`: miniatury kroków.
+
+  W oknie przycisk **🖼 Przed/Po** pokazuje porównanie. Strzałkami ◀ ▶ przechodzisz między krokami, *Wczytaj w Siril* wraca do wybranego kroku, a *Folder* i *Historia* otwierają pliki. Zapis kroków wyłączysz w Ustawieniach.
+
 W konsoli działają też: `-goal <link|plik> opis`, `-best [życzenia]` i `-learn pytanie`.
 
 ## Narzędzia, których używa Claude

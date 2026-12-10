@@ -66,6 +66,7 @@ DEFAULT_CONFIG = {
     "allow_python": True,
     "max_image_px": 1568,
     "max_tool_loops": 40,
+    "journal": True,          # save every image change to process-nerd-astro-code
     "backend": "auto",        # auto | claude_code | api
     "cc_model": "",           # model for Claude Code backend ("" = its default)
     "claude_path": "",
@@ -102,6 +103,7 @@ and why. Give a short verdict plus prioritised next steps.
 - Long multi-step pipelines: say what you are about to do, then do it step by step, verifying results.
 - Keep answers readable in a narrow window: short paragraphs and lists, no wide tables.
 - The user can type messages while you are working. They are appended to a tool result after a line "=== USER MESSAGE (typed while you were working) ===". Treat that text as a genuine message from the user: acknowledge it briefly and adapt your plan (stop, change parameters, answer the question) before continuing.
+- Every change of the image is automatically saved by the plugin as a numbered file in <working dir>/process-nerd-astro-code (000_start, 001_crop, ...) with historia.md and kroki.ssf. Always pass a short Polish `description` (what and why) to siril_command when it changes the image. To go back to an earlier state, load the file from that folder. You do not need to save intermediate checkpoints yourself.
 - If a request starts with "[TRYB NAUKI]", act as a patient teacher: before each step explain what the tool/command does, why it is used at this stage, which parameters matter and what to look for in the result; afterwards show what changed (numbers or view_image) and give one tip. Use plain language and define jargon (FWHM, SNR, linear data, MTF, rejection...).
 """
 
@@ -118,7 +120,11 @@ TOOLS = [
      "description": "Run one or more Siril commands (one per line), exactly as typed in the Siril console. "
                     "Execution stops at the first failing command. Returns the status and the new Siril "
                     "log output produced by the commands. Use 'help <cmd>' to read a command's syntax.",
-     "input_schema": _schema({"command": {"type": "string", "description": "Siril command line(s)"}},
+     "input_schema": _schema({"command": {"type": "string", "description": "Siril command line(s)"},
+                              "description": {"type": "string",
+                                              "description": "One short sentence in the user's language: what this "
+                                                             "step does and why. Written to the processing journal "
+                                                             "(historia.md). Always provide it for image changes."}},
                              ["command"])},
     {"name": "siril_status",
      "description": "Current Siril state: working directory, loaded image (file, size, channels, bit depth) "
@@ -391,6 +397,186 @@ class ProgressMonitor:
             self.cb(self.label, frac, el, eta)
 
 
+# --------------------------------------------------------------------------- #
+# Processing journal: every change of the image is saved as a numbered file
+# in <working dir>/process-nerd-astro-code, with previews, historia.md and a
+# replayable Siril script (kroki.ssf).
+# --------------------------------------------------------------------------- #
+
+JOURNAL_DIR = "process-nerd-astro-code"
+REPLAY_SKIP = ("load", "open", "cd", "save", "savetif", "savetif8", "savetif32", "savejpg", "savepng",
+               "savebmp", "savepnm", "close", "help", "stat", "findstar", "psf", "ls", "dumpheader")
+
+
+def _slug(text, n=24):
+    out = "".join(ch if ch.isalnum() else "_" for ch in text.lower()).strip("_")
+    while "__" in out:
+        out = out.replace("__", "_")
+    return out[:n] or "krok"
+
+
+class Journal:
+    def __init__(self, siril, cfg, errlog, on_step=None):
+        self.siril, self.cfg, self.errlog = siril, cfg, errlog
+        self.on_step = on_step or (lambda step, prev: None)
+
+    def enabled(self):
+        return self.cfg.get("journal", True)
+
+    # ---- state ---------------------------------------------------------- #
+    def folder(self):
+        wd = self.siril.get_siril_wd()
+        if not wd or not os.path.isdir(wd):
+            return None
+        d = os.path.join(wd, JOURNAL_DIR)
+        os.makedirs(os.path.join(d, "podglad"), exist_ok=True)
+        return d
+
+    @staticmethod
+    def load_steps(d):
+        try:
+            with open(os.path.join(d, "journal.json"), encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return []
+
+    def signature(self):
+        """Cheap fingerprint of the loaded image (shape + per-channel stats)."""
+        try:
+            if not self.siril.is_image_loaded():
+                return None
+            shape = tuple(self.siril.get_image_shape())
+            c = shape[0] if len(shape) == 3 else 1
+            sig = [shape]
+            for ch in range(c):
+                st = self.siril.get_image_stats(ch)
+                if st is not None:
+                    sig.append((round(float(st.mean), 9), round(float(st.sigma), 9), round(float(st.max), 9)))
+            return tuple(sig)
+        except Exception:
+            return None
+
+    # ---- recording ------------------------------------------------------- #
+    def ensure_start(self):
+        if not self.enabled():
+            return
+        try:
+            if not self.siril.is_image_loaded():
+                return
+            d = self.folder()
+            if d and not self.load_steps(d):
+                self._record(d, [], "start", "Stan wyjściowy przed obróbką", "start")
+        except Exception:
+            self.errlog("journal start", traceback.format_exc())
+
+    def record(self, command, description, kind="siril"):
+        if not self.enabled():
+            return None
+        try:
+            d = self.folder()
+            if not d:
+                return None
+            steps = self.load_steps(d)
+            return self._record(d, steps, command, description, kind)
+        except Exception:
+            self.errlog(f"journal record: {command}", traceback.format_exc())
+            return None
+
+    def _record(self, d, steps, command, description, kind):
+        n = len(steps)
+        name = "start" if kind == "start" else ("python" if kind == "python" else command.split()[0])
+        base = f"{n:03d}_{_slug(name)}"
+        before_files = set(os.listdir(d))
+        self.siril.cmd(f"save {JOURNAL_DIR}/{base}")
+        saved = sorted(f for f in os.listdir(d) if f.startswith(base + ".") and f not in before_files) or \
+            sorted(f for f in os.listdir(d) if f.startswith(base + "."))
+        preview = os.path.join("podglad", base + ".jpg")
+        try:
+            jpg = self._preview_jpeg()
+            with open(os.path.join(d, preview), "wb") as f:
+                f.write(jpg)
+        except Exception:
+            self.errlog(f"journal preview {base}", traceback.format_exc())
+            preview = None
+        step = {"n": n, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind, "command": command,
+                "description": description or "", "file": saved[0] if saved else base,
+                "preview": preview, "folder": d}
+        steps.append(step)
+        tmp = os.path.join(d, "journal.json.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(steps, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, os.path.join(d, "journal.json"))
+        self._write_history(d, steps)
+        self._write_script(d, steps)
+        self.on_step(step, steps[-2] if len(steps) > 1 else None)
+        return step
+
+    def _preview_jpeg(self, max_px=900):
+        """Display-like preview: real pixels for stretched data, Siril autostretch for linear data."""
+        stretched = False
+        with contextlib.suppress(Exception):
+            st = self.siril.get_image_stats(0)
+            norm = 65535.0 if st.max > 1.5 else 1.0
+            stretched = (st.median / norm) > 0.06
+        if stretched:
+            arr = np.asarray(self.siril.get_image_pixeldata(), dtype=np.float32)
+            if arr.max() > 1.5:
+                arr /= 65535.0
+            arr = (np.clip(arr, 0, 1) * 255).astype(np.uint8)
+        else:
+            arr = np.asarray(self.siril.get_image_pixeldata(preview=True, linked=True))
+        if arr.ndim == 3:
+            arr = np.transpose(arr, (1, 2, 0))[:, :, ::-1]
+        arr = np.ascontiguousarray(arr[::-1])
+        h, w = arr.shape[:2]
+        sc = min(1.0, max_px / max(h, w))
+        if sc < 1:
+            arr = cv2.resize(arr, (int(w * sc), int(h * sc)), interpolation=cv2.INTER_AREA)
+        ok, buf = cv2.imencode(".jpg", arr, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
+        return buf.tobytes()
+
+    @staticmethod
+    def _write_history(d, steps):
+        lines = ["# Historia obróbki (Claude dla Siril)", "",
+                 f"Folder: `{d}`", "",
+                 "Każdy krok to osobny plik: wynik po kroku. Stan *przed* krokiem to plik z poprzedniego kroku.",
+                 "Skrypt `kroki.ssf` pozwala powtórzyć komendy Siril na innym obrazie.", ""]
+        for i, st in enumerate(steps):
+            lines.append(f"## {st['n']:03d} · {st['command'].split()[0] if st['kind'] == 'siril' else st['kind']} · {st['time']}")
+            if st.get("description"):
+                lines.append(f"- **Co i dlaczego:** {st['description']}")
+            if st["kind"] == "python":
+                lines.append("- **Kod Python:**\n\n```python\n" + st["command"] + "\n```")
+            elif st["kind"] != "start":
+                lines.append(f"- **Komenda:** `{st['command']}`")
+            lines.append(f"- **Plik po kroku:** `{st['file']}`")
+            if i > 0:
+                lines.append(f"- **Plik przed krokiem:** `{steps[i - 1]['file']}`")
+            lines.append("")
+        with open(os.path.join(d, "historia.md"), "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
+
+    @staticmethod
+    def _write_script(d, steps):
+        lines = ["############################################",
+                 "# Kroki obróbki zapisane przez Claude dla Siril",
+                 "# Wczytaj obraz w Siril i uruchom ten skrypt (Scripts lub konsola),",
+                 "# żeby powtórzyć te same komendy. Kroki w Pythonie są tylko opisane.",
+                 "############################################",
+                 "requires 1.4.0", ""]
+        for st in steps[1:]:
+            desc = (st.get("description") or "").replace("\n", " ")
+            lines.append(f"# {st['n']:03d} {desc}".rstrip())
+            if st["kind"] == "python":
+                lines.append("# (krok w Pythonie - nie da się odtworzyć komendą Siril, patrz historia.md)")
+            elif st["command"].split()[0].lower() in REPLAY_SKIP:
+                lines.append("# " + st["command"])
+            else:
+                lines.append(st["command"])
+        with open(os.path.join(d, "kroki.ssf"), "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+
+
 class SirilTools:
     def __init__(self, siril, cfg, confirm=None, notify=None, progress=None, errlog=None):
         self.siril = siril
@@ -404,6 +590,8 @@ class SirilTools:
         self.pending = []
         self.pending_lock = threading.Lock()
         self.on_delivered = lambda texts: None
+        self.journal = Journal(siril, cfg, self.errlog, on_step=lambda st, prev: self.on_step(st, prev))
+        self.on_step = lambda step, prev: None
 
     def add_user_note(self, text):
         with self.pending_lock:
@@ -458,7 +646,7 @@ class SirilTools:
         return out
 
     # ---- tools -------------------------------------------------------------- #
-    def t_siril_command(self, command):
+    def t_siril_command(self, command, description=None):
         lines = [l.strip() for l in command.splitlines() if l.strip() and not l.strip().startswith("#")]
         if not lines:
             return "No command given."
@@ -467,6 +655,8 @@ class SirilTools:
                 return "The user declined to run: " + " | ".join(lines)
         out = []
         for line in lines:
+            self.journal.ensure_start()
+            sig_before = self.journal.signature() if self.journal.enabled() else None
             before = self._log_text()
             status = "OK"
             try:
@@ -485,7 +675,15 @@ class SirilTools:
             after = self._log_text()
             new = after[len(before):] if after.startswith(before[:2000]) and len(after) >= len(before) \
                 else "\n".join(after.splitlines()[-40:])
-            out.append(f"$ {line}\nstatus: {status} (took {_fmt_dur(dur)})\nlog:\n{new.strip() or '(no log output)'}")
+            saved_note = ""
+            if status == "OK" and self.journal.enabled():
+                sig_after = self.journal.signature()
+                if sig_after is not None and sig_after != sig_before:
+                    step = self.journal.record(line, description)
+                    if step:
+                        saved_note = f"\njournal: image changed, saved as {JOURNAL_DIR}/{step['file']}"
+            out.append(f"$ {line}\nstatus: {status} (took {_fmt_dur(dur)}){saved_note}\n"
+                       f"log:\n{new.strip() or '(no log output)'}")
             if status != "OK":
                 self.errlog(f"siril command: {line}", status + "\n" + new.strip()[-3000:])
                 break
@@ -837,13 +1035,24 @@ class SirilTools:
         if self.confirm and self.cfg.get("confirm_commands"):
             if not self.confirm("Python:\n" + code):
                 return "The user declined to run this Python code."
+        self.journal.ensure_start()
+        sig_before = self.journal.signature() if self.journal.enabled() else None
         buf = io.StringIO()
         try:
             with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
                 exec(compile(code, "<claude>", "exec"), self.py_ns)
         except Exception:
             buf.write("\n" + traceback.format_exc())
-        return _trunc(buf.getvalue() or "(no output)")
+        res = buf.getvalue() or "(no output)"
+        if self.journal.enabled():
+            sig_after = self.journal.signature()
+            if sig_after is not None and sig_after != sig_before:
+                first = next((l.strip("# ").strip() for l in code.splitlines() if l.strip()), "")
+                step = self.journal.record(code, first if code.lstrip().startswith("#") else "Krok w Pythonie",
+                                           kind="python")
+                if step:
+                    res += f"\njournal: image changed, saved as {JOURNAL_DIR}/{step['file']}"
+        return _trunc(res)
 
 
 # --------------------------------------------------------------------------- #
@@ -1412,8 +1621,8 @@ Wzór: {src}
 Opis celu: {desc}
 Zasady pracy:
 1. Najpierw obejrzyj wzór (view_reference) i mój obraz (siril_status, view_image: stretch='auto' dla danych liniowych, 'none' dla rozciągniętych). Opisz różnice (tło, kontrast, kolor, nasycenie, gwiazdy, szczegół, szum) i plan.
-2. Pracuj iteracyjnie, maksymalnie {n} rund. Każda runda: jedna przemyślana zmiana (lub kilka powiązanych), zapis checkpointu pod nową nazwą (np. save cel_krok01), porównanie ze wzorem (view_image stretch='none' + metryki vs metryki wzoru) i krótka ocena postępu w %.
-3. Jeśli krok pogorszył wynik, wróć do poprzedniego checkpointu (load) i spróbuj inaczej.
+2. Pracuj iteracyjnie, maksymalnie {n} rund. Każda runda: jedna przemyślana zmiana (lub kilka powiązanych), porównanie ze wzorem (view_image stretch='none' + metryki vs metryki wzoru) i krótka ocena postępu w %.
+3. Jeśli krok pogorszył wynik, wróć do poprzedniego kroku (load pliku z folderu process-nerd-astro-code) i spróbuj inaczej.
 4. Jeśli czegoś nie da się osiągnąć z tych danych (np. SNR, czas naświetlania, ogniskowa, pole widzenia, filtry, rozdzielczość), powiedz wprost czego i dlaczego, a potem spróbuj najlepszej alternatywy.
 5. Pracuj tak długo, aż wynik będzie wystarczająco blisko celu albo skończą się rundy. Na końcu podsumuj: co zrobiłeś, ocena podobieństwa w %, nazwa pliku wyniku i co jeszcze dałoby się poprawić (np. więcej klatek).
 Nigdy nie nadpisuj oryginalnych plików."""
@@ -1423,11 +1632,11 @@ BEST_PROMPT = """[NAJLEPSZY] Doprowadź mój obraz do najlepszego możliwego rez
 Dodatkowe życzenia: {desc}
 Zasady pracy:
 1. Oceń stan wyjściowy (etap linear/nieliniowy, szum, tło, gwiazdy, kolor, szczegół) i wystaw ocenę 0-100 według kryteriów: tło (neutralne, równe, bez gradientów), kolor, szczegół i ostrość, szum, gwiazdy (rozmiar, kolor, brak halo), zakres tonalny (bez obcięć), artefakty. Użyj pomiarów, nie zgaduj.
-2. Pracuj w rundach, maksymalnie {n}. Każda runda: najważniejsza poprawka według oceny, checkpoint pod nową nazwą (np. save best_krok01), ponowna ocena 0-100 z krótkim uzasadnieniem.
-3. Gdy runda obniżyła ocenę, wróć do najlepszego checkpointu (load) i spróbuj innej metody lub parametrów.
+2. Pracuj w rundach, maksymalnie {n}. Każda runda: najważniejsza poprawka według oceny, ponowna ocena 0-100 z krótkim uzasadnieniem.
+3. Gdy runda obniżyła ocenę, wróć do najlepszego kroku (load pliku z folderu process-nerd-astro-code) i spróbuj innej metody lub parametrów.
 4. Kończ dopiero wtedy, gdy 2 kolejne rundy nie poprawiły oceny o więcej niż 2 punkty albo skończą się rundy.
 5. Mów wprost, czego nie da się poprawić z tych danych i dlaczego oraz co by pomogło (więcej klatek, flaty, dithering...).
-6. Na końcu wczytaj najlepszy checkpoint, zapisz go jako best_final (FITS i TIFF 16-bit) i podsumuj historię ocen.
+6. Na końcu wczytaj najlepszy krok, zapisz go jako best_final (FITS i TIFF 16-bit) i podsumuj historię ocen.
 Nigdy nie nadpisuj oryginalnych plików."""
 
 
@@ -1446,7 +1655,7 @@ def gui_main(siril):
     s.ensure_installed("PyQt6")
     from html import escape
     from PyQt6.QtCore import Qt, QThread, pyqtSignal, QObject, QTimer, QUrl
-    from PyQt6.QtGui import QTextCursor, QTextDocument, QDesktopServices
+    from PyQt6.QtGui import QTextCursor, QTextDocument, QDesktopServices, QPixmap
     from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QTextBrowser,
                                  QPlainTextEdit, QPushButton, QLabel, QDialog, QFormLayout, QLineEdit,
                                  QComboBox, QCheckBox, QDialogButtonBox, QMessageBox, QTabWidget,
@@ -1461,6 +1670,7 @@ def gui_main(siril):
         tool = pyqtSignal(str, str)
         progress = pyqtSignal(str, float, float, float)
         delivered = pyqtSignal(int)
+        step = pyqtSignal(str)
         done = pyqtSignal(str)
         confirm_req = pyqtSignal(str)
 
@@ -1513,6 +1723,8 @@ def gui_main(siril):
             self.confirm.setChecked(bool(cfg.get("confirm_commands")))
             self.py = QCheckBox("Pozwól uruchamiać kod Python (pełny dostęp do sirilpy)")
             self.py.setChecked(bool(cfg.get("allow_python", True)))
+            self.journal = QCheckBox("Zapisuj każdą zmianę jako plik w process-nerd-astro-code (+ historia)")
+            self.journal.setChecked(bool(cfg.get("journal", True)))
             f.addRow("Połączenie:", self.backend)
             f.addRow("Model (Claude Code):", self.cc_model)
             f.addRow("Klucz API:", self.key)
@@ -1520,6 +1732,7 @@ def gui_main(siril):
             f.addRow("Wysiłek (effort):", self.effort)
             f.addRow(self.confirm)
             f.addRow(self.py)
+            f.addRow(self.journal)
             bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
             bb.accepted.connect(self.accept); bb.rejected.connect(self.reject)
             f.addRow(bb)
@@ -1549,6 +1762,9 @@ def gui_main(siril):
             self.bridge.tool.connect(self.add_tool)
             self.bridge.progress.connect(self.on_progress)
             self.bridge.delivered.connect(self.on_delivered)
+            self.bridge.step.connect(self.on_step)
+            self.ba_folder = self.cfg.get("journal_folder") or None
+            self.ba_index = -1
             self.bridge.done.connect(self.finished)
             self.bridge.confirm_req.connect(self.ask_confirm, Qt.ConnectionType.QueuedConnection)
             self._confirm_ev = threading.Event()
@@ -1571,6 +1787,10 @@ def gui_main(siril):
             self.mode.currentIndexChanged.connect(self.mode_changed)
             self.mode.setToolTip("Sposób łączenia z Claude")
             top.addWidget(self.mode)
+            self.btn_ba = QPushButton("🖼 Przed/Po"); self.btn_ba.setCheckable(True)
+            self.btn_ba.setToolTip("Pokaż/ukryj porównanie przed i po dla kroków obróbki")
+            self.btn_ba.toggled.connect(lambda on: self.ba_panel.setVisible(on))
+            top.addWidget(self.btn_ba)
             for text, tip, slot in [("Nowa", "Nowa rozmowa", self.new_chat),
                                     ("Błędy", "Otwórz plik z logiem błędów", self.open_errors),
                                     ("⚙", "Ustawienia", self.settings)]:
@@ -1583,6 +1803,7 @@ def gui_main(siril):
             # action tabs
             self.tabs = QTabWidget()
             self.tabs.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+            self.tabs.setMaximumHeight(185)
             self.learn = QCheckBox("Tryb nauki: Claude tłumaczy każdy krok, zanim go wykona")
             self.learn.setChecked(bool(self.cfg.get("learn_mode", False)))
             self.learn.toggled.connect(self.learn_toggled)
@@ -1600,6 +1821,10 @@ def gui_main(siril):
                 self.tabs.addTab(w, tab)
             self.tabs.addTab(self._goal_tab(), "Cel 🎯")
             lay.addWidget(self.tabs)
+
+            # before / after panel
+            self.ba_panel = self._before_after_panel()
+            lay.addWidget(self.ba_panel)
 
             # chat
             self.view = QTextBrowser(); self.view.setOpenExternalLinks(True)
@@ -1634,8 +1859,120 @@ def gui_main(siril):
             lay.addLayout(row)
 
             self.tick = QTimer(self); self.tick.timeout.connect(self.update_timer); self.tick.start(1000)
+            self.ba_show_last(show=False)
             self.render_history()
             self.input.setFocus()
+
+        # ---- before / after ---------------------------------------------- #
+        def _before_after_panel(self):
+            w = QWidget()
+            v = QVBoxLayout(w); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(4)
+            hdr = QHBoxLayout()
+            self.ba_title = QLabel("Brak zapisanych kroków"); self.ba_title.setObjectName("muted")
+            self.ba_title.setWordWrap(True)
+            hdr.addWidget(self.ba_title, 1)
+            for text, tip, slot in [("◀", "Poprzedni krok", lambda: self.ba_go(-1)),
+                                    ("▶", "Następny krok", lambda: self.ba_go(1)),
+                                    ("Wczytaj w Siril", "Wczytaj w Siril obraz po tym kroku", self.ba_load),
+                                    ("Folder", "Otwórz folder process-nerd-astro-code", self.ba_open_folder),
+                                    ("Historia", "Otwórz historia.md", self.ba_open_history)]:
+                b = QPushButton(text); b.setToolTip(tip); b.clicked.connect(slot)
+                hdr.addWidget(b)
+            v.addLayout(hdr)
+            imgs = QHBoxLayout()
+            self.ba_labels = []
+            for cap in ("PRZED", "PO"):
+                col = QVBoxLayout()
+                c = QLabel(cap); c.setObjectName("muted"); c.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                im = QLabel(); im.setMinimumHeight(200); im.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                im.setStyleSheet("background:#111214;border:1px solid #2e3035;border-radius:6px")
+                im.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+                col.addWidget(c); col.addWidget(im, 1)
+                imgs.addLayout(col)
+                self.ba_labels.append(im)
+            v.addLayout(imgs, 1)
+            w.setMinimumHeight(250); w.setMaximumHeight(330)
+            w.setVisible(False)
+            return w
+
+        def _ba_steps(self):
+            return Journal.load_steps(self.ba_folder) if self.ba_folder else []
+
+        def _ba_set_img(self, label, step):
+            if step and step.get("preview"):
+                pm = QPixmap(os.path.join(self.ba_folder, step["preview"]))
+                if not pm.isNull():
+                    label.setPixmap(pm.scaled(label.width() or 300, label.height() or 200,
+                                              Qt.AspectRatioMode.KeepAspectRatio,
+                                              Qt.TransformationMode.SmoothTransformation))
+                    label.setToolTip(step.get("file", ""))
+                    return
+            label.clear(); label.setText("—")
+
+        def ba_render(self):
+            steps = self._ba_steps()
+            if not steps:
+                self.ba_title.setText("Brak zapisanych kroków. Każda zmiana obrazu pojawi się tutaj.")
+                for l in self.ba_labels:
+                    l.clear()
+                return
+            i = max(0, min(self.ba_index if self.ba_index >= 0 else len(steps) - 1, len(steps) - 1))
+            self.ba_index = i
+            cur = steps[i]
+            prev = steps[i - 1] if i > 0 else None
+            name = cur["command"].split()[0] if cur["kind"] == "siril" else cur["kind"]
+            self.ba_title.setText(f"Krok {cur['n']:03d}/{len(steps) - 1:03d} · {name} · "
+                                  f"{cur.get('description') or cur['command'][:80]}")
+            self._ba_set_img(self.ba_labels[0], prev)
+            self._ba_set_img(self.ba_labels[1], cur)
+
+        def ba_go(self, d):
+            steps = self._ba_steps()
+            if steps:
+                self.ba_index = max(0, min(self.ba_index + d, len(steps) - 1))
+                self.ba_render()
+
+        def ba_show_last(self, show=True):
+            self.ba_index = -1
+            self.ba_render()
+            if show and self._ba_steps() and not self.btn_ba.isChecked():
+                self.btn_ba.setChecked(True)
+
+        def on_step(self, payload):
+            step = json.loads(payload)
+            self.ba_folder = step.get("folder")
+            if self.cfg.get("journal_folder") != self.ba_folder:
+                self.cfg["journal_folder"] = self.ba_folder
+                store.save_config(self.cfg)
+            self.add_info(f"💾 zapisano krok {step['n']:03d}: {step['file']}", "#7fb2bf")
+            self.ba_show_last()
+
+        def ba_load(self):
+            steps = self._ba_steps()
+            if not steps or self.busy():
+                return
+            path = os.path.join(self.ba_folder, steps[self.ba_index]["file"])
+            try:
+                siril.cmd(f'load "{path}"')
+                self.add_info(f"Wczytano w Siril: {steps[self.ba_index]['file']}")
+            except Exception as e:
+                store.log_error("load step", str(e))
+                QMessageBox.warning(self, "Wczytaj", f"Nie udało się wczytać: {e}")
+
+        def ba_open_folder(self):
+            if self.ba_folder and os.path.isdir(self.ba_folder):
+                QDesktopServices.openUrl(QUrl.fromLocalFile(self.ba_folder))
+
+        def ba_open_history(self):
+            if self.ba_folder:
+                p = os.path.join(self.ba_folder, "historia.md")
+                if os.path.exists(p):
+                    QDesktopServices.openUrl(QUrl.fromLocalFile(p))
+
+        def resizeEvent(self, ev):
+            super().resizeEvent(ev)
+            if hasattr(self, "ba_labels") and self.ba_panel.isVisible():
+                self.ba_render()
 
         # ---- goal tab --------------------------------------------------- #
         def _goal_tab(self):
@@ -1787,6 +2124,7 @@ def gui_main(siril):
                               on_progress=lambda l, f, e, t: self.bridge.progress.emit(
                                   l or "", -1.0 if f is None else float(f), float(e or 0), -1.0 if t is None else float(t)))
             ag.tools.on_delivered = lambda notes: self.bridge.delivered.emit(len(notes))
+            ag.tools.on_step = lambda st, prev: self.bridge.step.emit(json.dumps(st))
             return ag
 
         def send(self, text=None, force_learn=False):
@@ -1890,7 +2228,7 @@ def gui_main(siril):
                 self.cfg.update(api_key=d.key.text().strip(), model=d.model.currentText().strip(),
                                 effort=d.effort.currentText(), confirm_commands=d.confirm.isChecked(),
                                 allow_python=d.py.isChecked(), backend=d.backend.currentData(),
-                                cc_model=d.cc_model.text().strip())
+                                cc_model=d.cc_model.text().strip(), journal=d.journal.isChecked())
                 store.save_config(self.cfg)
                 self.mode.blockSignals(True)
                 self.mode.setCurrentIndex(max(0, self.mode.findData(self.cfg.get("backend", "auto"))))
