@@ -1,5 +1,5 @@
 {
- "zipBytes": 114993,
+ "zipBytes": 133966,
  "plugins": {
   "nerd-astro-background": {
    "file": "nerd_background.py",
@@ -16,6 +16,10 @@
   "nerd-astro-hotpixels": {
    "file": "nerd_hotpixels.py",
    "bytes": 34019
+  },
+  "nerd-astro-planets": {
+   "file": "nerd_planets.py",
+   "bytes": 42276
   }
  }
 }

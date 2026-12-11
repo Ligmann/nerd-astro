@@ -7,6 +7,7 @@ export const DEMO: Record<Lang, {
   pixel: { scan: string; hot: string; star: string; fixed: string };
   you: string;
   stretch: { raw: string; done: string; hint: string };
+  planet: { frame: string; stack: string; sharp: string; keep: string; note: string };
   siril: {
     label: string; title: string; text: string; note: string; file: string;
     steps: Record<'background' | 'hotpixels' | 'cockpit' | 'clodeai', { log: string; extra?: string }>;
@@ -22,9 +23,10 @@ export const DEMO: Record<Lang, {
       { who: 'ai', text: 'Done: gradient 0.3 %. The step is saved in the history, you can undo it any time.' },
     ],
     pixel: { scan: 'scanning…', hot: 'hot pixel', star: 'star · untouched', fixed: 'replaced with the neighbour median' },
+    planet: { frame: 'Single video frame', stack: 'Stack of the best', sharp: 'Wavelets', keep: 'Keep the best', note: 'Drawn illustration, not a real photo.' },
     stretch: { raw: 'linear · raw stack', done: 'stretched', hint: 'Scroll: this is what a stretch does to a raw frame' },
     siril: {
-      label: 'Inside Siril', title: 'Four plugins, one window.',
+      label: 'Inside Siril', title: 'Plugins at work, one window.',
       text: 'A short tour of what happens in Siril when the plugins get to work on a real stack. Pick a plugin below or let it play.',
       note: 'Illustration based on the author’s own M42 stack.', file: 'result_9000s.fit',
       steps: {
@@ -45,9 +47,10 @@ export const DEMO: Record<Lang, {
       { who: 'ai', text: 'Gotowe: gradient 0,3 %. Krok jest zapisany w historii, w każdej chwili możesz go cofnąć.' },
     ],
     pixel: { scan: 'skanowanie…', hot: 'hot pixel', star: 'gwiazda · nietknięta', fixed: 'zastąpiony medianą sąsiadów' },
+    planet: { frame: 'Pojedyncza klatka', stack: 'Stack najlepszych', sharp: 'Falki', keep: 'Zostaw najlepsze', note: 'Rysowana ilustracja, nie prawdziwe zdjęcie.' },
     stretch: { raw: 'liniowy · surowy stack', done: 'rozciągnięty', hint: 'Przewiń: tak rozciąganie zmienia surową klatkę' },
     siril: {
-      label: 'W środku Siril', title: 'Cztery pluginy, jedno okno.',
+      label: 'W środku Siril', title: 'Pluginy przy pracy, jedno okno.',
       text: 'Krótka wycieczka po tym, co dzieje się w Siril, gdy pluginy biorą się za prawdziwy stack. Wybierz plugin poniżej albo po prostu patrz.',
       note: 'Ilustracja na podstawie własnego stacka M42 autora.', file: 'result_9000s.fit',
       steps: {
@@ -68,9 +71,10 @@ export const DEMO: Record<Lang, {
       { who: 'ai', text: 'Fertig: Gradient 0,3 %. Der Schritt ist im Verlauf gespeichert und jederzeit rückgängig zu machen.' },
     ],
     pixel: { scan: 'Suche…', hot: 'Hotpixel', star: 'Stern · unberührt', fixed: 'durch Median der Nachbarn ersetzt' },
+    planet: { frame: 'Einzelbild aus dem Video', stack: 'Stack der besten', sharp: 'Wavelets', keep: 'Die besten behalten', note: 'Gezeichnete Illustration, kein echtes Foto.' },
     stretch: { raw: 'linear · Roh-Stack', done: 'gestreckt', hint: 'Scrollen: Das macht eine Streckung mit einem Rohbild' },
     siril: {
-      label: 'In Siril', title: 'Vier Plugins, ein Fenster.',
+      label: 'In Siril', title: 'Plugins bei der Arbeit, ein Fenster.',
       text: 'Ein kurzer Rundgang durch das, was in Siril passiert, wenn die Plugins einen echten Stack bearbeiten. Wähle unten ein Plugin oder schau einfach zu.',
       note: 'Illustration auf Basis des eigenen M42-Stacks des Autors.', file: 'result_9000s.fit',
       steps: {

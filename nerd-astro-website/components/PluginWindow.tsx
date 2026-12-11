@@ -1,5 +1,6 @@
 import type { Plugin } from '@/lib/plugins';
 import type { Lang } from '@/lib/site';
+import Planet from './Planet';
 
 /**
  * Stylised mock of the plugin's real Qt window, built from the labels and defaults in its source.
@@ -15,6 +16,7 @@ export default function PluginWindow({ p, lang, img, before, chat }: {
     cockpit: '✦ Nerd Astro Cockpit',
     hotpixels: t('✦ Hot pixel removal', '✦ Usuwanie hot pixeli'),
     background: t('✦ Gradient removal', '✦ Usuwanie gradientu'),
+    planets: t('✦ Planetary processing', '✦ Obróbka planet'),
   }[p.slug];
 
   return (
@@ -71,6 +73,25 @@ export default function PluginWindow({ p, lang, img, before, chat }: {
           </>
         )}
 
+        {p.slug === 'planets' && (
+          <div className="qpl">
+            <div className="qpl__side">
+              <p className="qcap">{t('1 · Grade the frames', '1 · Oceń klatki')}</p>
+              <svg className="qpl__chart" viewBox="0 0 100 40" preserveAspectRatio="none">
+                <path d="M0 40 L0 6 C10 8 18 10 25 14 C40 20 60 28 100 33 L100 40 Z" className="qpl__area" />
+                <path d="M0 40 L0 6 C10 8 18 10 25 14 L25 40 Z" className="qpl__kept" />
+                <path d="M25 2 V40" className="qpl__cut" />
+              </svg>
+              <div className="qrow qrow--kv"><span>{t('Keep the best:', 'Zostaw najlepsze:')}</span><span className="qspin">25 %</span></div>
+              <span className="qbtn qbtn--main">{t('Align and stack', 'Wyrównaj i zestackuj')}</span>
+              <p className="qcap">{t('3 · Sharpen (wavelets)', '3 · Wyostrz (falki)')}</p>
+              {[2.2, 1.6, 1.1, 1.0].map((g, i) => (
+                <div key={i} className="qslider"><span>{i + 1}</span><i style={{ ['--v' as string]: `${((g - 0.5) / 7.5) * 100 * 2.2}%` }} /><b>{g.toFixed(2)}</b></div>
+              ))}
+            </div>
+            <div className="qpl__view"><Planet className="qpl__planet" sharp blur={0.3} /></div>
+          </div>
+        )}
         {p.slug === 'background' && (
           <>
             <div className="qtri">

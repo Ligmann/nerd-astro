@@ -8,7 +8,7 @@ export interface Plugin {
   dir: string;          // folder in the repository
   file: string;         // script name installed into Siril
   name: string;
-  icon: 'ai' | 'cockpit' | 'pixel' | 'gradient';
+  icon: 'ai' | 'cockpit' | 'pixel' | 'gradient' | 'planet';
   accent: string;       // CSS colour
   tagline: Text;
   summary: Text;
@@ -300,6 +300,78 @@ export const PLUGINS: Plugin[] = [
       { v: '0.3 %', l: { en: 'gradient left on the sample stack (from 42.3 %)', pl: 'gradientu zostało na przykładowym stacku (z 42,3 %)', de: 'Gradient übrig im Beispiel-Stack (von 42,3 %)' } },
       { v: '2', l: { en: 'models: flexible RBF or polynomial', pl: 'modele: elastyczny RBF albo wielomian', de: 'Modelle: flexibles RBF oder Polynom' } },
       { v: '2', l: { en: 'modes: subtraction (glow) or division (vignetting)', pl: 'tryby: odejmowanie (łuna) albo dzielenie (winieta)', de: 'Modi: Subtraktion (Licht) oder Division (Vignette)' } },
+    ],
+  },
+  {
+    slug: 'planets',
+    dir: 'nerd-astro-planets',
+    file: 'nerd_planets.py',
+    name: 'Planets',
+    icon: 'planet',
+    accent: '#ffb35c',
+    tagline: {
+      en: 'Planetary video to a sharp image, inside Siril',
+      pl: 'Z nagrania planety ostre zdjęcie, w samym Siril',
+      de: 'Vom Planetenvideo zum scharfen Bild, direkt in Siril',
+    },
+    summary: {
+      en: 'Lucky imaging without leaving Siril: grades every frame of a SER or AVI video, keeps the sharpest ones, aligns them on the planet with sub-pixel precision, stacks them, fixes the RGB dispersion and sharpens with Registax-style wavelets, with a live preview.',
+      pl: 'Lucky imaging bez wychodzenia z Siril: ocenia każdą klatkę nagrania SER albo AVI, zostawia najostrzejsze, wyrównuje je na planecie z dokładnością do ułamka piksela, stackuje, poprawia dyspersję RGB i wyostrza falkami jak w Registaxie, z podglądem na żywo.',
+      de: 'Lucky Imaging, ohne Siril zu verlassen: bewertet jedes Bild eines SER- oder AVI-Videos, behält die schärfsten, richtet sie subpixelgenau auf dem Planeten aus, stackt sie, korrigiert die RGB-Dispersion und schärft mit Wavelets wie in Registax, mit Live-Vorschau.',
+    },
+    features: {
+      en: [
+        'Sharpness grade for every frame, with the sorted quality curve and the cut-off',
+        'Keep the best N %, or mark them in the Siril sequence and stack them with Siril',
+        'Alignment on the planet’s disc, then sub-pixel phase correlation',
+        'Red and blue re-aligned to green (atmospheric dispersion)',
+        '6-layer à trous wavelets with per-layer denoise, on luminance, with anti-ringing at the limb',
+        'Planet mode (follows the disc) or surface mode for the Moon and the Sun',
+      ],
+      pl: [
+        'Ocena ostrości każdej klatki, z posortowaną krzywą jakości i odcięciem',
+        'Zostaw najlepsze N % albo zaznacz je w sekwencji Siril i zestackuj samym Siril',
+        'Wyrównanie na tarczy planety, potem korelacja fazowa z dokładnością do ułamka piksela',
+        'Czerwony i niebieski dosunięte do zielonego (dyspersja atmosferyczna)',
+        'Falki à trous w 6 warstwach z odszumianiem każdej, na luminancji, z ochroną przed ringingiem na brzegu tarczy',
+        'Tryb planety (śledzi tarczę) albo powierzchni dla Księżyca i Słońca',
+      ],
+      de: [
+        'Schärfebewertung für jedes Bild, mit sortierter Qualitätskurve und Schnittgrenze',
+        'Die besten N % behalten oder in der Siril-Sequenz markieren und mit Siril stacken',
+        'Ausrichtung auf die Planetenscheibe, dann subpixelgenaue Phasenkorrelation',
+        'Rot und Blau werden auf Grün ausgerichtet (atmosphärische Dispersion)',
+        'À-trous-Wavelets in 6 Ebenen mit Entrauschen je Ebene, auf der Luminanz, mit Anti-Ringing am Rand',
+        'Planetenmodus (folgt der Scheibe) oder Oberflächenmodus für Mond und Sonne',
+      ],
+    },
+    how: {
+      en: [
+        'Every frame is graded by the Laplacian energy around the planet, independent of brightness.',
+        'The best frames are centred on the disc and aligned to a reference built from the sharpest ones.',
+        'The stack is averaged, R and B are moved onto G, and the wavelets bring back the detail.',
+      ],
+      pl: [
+        'Każda klatka dostaje ocenę z energii Laplasjanu wokół planety, niezależnie od jasności.',
+        'Najlepsze klatki są centrowane na tarczy i wyrównywane do wzorca z najostrzejszych.',
+        'Stack jest uśredniany, R i B dosuwane do G, a falki wydobywają szczegóły.',
+      ],
+      de: [
+        'Jedes Bild wird nach der Laplace-Energie um den Planeten bewertet, unabhängig von der Helligkeit.',
+        'Die besten Bilder werden auf die Scheibe zentriert und an einer Referenz aus den schärfsten ausgerichtet.',
+        'Der Stack wird gemittelt, R und B auf G geschoben, und die Wavelets holen die Details zurück.',
+      ],
+    },
+    window: { en: 'Scripts → nerd_planets', pl: 'Scripts → nerd_planets', de: 'Scripts → nerd_planets' },
+    console: [
+      'pyscript nerd_planets.py -stack',
+      'pyscript nerd_planets.py -stack -best=15 -target=planet -cfa=auto',
+      'pyscript nerd_planets.py -sharpen -w=2.2,1.6,1.1 -dn=0.3,0.15',
+    ],
+    stats: [
+      { v: '2.3×', l: { en: 'lower error than the best single frame (synthetic test)', pl: 'mniejszy błąd niż najlepsza pojedyncza klatka (test syntetyczny)', de: 'kleinerer Fehler als das beste Einzelbild (synthetischer Test)' } },
+      { v: '6', l: { en: 'wavelet layers, each with its own denoise', pl: 'warstw falek, każda z własnym odszumianiem', de: 'Wavelet-Ebenen, jede mit eigenem Entrauschen' } },
+      { v: '±1 px', l: { en: 'RGB dispersion found and corrected in the test', pl: 'dyspersji RGB wykryte i poprawione w teście', de: 'RGB-Dispersion im Test erkannt und korrigiert' } },
     ],
   },
 ];

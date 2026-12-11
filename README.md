@@ -14,8 +14,9 @@ Nerd Astro is a set of Python scripts for Siril ≥ 1.4 on **macOS, Windows and 
 | [**nerd-astro-cockpit**](nerd-astro-cockpit/) | UX overlay for Siril: navigator to pan a zoomed image, quick zoom and display modes, command search, recent folders, shortcut cheat sheet |
 | [**nerd-astro-hotpixels**](nerd-astro-hotpixels/) | Hot (and optionally cold) pixel removal that leaves stars alone, also for CFA data and whole sequences |
 | [**nerd-astro-background**](nerd-astro-background/) | Gradient, light-pollution and vignetting removal that protects nebulae, with a before / model / after preview |
+| [**nerd-astro-planets**](nerd-astro-planets/) | Planetary processing from a SER / AVI video: frame grading, best-frame selection, alignment, stacking, RGB dispersion fix and Registax-style wavelets with a live preview |
 
-Shared feature: every change of the image is saved as a separate, numbered step in `process-nerd-astro-code/` in the working directory (`001_hotpixels.fit`, `002_gradient.fit`, …), with a readable `history.md` and `steps.ssf`, a script that repeats the whole processing on another image.
+Shared feature (except the planets plugin, which writes its results to `planets/`): every change of the image is saved as a separate, numbered step in `process-nerd-astro-code/` in the working directory (`001_hotpixels.fit`, `002_gradient.fit`, …), with a readable `history.md` and `steps.ssf`, a script that repeats the whole processing on another image.
 
 ## Install
 

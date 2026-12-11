@@ -10,6 +10,7 @@ import NavigatorDemo from '@/components/NavigatorDemo';
 import ChatDemo from '@/components/ChatDemo';
 import PixelDemo from '@/components/PixelDemo';
 import Console from '@/components/Console';
+import PlanetDemo from '@/components/PlanetDemo';
 import { dict } from '@/lib/i18n';
 import { DEMO } from '@/lib/demos';
 import { PLUGINS, pluginBySlug } from '@/lib/plugins';
@@ -50,6 +51,7 @@ export default async function PluginPage({ params }: { params: Promise<{ lang: s
     hotpixels: <PixelDemo labels={d.pixel} />,
     background: <BeforeAfter before={u('/img/gradient-before.jpg')} after={u('/img/gradient-after.jpg')}
                              labels={[t.compare.before, t.compare.after]} alt={t.hero.photo} />,
+    planets: <PlanetDemo labels={d.planet} />,
   }[p.slug];
 
   return (

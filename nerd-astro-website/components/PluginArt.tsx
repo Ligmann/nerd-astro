@@ -1,4 +1,5 @@
 import type { Plugin } from '@/lib/plugins';
+import Planet from './Planet';
 
 /** Small living preview of what a plugin does (CSS-only animation), used on the plugins list. */
 export default function PluginArt({ p, before, after, chat }: {
@@ -27,6 +28,13 @@ export default function PluginArt({ p, before, after, chat }: {
               const hot = [13, 30, 52, 67, 85].includes(i), star = [42, 43, 54, 55].includes(i);
               return <i key={i} className={hot ? 'is-hot' : star ? 'is-star' : undefined} style={{ ['--d' as string]: `${(i % 12) * 0.12}s` }} />;
             })}
+          </div>
+        )}
+        {p.slug === 'planets' && (
+          <div className="part__planet">
+            <Planet className="part__pl part__pl--a" blur={3} />
+            <Planet className="part__pl part__pl--b" blur={2} />
+            <Planet className="part__pl part__pl--c" sharp blur={0.3} />
           </div>
         )}
         {p.slug === 'background' && (

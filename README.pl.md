@@ -14,8 +14,9 @@ Nerd Astro to zestaw skryptów Pythona do Siril ≥ 1.4 na **macOS, Windows i Li
 | [**nerd-astro-cockpit**](nerd-astro-cockpit/) | Nakładka UX na Siril: nawigator do przesuwania powiększonego obrazu, szybkie powiększenia i tryby podglądu, wyszukiwarka komend, ostatnie katalogi, ściąga skrótów |
 | [**nerd-astro-hotpixels**](nerd-astro-hotpixels/) | Usuwanie hot pixeli (i opcjonalnie zimnych) bez ruszania gwiazd, także w danych CFA i całych sekwencjach |
 | [**nerd-astro-background**](nerd-astro-background/) | Usuwanie gradientu, łuny i winietowania z ochroną mgławic, z podglądem przed / model / po |
+| [**nerd-astro-planets**](nerd-astro-planets/) | Obróbka planet z nagrania SER / AVI: ocena klatek, wybór najlepszych, wyrównanie, stack, korekta dyspersji RGB i falki jak w Registaxie z podglądem na żywo |
 
-Wspólna cecha: każda zmiana obrazu zapisuje się jako osobny, numerowany krok w `process-nerd-astro-code/` w katalogu roboczym (`001_hotpixels.fit`, `002_gradient.fit`, …). Do tego dochodzi czytelna `history.md` i `steps.ssf`, którym można powtórzyć całą obróbkę na innym zdjęciu.
+Wspólna cecha (poza pluginem do planet, który zapisuje wyniki w `planets/`): każda zmiana obrazu zapisuje się jako osobny, numerowany krok w `process-nerd-astro-code/` w katalogu roboczym (`001_hotpixels.fit`, `002_gradient.fit`, …). Do tego dochodzi czytelna `history.md` i `steps.ssf`, którym można powtórzyć całą obróbkę na innym zdjęciu.
 
 ## Instalacja
 
