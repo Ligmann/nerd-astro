@@ -758,15 +758,51 @@ p { margin: 0; }
 .qpl__planet { width: 72%; }
 @media (prefers-reduced-motion: reduce) { .part__pl--a, .part__pl--b { display: none; } .part__pl--c { opacity: 1; animation: none; } .pdemo__rec { animation: none; } }
 
-/* plugin page: everything you can do */
-.guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
-.guide__card { padding: clamp(24px, 2.6vw, 32px); border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); transition: border-color .3s; }
-.guide__card:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
-.guide__card h3 { font-size: 20px; margin-bottom: 18px; color: var(--accent); }
-.guide__card .ticks { margin: 0; gap: 10px; }
-.guide__card .ticks li { font-size: 15px; line-height: 1.55; }
-.guide__head { margin-top: clamp(48px, 6vw, 72px); }
-.uses { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
-.uses__item { padding: 24px 26px; border-radius: var(--r); border: 1px solid var(--line); border-left: 3px solid var(--accent); background: rgba(255, 255, 255, .02); }
-.uses__item h3 { font-size: 17px; margin-bottom: 10px; }
-.uses__item p { color: #c8cede; font-size: 15px; line-height: 1.6; margin: 0; }
+/* plugin page: planets window tour */
+.tour__grid { display: grid; grid-template-columns: minmax(260px, .8fr) 1.2fr; gap: clamp(24px, 4vw, 56px); align-items: start; }
+.tour__tabs { display: grid; gap: 4px; }
+.tour__tab { display: grid; grid-template-columns: 34px 1fr; column-gap: 14px; text-align: left; padding: 14px 16px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--muted); font: inherit; cursor: pointer; transition: background .25s, color .25s; }
+.tour__tab:hover { background: rgba(255, 255, 255, .03); color: #dfe2e8; }
+.tour__tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tour__n { grid-row: span 2; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); font-family: var(--mono); font-size: 13px; }
+.tour__name { font-family: var(--head); font-size: 19px; font-weight: 600; color: inherit; line-height: 34px; }
+.tour__say { grid-column: 2; max-height: 0; overflow: hidden; opacity: 0; font-size: 15px; line-height: 1.55; color: #c8cede; transition: max-height .4s var(--ease), opacity .3s; }
+.tour__tab.is-on { background: rgba(255, 255, 255, .04); color: #fff; }
+.tour__tab.is-on .tour__n { background: var(--accent); border-color: var(--accent); color: #1b1b1b; }
+.tour__tab.is-on .tour__say { max-height: 120px; opacity: 1; margin-top: 4px; }
+.tour__win { position: sticky; top: 96px; }
+.tour__split { display: grid; grid-template-columns: 1fr .8fr; gap: 10px; min-height: 236px; }
+.tour__controls { display: grid; gap: 8px; align-content: start; animation: tourIn .35s var(--ease); }
+@keyframes tourIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.tour__view { border-radius: 8px; background: #000; display: grid; place-items: center; }
+.tour__planet { width: 74%; transition: filter .5s; }
+.tour__files { list-style: none; margin: 0; padding: 4px; border-radius: 6px; background: #16181d; font-family: var(--mono); font-size: 11px; color: #9aa0aa; }
+.tour__files li { padding: 3px 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tour__files li.is-on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: #fff; }
+.tour__chart { width: 100%; height: 58px; border-radius: 6px; background: #16181d; }
+.tour__muted { color: #8b919c; font-size: 11.5px; white-space: nowrap; }
+.tour__log { margin: 2px 0 0; color: #b9bec8; font-size: 11.5px; line-height: 1.45; }
+.tour__rhead { margin-top: clamp(56px, 7vw, 88px); }
+.recipes { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.recipes li { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 16px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.recipes b { font-family: var(--head); font-weight: 600; font-size: 17px; }
+.recipes__steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.recipes__chip { padding: 5px 11px; border-radius: 7px; background: #1e2026; border: 1px solid #3a3e47; font-size: 13.5px; color: #dfe2e8; }
+.recipes__step { display: inline-flex; align-items: center; gap: 6px; }
+.recipes__step > i { font-style: normal; color: var(--muted); }
+@media (max-width: 860px) {
+  .tour__grid { grid-template-columns: 1fr; }
+  .tour__tabs { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; gap: 6px; padding-bottom: 4px; }
+  .tour__tab { grid-template-columns: auto auto; padding: 8px 12px 8px 8px; column-gap: 8px; }
+  .tour__n { grid-row: auto; width: 28px; height: 28px; }
+  .tour__name { font-size: 16px; line-height: 28px; }
+  .tour__say { display: none; }
+  .tour__win { position: static; }
+  .tour__split { grid-template-columns: 1fr; }
+  .tour__view { min-height: 160px; }
+  .recipes li { grid-template-columns: 1fr; gap: 10px; }
+}
+.tour__say--m { display: none; }
+@media (max-width: 860px) { .tour__say--m { display: block; margin: 14px 0 0; color: #c8cede; font-size: 15px; line-height: 1.55; } }
+.tour__win.qwin { transform: none; font-size: 13px; }
