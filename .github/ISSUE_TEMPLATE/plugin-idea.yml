@@ -1,0 +1,33 @@
+name: 💡 New plugin idea
+description: Propose a new Nerd Astro plugin for Siril (English, Polski or Deutsch welcome)
+title: "[Idea] "
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for the idea! Describe the problem first, the solution second. You can write in English, Polish or German.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem in Siril does it solve?
+      placeholder: e.g. I always have to crop the stacking edges by hand…
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How should the plugin work?
+    validations:
+      required: true
+  - type: input
+    id: equipment
+    attributes:
+      label: Your equipment / data (optional)
+      placeholder: e.g. OSC camera IMX585, 80 mm refractor, Bortle 6
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can test it on my data
+        - label: I can write code

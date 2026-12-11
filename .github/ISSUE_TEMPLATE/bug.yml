@@ -1,0 +1,30 @@
+name: 🐞 Bug report
+description: Something does not work
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options: [nerd-astro-clodeAI, nerd-astro-cockpit, nerd-astro-hotpixels, nerd-astro-background, installer, website]
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Siril version and operating system
+      placeholder: Siril 1.4.5, macOS 15 / Windows 11 / Ubuntu 24.04
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Siril log / error message
+      render: text

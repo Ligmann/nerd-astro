@@ -1,87 +1,90 @@
-# Nerd Astro clodeAI · asystent Claude dla Siril
+# Nerd Astro clodeAI · Claude assistant for Siril
 
-Plugin (skrypt Python, Siril ≥ 1.4), dzięki któremu Claude ma pełny dostęp do działającego Siril: uruchamia komendy, czyta statystyki, nagłówki FITS i dane sekwencji, mierzy gwiazdy i tło, ogląda podgląd obrazu, a w razie potrzeby wykonuje kod Pythona przez `sirilpy`. Pomaga w obróbce i ocenianiu zdjęć.
+**English** · [Polski](README.pl.md)
 
-## Instalacja
+A Siril ≥ 1.4 Python plugin that gives Claude full access to your running Siril: it runs commands, reads statistics, FITS headers and sequence data, measures stars and background, looks at the image and, when needed, runs Python code through `sirilpy`. It helps you process and evaluate astrophotos.
 
-```sh
-./install.sh
+## Install
+
+From the repository root: `sh install.sh` (macOS / Linux) or double-click `install.bat` (Windows). Then in Siril: **Scripts → Reload scripts**. On first start Siril installs the `anthropic` package into its own Python environment.
+
+## Connect: Claude.ai subscription (no API key)
+
+If **Claude Code** (`claude`) is installed and logged in, the plugin uses it, so it runs on your Claude.ai subscription and needs no API key. Siril's tools reach Claude Code through a local, token-protected MCP bridge (127.0.0.1); the conversation continues between questions.
+Choose the connection in the **Connection** list at the top of the window (Logged in / API key / Automatic), in Settings, or with `pyscript claude.py -backend auto|claude_code|api`.
+
+## API key (optional)
+
+- in the window: **Settings → API key**,
+- in the Siril console: `pyscript claude.py -key sk-ant-...` (note: the command stays in the Siril log),
+- the `ANTHROPIC_API_KEY` variable or `ant auth login` (only if Siril sees your environment).
+
+The key is stored in Siril's config folder (`claude-assistant/config.json`, permissions 600).
+
+## Use
+
+**Chat window:** Scripts → `claude`.
+
+**Siril console:**
 ```
-
-Skrypt trafia do `~/Library/Application Support/org.siril.Siril/scripts/claude.py`. Przy pierwszym uruchomieniu Siril sam doinstaluje pakiet `anthropic` do swojego venv.
-Potem w Siril użyj **Scripts → Reload scripts** (albo uruchom Siril ponownie).
-
-## Logowanie: subskrypcja Claude.ai (bez klucza API)
-
-Jeśli masz zainstalowany i zalogowany **Claude Code** (`claude`), plugin z niego korzysta, więc działa na Twojej subskrypcji Claude.ai. Klucz API nie jest wtedy potrzebny.
-Narzędzia Siril trafiają do Claude Code przez lokalny serwer MCP (127.0.0.1, zabezpieczony tokenem), a rozmowa jest kontynuowana między kolejnymi pytaniami.
-Wybór połączenia: lista **Połączenie** na górze okna (Zalogowany / Klucz API / Automatycznie), w Ustawieniach albo `pyscript claude.py -backend auto|claude_code|api`. Domyślne `auto` używa klucza API, jeśli jest ustawiony, a w przeciwnym razie Claude Code.
-
-## Klucz API (opcjonalnie)
-
-Wybierz jedną z opcji:
-- w oknie: **Ustawienia → Klucz API**,
-- w konsoli Siril: `pyscript claude.py -key sk-ant-...` (uwaga: komenda zostanie w logu Siril),
-- zmienna `ANTHROPIC_API_KEY` albo `ant auth login`. Działa to tylko wtedy, gdy Siril widzi środowisko: aplikacja uruchomiona z Findera zwykle go nie widzi.
-
-Klucz jest zapisywany w `…/org.siril.Siril/siril/claude-assistant/config.json` z uprawnieniami 600.
-
-## Użycie
-
-**Okno czatu:** Scripts → `claude`. Masz w nim przyciski „Oceń obraz”, „Oceń sekwencję” i „Zaplanuj obróbkę”, a także Stop i Nową rozmowę.
-
-**Konsola Siril:**
+pyscript claude.py evaluate the loaded stack and suggest the next steps
+pyscript claude.py which frames of this sequence should I reject?
+pyscript claude.py -new                 # new conversation
+pyscript claude.py -gui                 # open the window
+pyscript claude.py -model claude-opus-5-5 -effort high
+pyscript claude.py -confirm on          # the window asks before every command
+pyscript claude.py -python off          # disable Python code execution
+pyscript claude.py -cleanup off         # keep temporary files
+pyscript claude.py -lang=pl             # Polish interface (remembered)
+pyscript claude.py -goal <link|file> description | -best [wishes] | -learn question
+pyscript claude.py -status | -errors
 ```
-pyscript claude.py oceń wczytany stack i zaproponuj dalszą obróbkę
-pyscript claude.py które klatki z tej sekwencji odrzucić?
-pyscript claude.py zrób ekstrakcję tła i kalibrację kolorów SPCC
-pyscript claude.py -new                 # nowa rozmowa
-pyscript claude.py -gui                 # otwórz okno
-pyscript claude.py -model claude-opus-5-5   -effort high
-pyscript claude.py -confirm on          # okno pyta przed każdą komendą
-pyscript claude.py -python off          # wyłącz wykonywanie kodu Python
-pyscript claude.py -status
-```
-Odpowiedzi i wykonywane komendy pojawiają się w logu Siril. Konsola i okno korzystają z **tej samej rozmowy**.
+The console and the window share **one conversation**.
 
-## Okno: zakładki i funkcje
+## Window
 
-- **Ocena**: ocena zdjęcia, gwiazd i optyki, tła i gradientów, szumu i SNR, sekwencji.
-- **Obróbka**: *Nadzoruj stackowanie* (od surowych klatek do stacka, z kontrolą każdego etapu i odrzucaniem słabych klatek), usuwanie gradientu, kalibracja kolorów, odszumianie, rozciąganie, pełna obróbka.
-- **Nauka**: lekcje o narzędziach na Twoich danych oraz *Tryb nauki*, w którym Claude tłumaczy każdy krok przed wykonaniem.
-- **Cel 🎯**:
-  - *Doprowadź do wzoru*: wklej link albo wybierz zdjęcie, które Ci się podoba, i opisz efekt. Claude pracuje runda po rundzie, porównując wynik z wzorem, aż dojdzie do celu. Jeśli czegoś nie da się osiągnąć z Twoich danych, mówi to wprost i próbuje innej drogi.
-  - *Doprowadź do najlepszego rezultatu*: bez wzoru. Claude ocenia obraz w skali 0–100 i poprawia go, dopóki kolejne rundy coś zmieniają. Na końcu zapisuje `best_final`.
-  - *Tylko porównaj*: ocena podobieństwa do wzoru i plan, bez zmian w obrazie.
-- **Pisanie w trakcie pracy**: gdy Claude pracuje, przycisk zmienia się na *Dopisz*. Twoja wiadomość trafia do Claude po bieżącym kroku, a w czacie pojawia się potwierdzenie „✓ Claude dostał Twoją wiadomość”.
-- **Postęp i pozostały czas**: przy komendach na sekwencjach (kalibracja, rejestracja, konwersja…) pasek pokazuje procent, czas, który minął, i szacowany czas do końca. Szacunek opiera się na liczbie zapisanych klatek. Przy stackowaniu pokazywany jest tylko czas, który minął.
-- **Błędy**: wszystkie błędy (komend Siril, narzędzi, połączenia) trafiają do pliku `…/org.siril.Siril/siril/claude-assistant/errors.log`. Otwierasz go przyciskiem *Błędy* albo przez `pyscript claude.py -errors`.
+- **Evaluate**: image, stars and optics, background and gradients, noise and SNR, sequence.
+- **Process**: *Supervise stacking* (raw frames to stack, checking every stage and rejecting weak frames), gradient removal, colour calibration, denoising, stretching, full processing.
+- **Learn**: lessons about the tools on your own data, plus *Learning mode* where Claude explains each step before doing it.
+- **Goal 🎯**: *Match the reference* (paste a link or pick a picture you like and describe the look; Claude works round after round until it gets there, or tells you plainly what this data cannot do and tries another way), *Best possible result* (0–100 scoring, keeps improving until rounds stop helping, saves `best_final`), *Compare only*.
+- **Write while it works**: the button turns into *Add*; your note reaches Claude after the current step.
+- **Progress and time left** for sequence commands (estimated from frames written).
+- **Errors** go to `claude-assistant/errors.log` (*Errors* button or `-errors`).
+- **Language**: Settings → Language / Język (English or Polski).
 
-- **Historia kroków i przed/po**: każda zmiana obrazu zapisuje się jako osobny plik w folderze `process-nerd-astro-code` w katalogu roboczym Siril: `000_start.fit`, `001_crop.fit`, `002_subsky.fit`… Plik z poprzedniego kroku to stan *przed*. W tym samym folderze powstają:
-  - `historia.md`: co Claude zrobił i dlaczego, z komendą oraz plikami przed i po,
-  - `kroki.ssf`: skrypt Siril, którym powtórzysz te same kroki na innym obrazie,
-  - `podglad/`: miniatury kroków.
+## Step history and before/after
 
-  W oknie przycisk **🖼 Przed/Po** pokazuje porównanie. Strzałkami ◀ ▶ przechodzisz między krokami, *Wczytaj w Siril* wraca do wybranego kroku, a *Folder* i *Historia* otwierają pliki. Zapis kroków wyłączysz w Ustawieniach.
+Every change of the image is saved as a numbered file in `process-nerd-astro-code` in Siril's working directory (`000_start.fit`, `001_crop.fit`, …), together with `history.md` (what and why), `steps.ssf` (a Siril script that repeats the steps on another image) and `previews/`. The **🖼 Before/After** button shows the comparison.
 
-W konsoli działają też: `-goal <link|plik> opis`, `-best [życzenia]` i `-learn pytanie`.
+## Disk space: automatic cleanup
 
-## Narzędzia, których używa Claude
+Long sessions used to fill the disk. Now:
+- when a task ends, the plugin deletes the **intermediate sequences created during that task** (`pp_`, `r_`, `bkg_`, converted frames…). Original files, stack results, masters and images saved as single files stay. A sequence still loaded in Siril is kept;
+- the step history keeps full FITS files only for the starting image and the **5 latest steps**; older steps keep their preview;
+- below 5 GB free space Claude is warned and the history stops saving new FITS files.
 
-| narzędzie | co robi |
+Turn cleanup off in Settings or with `-cleanup off`.
+
+## Tools Claude uses
+
+| tool | what it does |
 |---|---|
-| `siril_command` | dowolna komenda Siril; Claude dostaje jej wynik z logu |
-| `siril_status` | katalog roboczy, wczytany obraz lub sekwencja, lista plików |
-| `image_stats` | statystyki kanałów, szum tła, obcięte piksele |
-| `image_header` | nagłówek FITS i historia obróbki |
-| `analyze_stars` | FWHM (px i ″), okrągłość, nasycenie, mapa 3×3 pola (tilt, koma) |
-| `analyze_background` | siatka median tła: gradienty i zafarb |
-| `view_image` | podgląd z autostretchem albo z rzeczywistymi wartościami pikseli, cały obraz albo wycinek 1:1 |
-| `view_reference` | zdjęcie wzorcowe z pliku albo linku, z metrykami wyglądu do porównania |
-| `sequence_info` | FWHM, wFWHM, okrągłość, tło i liczba gwiazd dla każdej klatki oraz podejrzane klatki |
-| `list_files`, `read_log` | pliki i log |
-| `run_python` | kod Python z pełnym `sirilpy` (można wyłączyć) |
+| `siril_command` | any Siril command; Claude reads its log output |
+| `siril_status` | working directory, loaded image or sequence, files |
+| `image_stats` | channel statistics, background noise, clipped pixels |
+| `image_header` | FITS header and processing history |
+| `analyze_stars` | FWHM (px and ″), roundness, saturation, 3×3 field map (tilt, coma) |
+| `analyze_background` | grid of background medians: gradients and colour cast |
+| `view_image` | autostretched or real-pixel preview, full image or a 1:1 region |
+| `view_reference` | reference picture from a file or link, with look metrics |
+| `sequence_info` | per-frame FWHM, wFWHM, roundness, background, star count and outliers |
+| `list_files`, `read_log` | files and log |
+| `run_python` | Python code with full `sirilpy` access (can be disabled) |
 
-## Bezpieczeństwo
+## Safety
 
-Claude ma pełny dostęp, więc może zmieniać obraz i zapisywać pliki. Prompt każe mu nie nadpisywać i nie kasować oryginałów, ale jeśli chcesz zatwierdzać każdy krok, włącz w Ustawieniach „Pytaj przed każdą komendą” (działa w oknie). Zmiany obrazu cofniesz przez Undo w Siril.
+Claude has full access, so it can change the image and write files. Its instructions forbid overwriting or deleting originals; if you want to approve every step, enable "Ask before every Siril command" in Settings. Image changes can be undone with Siril's Undo.
+
+## Platforms
+
+macOS, Windows and Linux. On Windows and Linux the plugin looks for Claude Code in the usual install locations (`claude.exe`, `%APPDATA%\npm\claude.cmd`, `~/.local/bin/claude`…); set a custom path in the config (`claude_path`) if needed.

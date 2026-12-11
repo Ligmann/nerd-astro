@@ -1,0 +1,18 @@
+name: ✨ Improve an existing plugin
+description: Suggest a change to clodeAI, Cockpit, hot pixels or gradient removal
+title: "[Improvement] "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options: [nerd-astro-clodeAI, nerd-astro-cockpit, nerd-astro-hotpixels, nerd-astro-background, website, other]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What should change and why?
+    validations:
+      required: true

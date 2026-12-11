@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Nerd Astro website
+    url: https://github.com/Ligmann/nerd-astro#readme
+    about: Plugins, downloads and docs

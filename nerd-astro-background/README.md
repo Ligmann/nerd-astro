@@ -1,33 +1,33 @@
-# Nerd Astro · usuwanie gradientu (plugin Siril)
+# Nerd Astro · gradient removal (Siril plugin)
 
-Skrypt Pythona dla Siril ≥ 1.4. Modeluje tło (łuna miasta, Księżyc, winietowanie) z próbek i usuwa gradient. Działa na danych liniowych, czyli po stacku, a przed rozciągnięciem.
+**English** · [Polski](README.pl.md)
 
-## Jak działa
+A Python script for Siril ≥ 1.4. It models the background (light pollution, the Moon, vignetting) from samples and removes the gradient. Works on linear data: after stacking, before stretching.
 
-1. **Próbki**: obraz jest dzielony na siatkę. W każdym polu gwiazdy odcina sigma-clipping, a wartość tła to mediana tego, co zostanie.
-2. **Odrzucanie obiektów**: model jest dopasowywany kilka razy. Próbki jaśniejsze od modelu o więcej niż *tolerancja × σ* (mgławice, galaktyki) wypadają. Obszary możesz też wykluczyć ręcznie zaznaczeniem w Siril.
-3. **Model**: *RBF* (thin-plate spline z regulowaną gładkością; elastyczny, dobry na łuny w rogach) albo *wielomian* stopnia 1–4 (prosty gradient, winietowanie).
-4. **Korekcja**: *odejmowanie* dla gradientów od światła albo *dzielenie* dla winietowania. Poziom tła zostaje zachowany, a opcjonalnie tło dostaje neutralny kolor.
+## How it works
 
-Test na sztucznym obrazie 2400×1600 z gradientem, łuną w rogu, dużą mgławicą i 600 gwiazdami: rozpiętość tła spadła z 6,9% do ok. 1,5%, a mgławica zachowała ok. 90% kontrastu. Czas: ok. 0,5 s.
+1. **Samples**: the image is split into a grid. In every cell stars are removed by sigma clipping and the background value is the median of the rest.
+2. **Object rejection**: the model is fitted several times. Samples brighter than the model by more than *tolerance × σ* (nebulae, galaxies) are dropped. You can also exclude areas with a selection in Siril.
+3. **Model**: *RBF* (thin-plate spline with adjustable smoothness; flexible, good for glows in the corners) or a *polynomial* of degree 1–4 (simple gradient, vignetting).
+4. **Correction**: *subtraction* for light gradients or *division* for vignetting. The background level is preserved; optionally the background colour is neutralised.
 
-## Instalacja
+Synthetic test (2400×1600, gradient, corner glow, large nebula, 600 stars): background spread 6.9 % → about 1.5 %, the nebula keeps about 90 % of its contrast, about 0.5 s. In real Siril 1.4.5: 7.0 % → 0.1 % and 22.3 % → 4.0 % on stacked images.
 
-```sh
-./install.sh
-```
-Potem w Siril wybierz **Scripts → Reload scripts**.
+## Install
 
-## Użycie
+From the repository root: `sh install.sh` (macOS / Linux) or `install.bat` (Windows), then **Scripts → Reload scripts** in Siril.
 
-**Okno:** Scripts → `nerd_background`
-- *Analizuj (podgląd)*: pokazuje obraz przed, model tła i obraz po, z gradientem w % przed i po. Niczego nie zmienia.
-- *Pokaż próbki w Siril*: zielone próbki są użyte, czerwone odrzucone (obiekty), a pomarańczowe pola to wykluczenia.
-- *+ Wyklucz zaznaczenie z Siril*: zaznacz myszą mgławicę lub galaktykę w Siril i kliknij przycisk.
-- *Usuń gradient*: zmienia obraz; można to cofnąć przez Undo w Siril.
-- *Cała sekwencja*: każda klatka jest przetwarzana do nowej sekwencji `nbg_<nazwa>`, z paskiem postępu i pozostałym czasem.
+## Use
 
-**Konsola Siril:**
+**Window:** Scripts → `nerd_background`
+- *Analyse (preview)*: before, background model and after, with gradient % before and after. Changes nothing.
+- *Show samples in Siril*: green = used, red = rejected (objects), orange = exclusions.
+- *+ Exclude the Siril selection*: select a nebula or galaxy with the mouse in Siril and click.
+- *Remove gradient*: changes the image; Siril's Undo reverts it.
+- *Whole sequence*: every frame goes into a new sequence `nbg_<name>`, with progress and time left.
+- *Language / Język*: English or Polski.
+
+**Siril console:**
 ```
 pyscript nerd_background.py -run
 pyscript nerd_background.py -run -method=rbf -smooth=0.5 -grid=16 -tol=2 -mode=sub -neutral
@@ -35,12 +35,12 @@ pyscript nerd_background.py -run -method=poly -degree=2 -mode=div
 pyscript nerd_background.py -seq
 ```
 
-## Wskazówki
+## Tips
 
-- Jeśli mgławica „znika”, zwiększ *gładkość*, zmniejsz *tolerancję* albo wyklucz ją zaznaczeniem.
-- Jeśli w rogach zostaje łuna, zwiększ *siatkę* i zmniejsz *gładkość*.
-- Na winietowanie, gdy brak flatów, wybierz *dzielenie* i wielomian stopnia 2–3.
+- Nebula "disappears": raise *smoothness*, lower *tolerance* or exclude it with a selection.
+- Glow remains in the corners: raise the *grid* and lower the *smoothness*.
+- Vignetting without flats: *division* with a degree 2–3 polynomial.
 
-## Historia kroków
+## Step history
 
-Każde usunięcie zapisuje krok w `<katalog roboczy>/process-nerd-astro-code` (`NNN_gradient.fit`, podgląd, `historia.md`, `kroki.ssf`), tak samo jak pozostałe pluginy Nerd Astro. Widać to też w panelu Przed/Po w oknie Claude.
+Every removal records a step in `<working dir>/process-nerd-astro-code` (`NNN_gradient.fit`, preview, `history.md`, `steps.ssf`), like the other Nerd Astro plugins.

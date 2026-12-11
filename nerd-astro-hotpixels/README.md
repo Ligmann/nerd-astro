@@ -1,41 +1,42 @@
-# Nerd Astro · usuwanie hot pixeli (plugin Siril)
+# Nerd Astro · hot pixel removal (Siril plugin)
 
-Skrypt Pythona dla Siril ≥ 1.4. Wykrywa pojedyncze, odizolowane gorące piksele (opcjonalnie także zimne, czyli martwe) i zastępuje je medianą sąsiadów. Gwiazd nie rusza.
+**English** · [Polski](README.pl.md)
 
-## Jak wykrywa
+A Python script for Siril ≥ 1.4. It finds single, isolated hot pixels (optionally also cold, i.e. dead, pixels) and replaces them with the median of their neighbours. Stars are left alone.
 
-Piksel uznawany jest za hot pixel, gdy spełnia jednocześnie trzy warunki:
-1. jest jaśniejszy od mediany 3×3 o więcej niż **k × szum** (szum liczony odpornie z różnic sąsiednich pikseli);
-2. jest wyraźnie jaśniejszy od swojego **najjaśniejszego sąsiada** (parametr *izolacja*);
-3. jego bezpośredni sąsiedzi **nie są rozjaśnieni**. Gwiazda, nawet bardzo ostra, zawsze podnosi sąsiednie piksele, a hot pixel nie.
+## How it detects
 
-Przy surowych klatkach z matrycą Bayera (**CFA**) porównywane są tylko piksele tego samego koloru. Tryb `auto` rozpoznaje CFA po nagłówku `BAYERPAT`.
+A pixel counts as hot only when all three conditions hold:
+1. it is brighter than the 3×3 median by more than **k × noise** (noise estimated robustly from neighbour differences);
+2. it is clearly brighter than its **brightest neighbour** (the *isolation* parameter);
+3. its direct neighbours are **not raised**. A star, however sharp, always lifts the neighbouring pixels; a hot pixel does not.
 
-Test na sztucznym obrazie 3000×2000 (400 gwiazd, 1500 hot pixeli): wykryło 99–99,9% hot pixeli, pomyliło się na 3–11 pikselach z 6 milionów i nie dotknęło żadnej gwiazdy. Czas: ok. 0,2 s.
-Ograniczenie: skupiska 2 lub więcej sąsiadujących gorących pikseli zostają celowo nietknięte, żeby chronić gwiazdy.
+For raw Bayer frames (**CFA**) only pixels of the same colour are compared. `auto` mode recognises CFA from the `BAYERPAT` header.
 
-## Instalacja
+Test on a synthetic 3000×2000 image (400 stars, 1500 hot pixels): 99–99.9 % of hot pixels found, 3–11 false positives out of 6 million pixels, no star touched, about 0.2 s. In real Siril 1.4.5 on a stacked M42 image: 4–50 pixels removed, star statistics unchanged.
+Limitation: clusters of 2+ adjacent hot pixels are left on purpose, to protect stars.
 
-```sh
-./install.sh
+## Install
+
+From the repository root: `sh install.sh` (macOS / Linux) or `install.bat` (Windows), then **Scripts → Reload scripts** in Siril.
+
+## Use
+
+**Window:** Scripts → `nerd_hotpixels`
+- *Detect (preview)*: number of detected pixels and before/after tiles of the strongest ones.
+- *Show in Siril*: red squares on the image in Siril.
+- *Remove hot pixels*: changes the image; Siril's Undo reverts it.
+- *Whole sequence*: every frame is processed into a new sequence `hp_<name>`, with progress and time left.
+- *Language / Język*: English or Polski.
+
+**Siril console:**
 ```
-Potem w Siril wybierz **Scripts → Reload scripts**.
-
-## Użycie
-
-**Okno:** Scripts → `nerd_hotpixels`
-- *Wykryj (podgląd)*: liczba wykrytych pikseli i kafelki najsilniejszych z nich, przed i po.
-- *Pokaż w Siril*: czerwone kwadraty na obrazie w Siril.
-- *Usuń hot pixele*: zmienia obraz; można to cofnąć przez Undo w Siril.
-- *Cała sekwencja*: każda klatka jest przetwarzana i zapisywana jako nowa sekwencja `hp_<nazwa>`, z paskiem postępu i pozostałym czasem.
-
-**Konsola Siril:**
-```
-pyscript nerd_hotpixels.py -run                          # aktualny obraz
+pyscript nerd_hotpixels.py -run                          # current image
 pyscript nerd_hotpixels.py -run -sigma=6 -iso=0.5 -cold -cfa=auto
-pyscript nerd_hotpixels.py -seq                          # cała sekwencja -> hp_<nazwa>
+pyscript nerd_hotpixels.py -seq                          # whole sequence -> hp_<name>
+pyscript nerd_hotpixels.py -run -lang=pl                 # Polish messages (remembered)
 ```
 
-## Historia kroków
+## Step history
 
-Przy pojedynczym obrazie zapisuje krok w `<katalog roboczy>/process-nerd-astro-code`, tak samo jak plugin *Claude dla Siril*: plik `NNN_hotpixels.fit`, podgląd, wpis w `historia.md` i komendę w `kroki.ssf`. Panel Przed/Po w oknie Claude pokazuje te kroki. Zapis wyłączysz checkboxem w oknie albo opcją `-nojournal`.
+On a single image it records a step in `<working dir>/process-nerd-astro-code`, like the clodeAI plugin: `NNN_hotpixels.fit`, a preview, an entry in `history.md` and the command in `steps.ssf`. Turn it off with the checkbox or `-nojournal`.

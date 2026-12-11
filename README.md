@@ -1,50 +1,56 @@
-# Nerd Astro · pluginy do Siril
+# Nerd Astro · plugins for Siril
 
-**Darmowy projekt open source dla fanów astrofotografii, którzy obrabiają zdjęcia w [Siril](https://siril.org).**
+**English** · [Polski](README.pl.md) · [Deutsch](README.de.md)
 
-Nerd Astro to zestaw skryptów Pythona do Siril ≥ 1.4. Dodają to, czego na co dzień w Siril brakuje: asystenta AI, wygodniejszą obsługę i narzędzia, które robią jedną rzecz porządnie. Każdy plugin działa samodzielnie, z własnym okienkiem i trybem konsolowym.
+**A free, open-source project for astrophotography fans who process their images in [Siril](https://siril.org).**
 
-| Plugin | Co robi |
+Nerd Astro is a set of Python scripts for Siril ≥ 1.4 on **macOS, Windows and Linux**. They add what Siril users miss every day: an AI assistant, a friendlier interface and tools that do one thing well. Each plugin works on its own, with its own window and a console mode, in **English or Polish**.
+
+| Plugin | What it does |
 |---|---|
-| [**nerd-astro-clodeAI**](nerd-astro-clodeAI/) | Asystent AI (Claude) z dostępem do Siril: ocenia zdjęcia, prowadzi obróbkę, nadzoruje stackowanie, uczy narzędzi, dąży do wybranego wzoru. Działa z subskrypcją Claude.ai albo kluczem API |
-| [**nerd-astro-cockpit**](nerd-astro-cockpit/) | Nakładka UX na Siril: nawigator do przesuwania powiększonego obrazu, szybkie powiększenia i tryby podglądu, wyszukiwarka komend, ostatnie katalogi, ściąga skrótów |
-| [**nerd-astro-hotpixels**](nerd-astro-hotpixels/) | Usuwanie hot pixeli (i opcjonalnie zimnych) bez ruszania gwiazd, także w danych CFA i całych sekwencjach |
-| [**nerd-astro-background**](nerd-astro-background/) | Usuwanie gradientu, łuny i winietowania z ochroną mgławic, z podglądem przed / model / po |
+| [**nerd-astro-clodeAI**](nerd-astro-clodeAI/) | AI assistant (Claude) with access to Siril: evaluates images, guides processing, supervises stacking, teaches the tools, works towards a reference picture. Works with a Claude.ai subscription or an API key. Cleans up its temporary files |
+| [**nerd-astro-cockpit**](nerd-astro-cockpit/) | UX overlay for Siril: navigator to pan a zoomed image, quick zoom and display modes, command search, recent folders, shortcut cheat sheet |
+| [**nerd-astro-hotpixels**](nerd-astro-hotpixels/) | Hot (and optionally cold) pixel removal that leaves stars alone, also for CFA data and whole sequences |
+| [**nerd-astro-background**](nerd-astro-background/) | Gradient, light-pollution and vignetting removal that protects nebulae, with a before / model / after preview |
 
-Wspólna cecha: każda zmiana obrazu zapisuje się jako osobny, numerowany krok w `process-nerd-astro-code/` w katalogu roboczym (`001_hotpixels.fit`, `002_gradient.fit`, …). Do tego dochodzi czytelna `historia.md` i `kroki.ssf`, którym można powtórzyć całą obróbkę na innym zdjęciu.
+Shared feature: every change of the image is saved as a separate, numbered step in `process-nerd-astro-code/` in the working directory (`001_hotpixels.fit`, `002_gradient.fit`, …), with a readable `history.md` and `steps.ssf`, a script that repeats the whole processing on another image.
 
-## Instalacja
+## Install
 
-Wymagany jest Siril 1.4 lub nowszy z włączoną obsługą Pythona. Pakiety (numpy, opencv, scipy, PyQt6) Siril doinstaluje sam przy pierwszym uruchomieniu.
+You need Siril 1.4 or newer with Python support. Siril installs the packages (numpy, opencv, scipy, PyQt6) by itself on first start.
 
+**Download** the repository ([ZIP](https://github.com/Ligmann/nerd-astro/archive/refs/heads/main.zip)) or clone it:
 ```sh
-git clone git@github.com:Ligmann/nerd-astro.git
-cd nerd-astro
-for d in nerd-astro-*; do sh "$d/install.sh"; done
+git clone https://github.com/Ligmann/nerd-astro.git
 ```
 
-Potem w Siril wybierz **Scripts → Reload scripts**. Pluginy pojawią się w menu **Scripts**. Szczegóły i opcje konsolowe znajdziesz w README każdego folderu.
+| System | Run |
+|---|---|
+| macOS / Linux | `sh install.sh` |
+| Windows | double-click `install.bat` |
 
-Skrypty instalują się na macOS do `~/Library/Application Support/org.siril.Siril/scripts`, a na Linuksie do `~/.local/share/siril/scripts`. Na Windowsie skopiuj pliki `.py` do folderu skryptów ustawionego w Siril (Preferencje → Skrypty).
+Then in Siril: **Scripts → Reload scripts**. The plugins appear in the **Scripts** menu. If not, add the folder printed by the installer in *Preferences → Scripts*.
 
-## Zapraszam do rozwoju 🔭
+**Language:** English by default. Switch in any plugin window (*Language / Język*) or in the Siril console: `pyscript nerd_cockpit.py -lang=pl`.
 
-To projekt robiony przez astrofotografa dla astrofotografów i chętnie przyjmę pomoc:
+## Contribute 🔭
 
-- **Zgłaszaj błędy i pomysły** w [Issues](https://github.com/Ligmann/nerd-astro/issues). Najbardziej przydaje się wersja Siril, system, plik `.fit` (albo jego wycinek) i to, co pokazał log.
-- **Pull requesty** są mile widziane: poprawki, nowe pluginy, tłumaczenia, testy na Windows i Linux.
-- **Pokaż wyniki**: jeśli obrabiasz Nerd Astro swoje zdjęcia, podziel się nimi. To najlepsza motywacja.
+This project is made by an astrophotographer for astrophotographers, and help is very welcome:
 
-Kilka zasad dla kodu:
-- jeden plugin to jeden plik `.py` w swoim folderze, z `install.sh` i `README.md`;
-- tylko API `sirilpy`, bez modyfikowania Siril;
-- zmiany obrazu z możliwością Undo i z zapisem kroku w `process-nerd-astro-code`;
-- interfejs po polsku (tłumaczenia mile widziane).
+- **Ideas and bugs** in [Issues](https://github.com/Ligmann/nerd-astro/issues/new/choose): there are forms for a *new plugin idea*, an *improvement* of an existing one and a *bug report*. For bugs, the Siril version, OS, a `.fit` file (or a crop) and the log help most.
+- **Pull requests**: fixes, new plugins, translations (German UI wanted!), testing on Windows and Linux.
+- **Show your results**: if you process your pictures with Nerd Astro, share them. That is the best motivation.
 
-Pomysły na dalszy rozwój: redukcja gwiazd, maski, wsparcie dla Windows w instalatorze, angielska wersja interfejsu.
+Code rules:
+- one plugin = one `.py` file in its own `nerd-astro-<name>/` folder, with `README.md` (English) and `README.pl.md`;
+- only the `sirilpy` API, Siril itself is not modified;
+- image changes support Undo and record a step in `process-nerd-astro-code`;
+- every UI text goes through `_t("English", "Polski")`.
 
-## Licencja
+Ideas for the future: star reduction, masks, a German interface, automatic sky-quality reports.
 
-[GPL-3.0-or-later](LICENSE), czyli tak samo jak Siril. Możesz używać, zmieniać i rozpowszechniać, pod warunkiem że zmiany też pozostaną otwarte.
+## License
 
-Projekt nie jest powiązany z zespołem Siril. Siril to znak należący do jego autorów.
+[GPL-3.0-or-later](LICENSE), the same as Siril. You may use, change and share it, as long as your changes stay open too.
+
+Not affiliated with the Siril team. Siril is a trademark of its authors.
