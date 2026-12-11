@@ -23,6 +23,7 @@ Pływający panel (zawsze na wierzchu) obok okna Siril:
 
 Uruchom: menu Scripts -> nerd_cockpit, albo w konsoli: pyscript nerd_cockpit.py
 Diagnostyka nawigatora: pyscript nerd_cockpit.py -probe
+Automatyczny test nawigatora: pyscript nerd_cockpit.py -selftest
 """
 
 import sys
@@ -550,6 +551,77 @@ def gui_main(siril):
     app.exec()
 
 
+def selftest(siril):
+    """Automatic navigator test inside the real Siril window. Writes a report to selftest.txt."""
+    rep = []
+    def out(msg):
+        rep.append(msg)
+        with contextlib.suppress(Exception):
+            siril.log("Cockpit test: " + msg, s.LogColor.BLUE)
+    path = os.path.join(os.path.dirname(config_path(siril)), "selftest.txt")
+    link = SirilLink(siril)
+    try:
+        if not siril.is_image_loaded():
+            out("BRAK OBRAZU - wczytaj zdjęcie w Siril i uruchom test ponownie."); return
+        w, h = link.image_dims()
+        pz0 = siril.get_siril_panzoom()
+        out(f"obraz {w}x{h}, panzoom na starcie = {tuple(round(v, 3) for v in pz0)}")
+        t0 = time.time(); vs = link.calibrate_view()
+        pz1 = siril.get_siril_panzoom()
+        out(f"rozmiar okna obrazu = {vs[0]:.0f}x{vs[1]:.0f} px ({(time.time()-t0)*1000:.0f} ms); "
+            f"widok przywrócony: {'TAK' if max(abs(a-b) for a, b in zip(pz0, pz1)) < 1e-3 else 'NIE ' + str(pz1)}")
+        ok = 50 < vs[0] < 10000 and 50 < vs[1] < 10000
+        out(f"rozmiar wiarygodny: {'TAK' if ok else 'NIE'}")
+        worst = 0.0
+        for z in (0.25, 1.0, 4.0):
+            for fx, fy in ((0.5, 0.5), (0.15, 0.2), (0.85, 0.8)):
+                cx, cy = w * fx, h * fy
+                link.center_on(cx, cy, z)
+                time.sleep(0.15)
+                rect, zz = link.visible_rect()
+                ex = rect[0] + rect[2] / 2 - cx; ey = rect[1] + rect[3] / 2 - cy
+                err = (ex * ex + ey * ey) ** 0.5 * zz          # error in screen px
+                worst = max(worst, err)
+                out(f"zoom {z*100:.0f}% cel ({cx:.0f},{cy:.0f}) -> zoom odczytany {zz*100:.1f}%, "
+                    f"widoczny prostokąt x={rect[0]:.0f} y={rect[1]:.0f} {rect[2]:.0f}x{rect[3]:.0f}, błąd {err:.1f} px ekranu")
+        out(f"spójność set/get: {'OK' if worst < 3 else 'BŁĄD'} (najgorzej {worst:.1f} px)")
+        # visual check: centre the brightest compact spot at 400% and ask the user
+        rgb, sc = link.thumbnail()
+        lum = cv2.GaussianBlur(rgb.mean(axis=2).astype(np.float32), (3, 3), 0)
+        y, x = np.unravel_index(int(np.argmax(lum)), lum.shape)
+        sx, sy = x / sc, y / sc
+        link.center_on(sx, sy, 4.0)
+        siril.overlay_clear_polygons()
+        with contextlib.suppress(Exception):
+            siril.overlay_add_polygon(s.Polygon.from_rectangle((int(sx - 30), int(sy - 30), 60, 60),
+                                                               color=0xFF00FFFF, fill=False))
+        out(f"najjaśniejszy punkt ({sx:.0f},{sy:.0f}) ustawiony na środku przy 400% i obrysowany")
+        s.ensure_installed("PyQt6")
+        from PyQt6.QtWidgets import QApplication, QMessageBox
+        app = QApplication.instance() or QApplication(sys.argv)
+        box = QMessageBox(QMessageBox.Icon.Question, "Nerd Astro Cockpit · test",
+                          "Spójrz na okno Siril (400%).\n\nCzy jasny punkt w różowym kwadracie jest "
+                          "mniej więcej na ŚRODKU okna obrazu?")
+        box.addButton("Tak, na środku", QMessageBox.ButtonRole.YesRole)
+        no = box.addButton("Nie / gdzie indziej", QMessageBox.ButtonRole.NoRole)
+        box.addButton("Kwadratu nie widać", QMessageBox.ButtonRole.RejectRole)
+        box.setWindowFlag(__import__("PyQt6.QtCore", fromlist=["Qt"]).Qt.WindowType.WindowStaysOnTopHint, True)
+        box.exec()
+        out(f"ocena wzrokowa: {box.clickedButton().text()}")
+        with contextlib.suppress(Exception):
+            siril.overlay_clear_polygons()
+        siril.set_siril_zoom(pz0[2]); siril.set_siril_pan(pz0[0], pz0[1])
+        out("widok przywrócony do stanu sprzed testu")
+    except Exception as e:
+        import traceback
+        out("WYJĄTEK: " + repr(e)); rep.append(traceback.format_exc())
+    finally:
+        with open(path, "w") as f:
+            f.write("\n".join(rep) + "\n")
+        with contextlib.suppress(Exception):
+            siril.log(f"Cockpit test: raport zapisany w {path}", s.LogColor.GREEN)
+
+
 def main():
     siril = s.SirilInterface()
     try:
@@ -570,6 +642,8 @@ def main():
                       s.LogColor.BLUE)
         elif siril.is_headless():
             print(__doc__)
+        elif "-selftest" in sys.argv:
+            selftest(siril)
         else:
             gui_main(siril)
     finally:
