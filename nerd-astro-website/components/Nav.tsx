@@ -6,6 +6,7 @@ import { LANGS, LANG_NAMES, type Lang } from '@/lib/site';
 import { dict } from '@/lib/i18n';
 import Logo from './Logo';
 import PluginIcon from './PluginIcon';
+import NightMode from './NightMode';
 import { PLUGINS } from '@/lib/plugins';
 
 /** Top bar: transparent over the hero, frosted after scrolling; burger menu on small screens. */
@@ -62,10 +63,11 @@ export default function Nav({ lang }: { lang: Lang }) {
               ))}
             </div>
           </div>
-          {links.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+          {links.map((l) => <Link key={l.href} href={l.href} aria-current={rest === l.href.replace(`/${lang}`, '') ? 'page' : undefined}>{l.label}</Link>)}
           <a href="https://github.com/Ligmann/nerd-astro" className="pill" target="_blank" rel="noopener">
             <GitHubMark /> <span className="pill__txt">{t.github}</span>
           </a>
+          <NightMode label={t.night} />
           <div className="langs" role="group" aria-label={t.lang}>
             {LANGS.map((l) => (
               <Link key={l} href={`/${l}${rest}`} hrefLang={l} lang={l} aria-current={l === lang ? 'true' : undefined}

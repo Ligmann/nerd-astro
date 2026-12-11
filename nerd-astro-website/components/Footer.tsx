@@ -24,6 +24,7 @@ export default function Footer({ lang }: { lang: Lang }) {
           <li><a href={`${REPO}/blob/main/LICENSE`} target="_blank" rel="noopener">{t.license}</a></li>
         </ul>
       </div>
+      <p className="footer__mark" aria-hidden="true">nerd·astro</p>
       <div className="wrap footer__legal muted">© {new Date().getFullYear()} {AUTHOR.name} · {t.license} · {t.notAffiliated}</div>
     </footer>
   );

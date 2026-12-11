@@ -1,10 +1,12 @@
-import { Fragment } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Starfield from '@/components/Starfield';
+import Eyepiece from '@/components/Eyepiece';
+import Ticker from '@/components/Ticker';
+import PluginLog from '@/components/PluginLog';
+import PluginArt from '@/components/PluginArt';
 import BeforeAfter from '@/components/BeforeAfter';
 import IdeaForm from '@/components/IdeaForm';
-import PluginIcon from '@/components/PluginIcon';
 import CopyButton from '@/components/CopyButton';
 import GradientMeter from '@/components/GradientMeter';
 import StretchBar from '@/components/StretchBar';
@@ -32,34 +34,26 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
         author: { '@type': 'Person', name: AUTHOR.name, url: AUTHOR.url }, codeRepository: REPO,
         ...(SITE_URL ? { url: `${SITE_URL}/${lang}/` } : {}),
       })} />
-      <section className="hero">
-        <div className="hero__photo" data-parallax="0.25" aria-hidden="true">
-          <div className="hero__img" style={{ backgroundImage: `url(${u('/img/hero.jpg')})` }} />
-        </div>
-        <Starfield />
-        <div className="wrap hero__in">
+      <Eyepiece img={u('/img/hero.jpg')} lang={lang}>
+        <div className="wrap eye__in">
           <p className="kicker rise" style={{ ['--i' as string]: 0 }}><span className="pulse" />{t.hero.kicker}</p>
           <h1 className="hero__title">
-            {[t.hero.title1, t.hero.title2].map((line, li) => (
-              <span key={li} className={li ? 'accent-text' : undefined}>
-                {line.split(' ').map((w, wi) => (
-                  <Fragment key={wi}><span className="word"><span style={{ ['--i' as string]: li * 2 + wi + 1 }}>{w}</span></span>{' '}</Fragment>
-                ))}
-              </span>
-            ))}
+            <span className="line"><span style={{ ['--i' as string]: 1 }}>{t.hero.title1}</span></span>
+            <span className="line"><em style={{ ['--i' as string]: 2 }}>{t.hero.title2}</em></span>
           </h1>
-          <p className="hero__lead rise" style={{ ['--i' as string]: 6 }}>{t.hero.lead}</p>
-          <div className="hero__cta rise" style={{ ['--i' as string]: 7 }}>
+          <p className="hero__lead rise" style={{ ['--i' as string]: 5 }}>{t.hero.lead}</p>
+          <div className="hero__cta rise" style={{ ['--i' as string]: 6 }}>
             <a className="btn btn--primary" href={u('/downloads/nerd-astro.zip')} download>
               <span>↓ {t.hero.download}</span><small>ZIP · {zipKb} KB</small>
             </a>
             <a className="btn btn--line" href={REPO} target="_blank" rel="noopener"><GitHubMark /> <span>{t.hero.github}</span></a>
           </div>
-          <ul className="badges rise" style={{ ['--i' as string]: 8 }}>{t.hero.badges.map((b) => <li key={b}>{b}</li>)}</ul>
+          <ul className="specs rise" style={{ ['--i' as string]: 7 }}>{t.hero.badges.map((b) => <li key={b}>{b}</li>)}</ul>
         </div>
-        <a href="#plugins" className="scrollcue" aria-label={t.nav.plugins}><span /></a>
         <p className="hero__caption">{t.hero.photo}</p>
-      </section>
+      </Eyepiece>
+
+      <Ticker />
 
       <StretchBar img={u('/img/gradient-after.jpg')} plugins={PLUGINS} lang={lang} labels={DEMO[lang].stretch} />
 
@@ -71,22 +65,11 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
             <h2 className="h2">{t.plugins.title}</h2>
             <Link href={`/${lang}/plugins/`} className="more-link">{t.list.kicker} <span className="arrow">→</span></Link>
           </div>
-          <div className="cards">
-            {PLUGINS.map((p, i) => (
-              <article key={p.slug} className="card reveal" data-tilt style={{ ['--accent' as string]: p.accent, ['--delay' as string]: `${i * 90}ms` }}>
-                <div className="card__icon"><PluginIcon kind={p.icon} /></div>
-                <h3 className="card__title">
-                  <Link href={`/${lang}/plugins/${p.slug}/`} className="stretched">{p.name}</Link>
-                </h3>
-                <p className="card__tag">{p.tagline[lang]}</p>
-                <p className="card__sum">{p.summary[lang]}</p>
-                <div className="card__foot">
-                  <span className="card__more">{t.plugins.more} <span className="arrow">→</span></span>
-                  <a className="card__dl" href={u(`/downloads/${p.file}`)} download>{t.plugins.download}</a>
-                </div>
-              </article>
-            ))}
-          </div>
+          <PluginLog plugins={PLUGINS} lang={lang} more={t.plugins.more} download={t.plugins.download}
+                     arts={PLUGINS.map((p) => (
+                       <PluginArt key={p.slug} p={p} before={u('/img/gradient-before.jpg')} after={u('/img/gradient-after.jpg')}
+                                  chat={{ you: DEMO[lang].chat[0].text, tool: DEMO[lang].chat[1].text, ai: DEMO[lang].chat[4].text }} />
+                     ))} />
         </div>
       </section>
 

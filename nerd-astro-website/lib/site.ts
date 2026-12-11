@@ -19,3 +19,6 @@ export const AUTHOR = { name: 'Damian Ligmann', url: 'https://github.com/Ligmann
 
 /** schema.org data for search engines (author, free software, OS). */
 export const jsonLd = (o: Record<string, unknown>) => ({ __html: JSON.stringify({ '@context': 'https://schema.org', ...o }).replace(/</g, '\\u003c') });
+
+/** Inline script for <head>: applies the stored red-light mode before the first paint (no flash). */
+export const NIGHT_INIT = "try{if(localStorage.getItem('na-night')==='1')document.documentElement.dataset.night='1'}catch(e){}";
