@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Starfield from '@/components/Starfield';
 import PluginIcon from '@/components/PluginIcon';
+import PluginArt from '@/components/PluginArt';
 import BeforeAfter from '@/components/BeforeAfter';
 import NavigatorDemo from '@/components/NavigatorDemo';
 import ChatDemo from '@/components/ChatDemo';
@@ -62,6 +63,7 @@ export default async function PluginPage({ params }: { params: Promise<{ lang: s
       })} />
 
       <section className="phero">
+        <div className="phero__bg" style={{ backgroundImage: `url(${u('/img/hero.jpg')})` }} aria-hidden="true" />
         <Starfield density={0.00012} />
         <div className="wrap phero__grid">
           <div>
@@ -78,11 +80,10 @@ export default async function PluginPage({ params }: { params: Promise<{ lang: s
               <a className="btn btn--line" href={u('/downloads/nerd-astro.zip')} download><span>{t.page.all}</span></a>
             </div>
           </div>
-          <div className="orbit" aria-hidden="true">
-            <span className="orbit__ring orbit__ring--1"><i /></span>
-            <span className="orbit__ring orbit__ring--2"><i /></span>
-            <span className="orbit__ring orbit__ring--3"><i /></span>
-            <span className="orbit__core"><PluginIcon kind={p.icon} /></span>
+          <div className="phero__art rise" style={{ ['--i' as string]: 3 }}>
+            <PluginArt p={p} before={u('/img/gradient-before.jpg')} after={u('/img/gradient-after.jpg')}
+                       chat={{ you: d.chat[0].text, tool: d.chat[1].text, ai: d.chat[4].text }} />
+            <span className="phero__badge"><PluginIcon kind={p.icon} /></span>
           </div>
         </div>
       </section>
