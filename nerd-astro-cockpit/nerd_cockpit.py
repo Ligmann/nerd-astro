@@ -558,7 +558,10 @@ def main():
         print("Nie udało się połączyć z Siril.")
         return
     try:
-        if siril.is_cli() and "-probe" in sys.argv:
+        if "-probe" in sys.argv and siril.is_headless():
+            siril.log("Cockpit probe: Siril działa bez okna (siril-cli), a powiększenie i przesuwanie "
+                      "istnieją tylko w oknie. Uruchom -probe w konsoli zwykłego Siril.", s.LogColor.SALMON)
+        elif siril.is_cli() and "-probe" in sys.argv:
             # diagnostics: how this Siril version reports pan/zoom (helps if the navigator moves the wrong way)
             link = SirilLink(siril)
             pz = siril.get_siril_panzoom()
