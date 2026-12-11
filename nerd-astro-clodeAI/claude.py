@@ -238,11 +238,22 @@ class Store:
         except Exception:
             return []
 
+    @staticmethod
+    def _safe_dump(obj, path):
+        """Atomic JSON write that never crashes the conversation (e.g. disk full)."""
+        tmp = path + ".tmp"
+        try:
+            with open(tmp, "w") as f:
+                json.dump(obj, f)
+            os.replace(tmp, path)
+            return True
+        except OSError:
+            with contextlib.suppress(OSError):
+                os.remove(tmp)
+            return False
+
     def save_history(self, history):
-        tmp = self.hist_path + ".tmp"
-        with open(tmp, "w") as f:
-            json.dump(history, f)
-        os.replace(tmp, self.hist_path)
+        self._safe_dump(history, self.hist_path)
 
     def reset_history(self):
         for p in (self.hist_path, self.session_path, self.transcript_path):
@@ -259,10 +270,7 @@ class Store:
     def add_transcript(self, role, **kw):
         tr = self.load_transcript()
         tr.append(dict(role=role, **kw))
-        tmp = self.transcript_path + ".tmp"
-        with open(tmp, "w") as f:
-            json.dump(tr, f)
-        os.replace(tmp, self.transcript_path)
+        self._safe_dump(tr[-1500:], self.transcript_path)
 
 
 # --------------------------------------------------------------------------- #
