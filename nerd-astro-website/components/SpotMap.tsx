@@ -19,6 +19,8 @@ const inPoland = (lat: number, lng: number) => lat >= 48.5 && lat <= 55.3 && lng
 
 const T = {
   en: {
+    hud: { cursor: 'Cursor', zoom: 'Zoom', sky: 'Sky here', hint: 'click to pick · drag the pin to adjust' },
+    lab: { search: 'Find a place', picked: 'Target', log: 'Spot log', legend: 'Bortle scale', dark: 'dark', bright: 'bright' },
     count: (n: number) => (n === 1 ? '1 spot' : `${n} spots`), add: '+ Add your spot', lp: 'Light pollution', loading: 'Loading spots…',
     loadErr: 'Could not load spots right now.', empty: 'No spots yet. Be the first one.',
     pick: 'Click the map, search for an address above, or use your location.',
@@ -37,6 +39,8 @@ const T = {
     by: 'by', shot: 'Shot',
   },
   pl: {
+    hud: { cursor: 'Kursor', zoom: 'Zoom', sky: 'Niebo tutaj', hint: 'kliknij, żeby wybrać · przeciągnij pinezkę, żeby poprawić' },
+    lab: { search: 'Znajdź miejsce', picked: 'Cel', log: 'Dziennik miejscówek', legend: 'Skala Bortle', dark: 'ciemno', bright: 'jasno' },
     count: (n: number) => (n === 1 ? '1 miejscówka' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? `${n} miejscówki` : `${n} miejscówek`),
     add: '+ Dodaj swoją miejscówkę', lp: 'Zanieczyszczenie światłem', loading: 'Wczytuję miejscówki…',
     loadErr: 'Nie udało się teraz wczytać miejscówek.', empty: 'Jeszcze pusto. Dodaj pierwszą.',
@@ -56,6 +60,8 @@ const T = {
     by: 'dodał(a)', shot: 'Na zdjęciu',
   },
   de: {
+    hud: { cursor: 'Cursor', zoom: 'Zoom', sky: 'Himmel hier', hint: 'klicken zum Wählen · Pin ziehen zum Korrigieren' },
+    lab: { search: 'Ort finden', picked: 'Ziel', log: 'Platz-Logbuch', legend: 'Bortle-Skala', dark: 'dunkel', bright: 'hell' },
     count: (n: number) => (n === 1 ? '1 Platz' : `${n} Plätze`), add: '+ Eigenen Platz hinzufügen', lp: 'Lichtverschmutzung', loading: 'Plätze werden geladen…',
     loadErr: 'Plätze konnten gerade nicht geladen werden.', empty: 'Noch leer. Sei der Erste.',
     pick: 'Klicke auf die Karte, suche oben eine Adresse oder nutze deinen Standort.',
@@ -74,6 +80,11 @@ const T = {
     by: 'von', shot: 'Motiv',
   },
 } as const;
+
+const dms = (v: number, pos: string, neg: string) => {
+  const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), sec = Math.round(((a - d) * 60 - m) * 60) % 60;
+  return `${d}°${String(m).padStart(2, '0')}′${String(sec).padStart(2, '0')}″${v >= 0 ? pos : neg}`;
+};
 
 type Pick = { lat: number; lng: number; zone: Zone | null | 'loading'; place: Place | null | 'loading' };
 
@@ -117,6 +128,9 @@ export default function SpotMap({ lang }: { lang: Lang }) {
   const [place, setPlace] = useState('');
   const placeTouched = useRef(false);
   const [ready, setReady] = useState(false);
+  const hudPos = useRef<HTMLSpanElement>(null);
+  const hudZoom = useRef<HTMLSpanElement>(null);
+  const hudSky = useRef<HTMLSpanElement>(null);
 
   const apiUrl = () => new URL(API, window.location.href);
   const fileUrl = (rel?: string) => (rel ? new URL(rel, apiUrl()).toString() : '');
@@ -146,7 +160,9 @@ export default function SpotMap({ lang }: { lang: Lang }) {
       if (dead || !box.current || map.current) return;
       L.current = lf;
       const m = lf.map(box.current, { zoomControl: true, minZoom: 5, maxBounds: [[46.5, 9.5], [57.5, 29]], maxBoundsViscosity: 0.8, scrollWheelZoom: false, zoomSnap: 0.25 });
-      m.fitBounds(POLAND, { padding: [10, 10] });
+      // on wide screens the panel floats over the right side: keep Poland clear of it
+      const wide = box.current.clientWidth > 1000;
+      m.fitBounds(POLAND, wide ? { paddingTopLeft: [40, 40], paddingBottomRight: [440, 60] } : { padding: [10, 10] });
       // the page scrolls over the map until the map is clicked
       m.on('click focus', () => m.scrollWheelZoom.enable());
       m.on('mouseout blur', () => m.scrollWheelZoom.disable());
@@ -157,6 +173,32 @@ export default function SpotMap({ lang }: { lang: Lang }) {
       lpLayer.current = lf.tileLayer(LP_TILES, {
         minZoom: 2, maxNativeZoom: 8, maxZoom: 18, tileSize: 1024, zoomOffset: -2, opacity: 0.42, className: 'lp-tiles', attribution: LP_ATTRIB,
       }).addTo(m);
+      // graticule: 1° lines with chart labels
+      const grat = lf.layerGroup().addTo(m);
+      const gl = { color: '#ece6d9', weight: 1, opacity: 0.16, dashArray: '2 7', interactive: false };
+      for (let la = 47; la <= 57; la++) lf.polyline([[la, 8], [la, 30]], gl).addTo(grat);
+      for (let lo = 9; lo <= 29; lo++) lf.polyline([[46, lo], [58, lo]], gl).addTo(grat);
+      const glab = (txt: string, at: [number, number]) => lf.marker(at, { interactive: false, keyboard: false, icon: lf.divIcon({ className: 'grat-l', html: txt, iconSize: [40, 14], iconAnchor: [-4, 16] }) }).addTo(grat);
+      for (let la = 50; la <= 54; la++) glab(`${la}°N`, [la, 14]);
+      for (let lo = 15; lo <= 24; lo++) glab(`${lo}°E`, [49, lo]);
+      lf.control.scale({ metric: true, imperial: false, position: 'bottomright' }).addTo(m);
+      // live readout under the cursor
+      let tick = 0;
+      const showZoom = () => { if (hudZoom.current) hudZoom.current.textContent = `z ${m.getZoom().toFixed(1)}`; };
+      m.on('zoomend', showZoom); showZoom();
+      m.on('mousemove', (e: Leaflet.LeafletMouseEvent) => {
+        const { lat, lng } = e.latlng;
+        if (hudPos.current) hudPos.current.textContent = `${dms(lat, 'N', 'S')}  ${dms(lng, 'E', 'W')}`;
+        const id = ++tick;
+        setTimeout(() => {
+          if (id !== tick) return;
+          zoneAt(lat, lng).then((z) => {
+            if (id !== tick || !hudSky.current) return;
+            hudSky.current.textContent = z ? `Bortle ${z.bortle} · ${z.sqm.toFixed(2)} mag/″²` : '—';
+            hudSky.current.style.setProperty('--c', z ? bortleColor(z.bortle) : 'transparent');
+          });
+        }, 90);
+      });
       spotLayer.current = lf.layerGroup().addTo(m);
       m.on('click', (e: Leaflet.LeafletMouseEvent) => choose(+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)));
       map.current = m;
@@ -185,8 +227,9 @@ export default function SpotMap({ lang }: { lang: Lang }) {
       const el = document.createElement('div');
       el.className = s.thumb ? 'spot-pin spot-pin--photo' : 'spot-pin';
       el.style.setProperty('--c', col);
+      el.appendChild(document.createElement('i'));
       if (s.thumb) { const im = document.createElement('img'); im.src = fileUrl(s.thumb); im.alt = ''; im.loading = 'lazy'; el.appendChild(im); }
-      const size = s.thumb ? 46 : 18;
+      const size = s.thumb ? 52 : 26;
       const mk = lf.marker([s.lat, s.lng], { icon: lf.divIcon({ html: el, className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2] }), title: s.name, riseOnHover: true });
       mk.bindPopup(() => popup(s), { maxWidth: 300, minWidth: 240, className: 'spot-popup', autoPanPaddingTopLeft: [20, 20], autoPanPaddingBottomRight: [20, 20], autoPanPadding: [20, 110] });
       mk.addTo(layer);
@@ -206,6 +249,7 @@ export default function SpotMap({ lang }: { lang: Lang }) {
     const add = (tag: string, cls: string, text: string) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; root.appendChild(e); return e; };
     add('b', 'sp__place', s.place || `${s.lat.toFixed(3)}, ${s.lng.toFixed(3)}`);
     add('span', 'sp__by', `${t.by} ${s.name} · ${new Date(s.created).toLocaleDateString(lang)}`);
+    add('span', 'sp__pos', `${dms(s.lat, 'N', 'S')}  ${dms(s.lng, 'E', 'W')}`);
     const meta: string[] = [];
     if (s.bortle) meta.push(`Bortle ${s.bortle} · ${t.bortleNames[s.bortle]}`);
     if (s.sqm) meta.push(`SQM ${s.sqm.toFixed(2)}`);
@@ -230,7 +274,8 @@ export default function SpotMap({ lang }: { lang: Lang }) {
     if (!pick) { pinRef.current?.remove(); pinRef.current = null; return; }
     if (!pinRef.current) {
       const el = document.createElement('div'); el.className = 'pick-pin';
-      pinRef.current = lf.marker([pick.lat, pick.lng], { draggable: true, icon: lf.divIcon({ html: el, className: '', iconSize: [26, 26], iconAnchor: [13, 26] }), zIndexOffset: 1000 }).addTo(m);
+      el.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle class="pp-spin" cx="32" cy="32" r="27"/><circle cx="32" cy="32" r="17"/><path d="M32 2v12M32 50v12M2 32h12M50 32h12"/><circle class="pp-dot" cx="32" cy="32" r="2.6"/></svg>';
+      pinRef.current = lf.marker([pick.lat, pick.lng], { draggable: true, icon: lf.divIcon({ html: el, className: '', iconSize: [64, 64], iconAnchor: [32, 32] }), zIndexOffset: 1000 }).addTo(m);
       pinRef.current.on('dragend', () => { const p = pinRef.current!.getLatLng(); choose(+p.lat.toFixed(5), +p.lng.toFixed(5)); });
     } else pinRef.current.setLatLng([pick.lat, pick.lng]);
   }, [pick, choose]);
@@ -302,21 +347,33 @@ export default function SpotMap({ lang }: { lang: Lang }) {
     <div className="spots">
       <div className="spots__mapbox">
         <div ref={box} className="spots__map" />
+        <span className="spots__vig" aria-hidden="true" />
+        <span className="spots__corner spots__corner--tl" aria-hidden="true" /><span className="spots__corner spots__corner--tr" aria-hidden="true" />
+        <span className="spots__corner spots__corner--bl" aria-hidden="true" /><span className="spots__corner spots__corner--br" aria-hidden="true" />
         <div className="spots__tools">
           <button type="button" className={`spots__tog${lpOn ? ' spots__tog--on' : ''}`} onClick={() => setLpOn((v) => !v)} aria-pressed={lpOn}>
             <span className="spots__sw" aria-hidden="true" />{t.lp}
           </button>
-          {lpOn && (
-            <div className="spots__legend" aria-hidden="true">
-              <span>Bortle 1</span>
-              <i>{ZONES.slice(1).map((z) => <b key={z.id} style={{ background: `rgb(${z.rgb.join(',')})` }} />)}</i>
-              <span>9</span>
-            </div>
-          )}
+        </div>
+        {lpOn && (
+          <div className="spots__legend" aria-hidden="true">
+            <small>{t.lab.legend}</small>
+            <ol>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => <li key={b} style={{ ['--c' as string]: `rgb(${(ZONES.findLast((z) => z.bortle === b) ?? ZONES[ZONES.length - 1]).rgb.join(',')})` }}><i />{b}</li>)}
+            </ol>
+            <span><em>{t.lab.dark}</em><em>{t.lab.bright}</em></span>
+          </div>
+        )}
+        <div className="spots__hud" aria-hidden="true">
+          <span><small>{t.hud.cursor}</small><span ref={hudPos}>—</span></span>
+          <span className="spots__hudsky"><small>{t.hud.sky}</small><span ref={hudSky}>—</span></span>
+          <span><small>{t.hud.zoom}</small><span ref={hudZoom}>—</span></span>
+          <span className="spots__hudhint">{t.hud.hint}</span>
         </div>
       </div>
 
       <aside className="spots__panel">
+        <p className="spots__lab">{t.lab.search}</p>
         <PlaceSearch lang={lang} t={t.search} onPick={found} onLocate={locate} locating={locating}
                      near={() => { const c = map.current?.getCenter(); return c && map.current!.getZoom() > 7 ? { lat: c.lat, lng: c.lng } : null; }} />
         {locMsg && <p className="spots__warn" role="alert">{locMsg}</p>}
@@ -375,9 +432,14 @@ export default function SpotMap({ lang }: { lang: Lang }) {
             )}
 
             <div className="spots__list">
-              <h2>{spots ? t.count(spots.length) : t.loading}</h2>
+              <p className="spots__lab"><span>{t.lab.log}</span><b>{spots ? t.count(spots.length) : t.loading}</b></p>
               {loadErr && <p className="muted">{t.loadErr}</p>}
-              {spots && !loadErr && spots.length === 0 && <p className="muted">{t.empty}</p>}
+              {spots && !loadErr && spots.length === 0 && (
+                <div className="spots__empty">
+                  <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="15" /><path d="M24 3v9M24 36v9M3 24h9M36 24h9" /><circle cx="24" cy="24" r="1.8" /></svg>
+                  <p>{t.empty}</p>
+                </div>
+              )}
               <ul>
                 {spots?.map((s) => (
                   <li key={s.id}>
