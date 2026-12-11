@@ -1,0 +1,44 @@
+'use client';
+import { useRef, useState } from 'react';
+
+/** Interactive demo of the Cockpit navigator: drag the rectangle on the thumbnail, wheel/buttons to zoom. */
+export default function NavigatorDemo({ src, label }: { src: string; label: string }) {
+  const [c, setC] = useState({ x: 0.5, y: 0.47 });   // view centre, 0..1
+  const [zoom, setZoom] = useState(4);
+  const thumb = useRef<HTMLDivElement>(null);
+  const vw = 1 / zoom, vh = 1 / zoom;
+  const clamp = (v: number, half: number) => Math.max(half, Math.min(1 - half, v));
+  const at = (clientX: number, clientY: number) => {
+    const r = thumb.current?.getBoundingClientRect();
+    if (!r) return;
+    setC({ x: clamp((clientX - r.left) / r.width, vw / 2), y: clamp((clientY - r.top) / r.height, vh / 2) });
+  };
+  const setZ = (z: number) => {
+    const nz = Math.max(1, Math.min(8, z));
+    setZoom(nz);
+    setC((p) => ({ x: clamp(p.x, 0.5 / nz), y: clamp(p.y, 0.5 / nz) }));
+  };
+  return (
+    <div className="navdemo">
+      <div className="navdemo__view" aria-label={label}
+           style={{ backgroundImage: `url(${src})`, backgroundSize: `${zoom * 100}% ${zoom * 100}%`,
+                    backgroundPosition: `${zoom === 1 ? 50 : ((c.x - vw / 2) / (1 - vw)) * 100}% ${zoom === 1 ? 50 : ((c.y - vh / 2) / (1 - vh)) * 100}%` }} />
+      <div className="navdemo__panel">
+        <div className="navdemo__thumb" ref={thumb} style={{ backgroundImage: `url(${src})` }}
+             onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); at(e.clientX, e.clientY); }}
+             onPointerMove={(e) => { if (e.buttons) at(e.clientX, e.clientY); }}
+             onWheel={(e) => setZ(zoom * (e.deltaY < 0 ? 1.25 : 0.8))}>
+          <div className="navdemo__rect" style={{ left: `${(c.x - vw / 2) * 100}%`, top: `${(c.y - vh / 2) * 100}%`,
+                                                   width: `${vw * 100}%`, height: `${vh * 100}%` }} />
+        </div>
+        <div className="navdemo__zoom">
+          {[1, 2, 4, 8].map((z) => (
+            <button key={z} type="button" aria-pressed={Math.abs(zoom - z) < 0.01} onClick={() => setZ(z)}>
+              {z === 1 ? 'Fit' : `${z * 100}%`}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

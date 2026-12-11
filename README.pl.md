@@ -2,6 +2,8 @@
 
 [English](README.md) · **Polski** · [Deutsch](README.de.md)
 
+🌐 Strona: http://ekluuuv.cluster121.hosting.ovh.net/nerd-astro/pl/ (pobieranie, opisy pluginów, formularz pomysłów; kod w [`nerd-astro-website/`](nerd-astro-website/))
+
 **Darmowy projekt open source dla fanów astrofotografii, którzy obrabiają zdjęcia w [Siril](https://siril.org).**
 
 Nerd Astro to zestaw skryptów Pythona do Siril ≥ 1.4 na **macOS, Windows i Linux**, z interfejsem **po angielsku lub po polsku**. Dodają to, czego na co dzień w Siril brakuje: asystenta AI, wygodniejszą obsługę i narzędzia, które robią jedną rzecz porządnie. Każdy plugin działa samodzielnie, z własnym okienkiem i trybem konsolowym.

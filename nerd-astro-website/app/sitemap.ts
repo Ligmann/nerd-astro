@@ -1,0 +1,15 @@
+import type { MetadataRoute } from 'next';
+import { LANGS, SITE_URL } from '@/lib/site';
+import { PLUGINS } from '@/lib/plugins';
+
+export const dynamic = 'force-static';
+
+// Needs NEXT_PUBLIC_SITE_URL (absolute addresses); without it the sitemap is empty.
+export default function sitemap(): MetadataRoute.Sitemap {
+  if (!SITE_URL) return [];
+  const pages = ['/', ...PLUGINS.map((p) => `/plugins/${p.slug}/`)];
+  return pages.flatMap((p) => LANGS.map((l) => ({
+    url: `${SITE_URL}/${l}${p}`,
+    alternates: { languages: Object.fromEntries(LANGS.map((x) => [x, `${SITE_URL}/${x}${p}`])) },
+  })));
+}

@@ -1,0 +1,29 @@
+{
+  "name": "nerd-astro-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nerd Astro website - Next.js (App Router), static export, EN / PL / DE",
+  "scripts": {
+    "prepare-downloads": "node scripts/prepare-downloads.mjs",
+    "dev": "node scripts/prepare-downloads.mjs && next dev",
+    "build": "node scripts/prepare-downloads.mjs && next build && node scripts/postbuild.mjs",
+    "typecheck": "tsc --noEmit",
+    "start": "npx serve out",
+    "build:ovh": "BASE_PATH=/nerd-astro NEXT_PUBLIC_SITE_URL=http://ekluuuv.cluster121.hosting.ovh.net/nerd-astro npm run build",
+    "deploy:ovh": "npm run build:ovh && lftp -e 'set ftp:ssl-allow yes; mirror -R --delete --verbose=1 out www/nerd-astro; bye' ftp.cluster121.hosting.ovh.net"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "next": "15.5.29",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.25",
+    "@types/react": "19.1.12",
+    "@types/react-dom": "19.1.9",
+    "typescript": "5.9.3"
+  }
+}

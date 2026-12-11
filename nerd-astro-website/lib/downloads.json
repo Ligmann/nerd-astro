@@ -1,0 +1,21 @@
+{
+ "zipBytes": 114724,
+ "plugins": {
+  "nerd-astro-background": {
+   "file": "nerd_background.py",
+   "bytes": 39218
+  },
+  "nerd-astro-clodeAI": {
+   "file": "claude.py",
+   "bytes": 142667
+  },
+  "nerd-astro-cockpit": {
+   "file": "nerd_cockpit.py",
+   "bytes": 33436
+  },
+  "nerd-astro-hotpixels": {
+   "file": "nerd_hotpixels.py",
+   "bytes": 34019
+  }
+ }
+}
