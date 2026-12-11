@@ -15,6 +15,7 @@ export default function Footer({ lang }: { lang: Lang }) {
           <p className="footer__author"><a href={AUTHOR.url} target="_blank" rel="noopener author">{t.author}</a></p>
         </div>
         <ul className="footer__col">
+          <li><Link href={`/${lang}/plugins/`}><b>{dict(lang).nav.plugins}</b></Link></li>
           {PLUGINS.map((p) => <li key={p.slug}><Link href={`/${lang}/plugins/${p.slug}/`}>{p.name}</Link></li>)}
         </ul>
         <ul className="footer__col">

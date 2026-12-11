@@ -65,7 +65,7 @@ export default async function PluginPage({ params }: { params: Promise<{ lang: s
         <Starfield density={0.00012} />
         <div className="wrap phero__grid">
           <div>
-            <Link href={`/${lang}/#plugins`} className="back rise" style={{ ['--i' as string]: 0 }}>← {t.page.back}</Link>
+            <Link href={`/${lang}/plugins/`} className="back rise" style={{ ['--i' as string]: 0 }}>← {t.page.back}</Link>
             <p className="kicker rise" style={{ ['--i' as string]: 1 }}><span className="pulse" />nerd-astro · {p.dir.replace('nerd-astro-', '')}</p>
             <h1 className="phero__title">
               {p.name.split(' ').map((w, i) => <Fragment key={i}><span className="word"><span style={{ ['--i' as string]: i + 2 }}>{w}</span></span>{' '}</Fragment>)}

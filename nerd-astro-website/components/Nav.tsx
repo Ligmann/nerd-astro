@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { LANGS, LANG_NAMES, type Lang } from '@/lib/site';
 import { dict } from '@/lib/i18n';
 import Logo from './Logo';
+import PluginIcon from './PluginIcon';
+import { PLUGINS } from '@/lib/plugins';
 
 /** Top bar: transparent over the hero, frosted after scrolling; burger menu on small screens. */
 export default function Nav({ lang }: { lang: Lang }) {
@@ -30,20 +32,38 @@ export default function Nav({ lang }: { lang: Lang }) {
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
   const rest = pathname.replace(base, '').replace(/^\/(en|pl|de)(?=\/|$)/, '') || '/';
   const home = `/${lang}/`;
+  const onPlugins = rest.startsWith('/plugins');
   const links = [
-    { href: `${home}#plugins`, label: t.plugins },
     { href: `${home}#install`, label: t.install },
     { href: `${home}#contribute`, label: t.contribute },
   ];
+  useEffect(() => {
+    document.body.style.overflow = open ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [open]);
 
   return (
     <header className={`nav${solid || open ? ' nav--solid' : ''}${open ? ' nav--open' : ''}`}>
       <div className="nav__in">
         <Link href={home} className="logo" aria-label="Nerd Astro"><Logo /></Link>
         <nav className="nav__links" aria-label="Main">
+          <div className="dd">
+            <Link href={`/${lang}/plugins/`} className="dd__top" aria-current={onPlugins ? 'page' : undefined}>
+              {t.plugins} <span className="dd__chev" aria-hidden="true" />
+            </Link>
+            <div className="dd__panel">
+              {PLUGINS.map((p) => (
+                <Link key={p.slug} href={`/${lang}/plugins/${p.slug}/`} className="dd__item" style={{ ['--accent' as string]: p.accent }}
+                      aria-current={rest === `/plugins/${p.slug}/` ? 'page' : undefined}>
+                  <span className="dd__icon"><PluginIcon kind={p.icon} /></span>
+                  <span><b>{p.name}</b><small>{p.tagline[lang]}</small></span>
+                </Link>
+              ))}
+            </div>
+          </div>
           {links.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
           <a href="https://github.com/Ligmann/nerd-astro" className="pill" target="_blank" rel="noopener">
-            <GitHubMark /> {t.github}
+            <GitHubMark /> <span className="pill__txt">{t.github}</span>
           </a>
           <div className="langs" role="group" aria-label={t.lang}>
             {LANGS.map((l) => (

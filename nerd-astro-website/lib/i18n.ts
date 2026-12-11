@@ -116,6 +116,15 @@ const en = {
     copied: 'Copied',
     file: 'File',
   },
+  list: {
+    kicker: 'All plugins',
+    title: 'Pick a tool, or take them all.',
+    lead: 'Every plugin is a single Python file for Siril 1.4+. Install one, or download the ZIP with all of them and the installer.',
+    open: 'Open plugin page',
+    top: 'Highlights',
+    allTitle: 'All four in one ZIP',
+    allText: 'Installer for macOS, Linux and Windows included. Unpack, run, reload scripts in Siril.',
+  },
   redirect: { choose: 'Choose your language' },
 };
 
@@ -236,6 +245,15 @@ const pl: Dict = {
     copied: 'Skopiowano',
     file: 'Plik',
   },
+  list: {
+    kicker: 'Wszystkie pluginy',
+    title: 'Wybierz narzędzie albo weź wszystkie.',
+    lead: 'Każdy plugin to jeden plik Pythona do Siril 1.4+. Zainstaluj jeden albo pobierz ZIP ze wszystkimi i instalatorem.',
+    open: 'Otwórz stronę pluginu',
+    top: 'Najważniejsze',
+    allTitle: 'Wszystkie cztery w jednym ZIP-ie',
+    allText: 'W środku instalator dla macOS, Linux i Windows. Rozpakuj, uruchom, przeładuj skrypty w Siril.',
+  },
   redirect: { choose: 'Wybierz język' },
 };
 
@@ -353,6 +371,15 @@ const de: Dict = {
     copy: 'Kopieren',
     copied: 'Kopiert',
     file: 'Datei',
+  },
+  list: {
+    kicker: 'Alle Plugins',
+    title: 'Ein Werkzeug wählen oder alle nehmen.',
+    lead: 'Jedes Plugin ist eine einzelne Python-Datei für Siril 1.4+. Installiere eines oder lade das ZIP mit allen und dem Installer.',
+    open: 'Plugin-Seite öffnen',
+    top: 'Highlights',
+    allTitle: 'Alle vier in einem ZIP',
+    allText: 'Installer für macOS, Linux und Windows inklusive. Entpacken, starten, Skripte in Siril neu laden.',
   },
   redirect: { choose: 'Sprache wählen' },
 };

@@ -7,6 +7,7 @@ import IdeaForm from '@/components/IdeaForm';
 import PluginIcon from '@/components/PluginIcon';
 import CopyButton from '@/components/CopyButton';
 import GradientMeter from '@/components/GradientMeter';
+import Constellation from '@/components/Constellation';
 import { GitHubMark } from '@/components/Nav';
 import { dict } from '@/lib/i18n';
 import { PLUGINS } from '@/lib/plugins';
@@ -58,13 +59,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
         <p className="hero__caption">{t.hero.photo}</p>
       </section>
 
-      <div className="marquee" aria-hidden="true">
-        <div className="marquee__track">
-          {[0, 1].map((k) => (
-            <span key={k}>{t.hero.marquee.map((m) => <span key={m} className="marquee__item">{m}<i>✦</i></span>)}</span>
-          ))}
-        </div>
-      </div>
+      <Constellation items={t.hero.marquee} />
 
       {/* ---------- plugins ---------- */}
       <section className="section" id="plugins">
@@ -72,6 +67,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
           <div className="head reveal">
             <p className="label">{t.plugins.label}</p>
             <h2 className="h2">{t.plugins.title}</h2>
+            <Link href={`/${lang}/plugins/`} className="more-link">{t.list.kicker} <span className="arrow">→</span></Link>
           </div>
           <div className="cards">
             {PLUGINS.map((p, i) => (
