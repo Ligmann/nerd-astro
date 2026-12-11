@@ -1,4 +1,4 @@
-# Claude Assistant dla Siril
+# Nerd Astro clodeAI · asystent Claude dla Siril
 
 Plugin (skrypt Python, Siril ≥ 1.4), dzięki któremu Claude ma pełny dostęp do działającego Siril: uruchamia komendy, czyta statystyki, nagłówki FITS i dane sekwencji, mierzy gwiazdy i tło, ogląda podgląd obrazu, a w razie potrzeby wykonuje kod Pythona przez `sirilpy`. Pomaga w obróbce i ocenianiu zdjęć.
 
