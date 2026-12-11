@@ -7,7 +7,7 @@ const en = {
     description:
       'Open-source plugins for Siril: an AI assistant, a UX overlay, star-safe hot pixel removal and gradient removal. macOS, Windows and Linux.',
   },
-  nav: { plugins: 'Plugins', install: 'Install', contribute: 'Contribute', github: 'GitHub', menu: 'Menu', lang: 'Language' },
+  nav: { plugins: 'Plugins', map: 'Spots map', install: 'Install', contribute: 'Contribute', github: 'GitHub', menu: 'Menu', lang: 'Language' },
   hero: {
     kicker: 'Open source · for Siril 1.4+',
     title1: 'Siril,',
@@ -138,7 +138,7 @@ const pl: Dict = {
     description:
       'Pluginy open source do Siril: asystent AI, nakładka UX, usuwanie hot pixeli bez ruszania gwiazd i usuwanie gradientu. macOS, Windows i Linux.',
   },
-  nav: { plugins: 'Pluginy', install: 'Instalacja', contribute: 'Współpraca', github: 'GitHub', menu: 'Menu', lang: 'Język' },
+  nav: { plugins: 'Pluginy', map: 'Mapa miejscówek', install: 'Instalacja', contribute: 'Współpraca', github: 'GitHub', menu: 'Menu', lang: 'Język' },
   hero: {
     kicker: 'Open source · do Siril 1.4+',
     title1: 'Siril,',
@@ -267,7 +267,7 @@ const de: Dict = {
     description:
       'Open-Source-Plugins für Siril: ein KI-Assistent, ein UX-Overlay, sternschonende Hotpixel-Entfernung und Gradientenentfernung. macOS, Windows und Linux.',
   },
-  nav: { plugins: 'Plugins', install: 'Installation', contribute: 'Mitmachen', github: 'GitHub', menu: 'Menü', lang: 'Sprache' },
+  nav: { plugins: 'Plugins', map: 'Karte', install: 'Installation', contribute: 'Mitmachen', github: 'GitHub', menu: 'Menü', lang: 'Sprache' },
   hero: {
     kicker: 'Open Source · für Siril 1.4+',
     title1: 'Siril,',

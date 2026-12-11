@@ -710,15 +710,11 @@ p { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .qmsg { opacity: 1 !important; transform: none !important; } .qmsg--think { display: none; } }
 
 /* drawn planet (illustration) */
-.planet { position: relative; display: block; aspect-ratio: 1; border-radius: 50%; overflow: hidden;
-  background:
-    radial-gradient(circle at 50% 50%, transparent 52%, rgba(20, 10, 0, .55) 72%, rgba(0, 0, 0, .9) 100%),
-    linear-gradient(180deg, #8a6a48 0 8%, #e9d3a8 8% 17%, #b0773f 17% 24%, #f0dfbd 24% 33%, #c08a52 33% 38%,
-      #f3e4c4 38% 50%, #a96f3c 50% 57%, #e8cfa1 57% 66%, #b98249 66% 71%, #efdcb6 71% 82%, #94704c 82% 100%);
+.planet { position: relative; display: block; aspect-ratio: 1; border-radius: 50%;
+  background: url(../public/img/jupiter.png) center / contain no-repeat;
   filter: blur(var(--pb, 0px)); transition: filter .35s, transform .14s linear; }
-.planet::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(176deg, transparent 0 7px, rgba(90, 50, 20, .12) 7px 9px); mix-blend-mode: multiply; }
-.planet__spot { position: absolute; left: 58%; top: 58%; width: 18%; height: 10%; border-radius: 50%; background: #b0502f; box-shadow: 0 0 0 2px rgba(240, 220, 190, .6); }
-.planet--sharp { filter: blur(var(--pb, 0px)) contrast(1.22) saturate(1.12); }
+.planet__spot { display: none; }
+.planet--sharp { filter: blur(var(--pb, 0px)) contrast(1.12) saturate(1.08); }
 /* plugin page demo */
 .pdemo { border: 1px solid var(--line); border-radius: 20px; padding: 18px; background: #070810; display: grid; gap: 14px; }
 .pdemo__view { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; background: #000; display: grid; place-items: center; overflow: hidden; }
@@ -806,3 +802,86 @@ p { margin: 0; }
 .tour__say--m { display: none; }
 @media (max-width: 860px) { .tour__say--m { display: block; margin: 14px 0 0; color: #c8cede; font-size: 15px; line-height: 1.55; } }
 .tour__win.qwin { transform: none; font-size: 13px; }
+
+/* ---- spots map ---- */
+.lhero--map { padding-bottom: 20px; }
+.lhero__title--map { font-size: clamp(32px, 5.2vw, 66px); max-width: 18ch; }
+.spots-sec { padding-top: 20px; }
+.spots { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 18px; align-items: start; }
+.spots__mapbox { position: relative; isolation: isolate; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: #0b0d16; }
+.spots__map { height: min(74vh, 720px); min-height: 460px; background: #0b0d16; cursor: crosshair; }
+.spots__map .base-tiles { filter: invert(1) hue-rotate(185deg) brightness(.78) contrast(.92) saturate(.55); }
+.spots__map .lp-tiles { mix-blend-mode: screen; }
+.leaflet-container { font-family: var(--body); background: #0b0d16; }
+.leaflet-container a { color: var(--acc); }
+.leaflet-control-attribution { background: rgba(5, 6, 13, .75) !important; color: #8a92a8; font-size: 10.5px; }
+.leaflet-bar a { background: rgba(10, 13, 26, .9); color: var(--text); border-color: var(--line); }
+.leaflet-bar a:hover { background: #1a1f33; color: #fff; }
+.spots__tools { position: absolute; z-index: 650; top: 12px; right: 12px; display: grid; gap: 8px; justify-items: end; }
+.spots__tog { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line); background: rgba(5, 6, 13, .85); backdrop-filter: blur(8px); cursor: pointer; font-size: 13.5px; }
+.spots__sw { width: 28px; height: 16px; border-radius: 99px; background: rgba(255, 255, 255, .15); position: relative; transition: background .2s; }
+.spots__sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.spots__tog--on .spots__sw { background: var(--acc); }
+.spots__tog--on .spots__sw::after { transform: translateX(12px); }
+.spots__legend { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(5, 6, 13, .85); font-size: 11.5px; color: var(--muted); }
+.spots__legend i { display: flex; height: 8px; border-radius: 4px; overflow: hidden; }
+.spots__legend b { width: 10px; }
+.spots__panel { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 18px; display: grid; align-content: start; gap: 16px; min-height: 460px; }
+.spots__add { width: 100%; }
+.spots__picked { display: grid; gap: 6px; padding: 14px; border-radius: 16px; background: rgba(143, 176, 255, .07); border: 1px solid rgba(143, 176, 255, .22); }
+.spots__picked small { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.spots__picked b { font-family: var(--mono); font-size: 14px; font-weight: 500; }
+.spots__picked--big { gap: 10px; }
+.spots__sky { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.45; }
+.spots__sky i { flex: none; width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.spots__sky--wait { color: var(--muted); }
+.spots__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.spots__actions .btn { min-height: 44px; padding: 0 18px; font-size: 15px; }
+.spots__link { background: none; border: 0; padding: 0; color: var(--acc); text-decoration: underline; cursor: pointer; }
+.spots__ok { padding: 12px 14px; border-radius: 14px; background: rgba(31, 161, 42, .14); border: 1px solid rgba(31, 161, 42, .5); font-size: 14.5px; }
+.spots__form { display: grid; gap: 14px; }
+.spots__form .field input, .spots__form .field select, .spots__form .field textarea { padding: 10px 13px; }
+.spots__form .field textarea { min-height: 80px; }
+.spots__row { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; }
+.spots__hint { font-size: 12.5px; color: var(--muted); margin-top: -8px; }
+.spots__photo { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px dashed rgba(255, 255, 255, .22); border-radius: 14px; cursor: pointer; transition: border-color .2s; }
+.spots__photo:hover { border-color: var(--acc); }
+.spots__photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.spots__photo img, .spots__drop { flex: none; width: 64px; height: 64px; border-radius: 10px; object-fit: cover; }
+.spots__drop { display: grid; place-items: center; background: rgba(255, 255, 255, .05); font-size: 24px; color: var(--muted); }
+.spots__photo b { display: block; font-size: 14px; font-weight: 600; }
+.spots__photo small { display: block; font-size: 12.5px; color: var(--muted); }
+.spots__hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.spots__pub { font-size: 12.5px; }
+.spots__list h2 { font-family: var(--body); font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.spots__list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.spots__list button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; border-radius: 12px; background: none; cursor: pointer; text-align: left; transition: background .15s; }
+.spots__list button:hover { background: rgba(255, 255, 255, .06); }
+.spots__list img, .spots__dot { flex: none; width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
+.spots__dot { display: grid; place-items: center; background: rgba(255, 255, 255, .05); }
+.spots__dot::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.spots__list b { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+.spots__list small { display: block; font-size: 12.5px; color: var(--muted); }
+/* markers */
+.spot-pin { width: 18px; height: 18px; border-radius: 50%; background: var(--c); border: 2px solid #05060d; box-shadow: 0 0 0 2px var(--c), 0 0 14px var(--c); transition: transform .15s; }
+.spot-pin--photo { width: 46px; height: 46px; border: 2px solid var(--c); background: #000; overflow: hidden; box-shadow: 0 6px 18px rgba(0, 0, 0, .6); }
+.spot-pin--photo img { width: 100%; height: 100%; object-fit: cover; }
+.leaflet-marker-icon:hover .spot-pin { transform: scale(1.12); }
+.pick-pin { width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #f3f5ff; border: 3px solid var(--acc); box-shadow: 0 6px 18px rgba(0, 0, 0, .6); }
+.spot-popup .leaflet-popup-content-wrapper { background: #0d1020; color: var(--text); border: 1px solid var(--line); border-radius: 16px; }
+.spot-popup .leaflet-popup-tip { background: #0d1020; }
+.spot-popup .leaflet-popup-content { margin: 12px; }
+.spot-popup a.leaflet-popup-close-button { color: var(--muted); }
+.sp { display: grid; gap: 4px; font-size: 13.5px; line-height: 1.45; }
+.sp__img { display: block; margin: -2px -2px 6px; border-radius: 10px; overflow: hidden; background: #000; }
+.sp__img img { width: 100%; max-height: 200px; object-fit: cover; }
+.sp__place { font-size: 15px; }
+.sp__by, .sp__t { color: var(--muted); font-size: 12.5px; }
+.sp__sky { display: inline-flex; align-items: center; gap: 6px; }
+.sp__sky::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.sp__note { margin-top: 4px; white-space: pre-line; }
+@media (max-width: 960px) {
+  .spots { grid-template-columns: 1fr; }
+  .spots__map { height: 62vh; min-height: 380px; }
+  .spots__panel { min-height: 0; }
+}

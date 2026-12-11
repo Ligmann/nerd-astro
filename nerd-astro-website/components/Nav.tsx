@@ -34,6 +34,7 @@ export default function Nav({ lang }: { lang: Lang }) {
   const home = `/${lang}/`;
   const onPlugins = rest.startsWith('/plugins');
   const links = [
+    { href: `/${lang}/map/`, label: t.map },
     { href: `${home}#install`, label: t.install },
     { href: `${home}#contribute`, label: t.contribute },
   ];

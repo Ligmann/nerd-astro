@@ -9,18 +9,20 @@
     "build": "node scripts/prepare-downloads.mjs && next build && node scripts/postbuild.mjs",
     "typecheck": "tsc --noEmit",
     "start": "npx serve out",
-    "build:ovh": "BASE_PATH=/nerd-astro NEXT_PUBLIC_SITE_URL=http://ekluuuv.cluster121.hosting.ovh.net/nerd-astro npm run build",
+    "build:ovh": "BASE_PATH=/nerd-astro NEXT_PUBLIC_SPOTS_API=/nerd-astro-spots/api.php NEXT_PUBLIC_SITE_URL=http://ekluuuv.cluster121.hosting.ovh.net/nerd-astro npm run build",
     "deploy:ovh": "npm run build:ovh && lftp -e 'set ftp:ssl-allow yes; mirror -R --delete --verbose=1 out www/nerd-astro; bye' ftp.cluster121.hosting.ovh.net"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "leaflet": "1.9.4",
     "next": "15.5.29",
     "react": "19.1.1",
     "react-dom": "19.1.1"
   },
   "devDependencies": {
+    "@types/leaflet": "1.9.20",
     "@types/node": "20.19.25",
     "@types/react": "19.1.12",
     "@types/react-dom": "19.1.9",
