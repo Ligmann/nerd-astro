@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Starfield from '@/components/Starfield';
 import PluginIcon from '@/components/PluginIcon';
-import PluginArt from '@/components/PluginArt';
+import PluginWindow from '@/components/PluginWindow';
 import BeforeAfter from '@/components/BeforeAfter';
 import NavigatorDemo from '@/components/NavigatorDemo';
 import ChatDemo from '@/components/ChatDemo';
@@ -81,9 +81,8 @@ export default async function PluginPage({ params }: { params: Promise<{ lang: s
             </div>
           </div>
           <div className="phero__art rise" style={{ ['--i' as string]: 3 }}>
-            <PluginArt p={p} before={u('/img/gradient-before.jpg')} after={u('/img/gradient-after.jpg')}
-                       chat={{ you: d.chat[0].text, tool: d.chat[1].text, ai: d.chat[4].text }} />
-            <span className="phero__badge"><PluginIcon kind={p.icon} /></span>
+            <PluginWindow p={p} lang={lang} img={u('/img/gradient-after.jpg')} before={u('/img/gradient-before.jpg')}
+                          chat={{ you: d.chat[0].text, tool: d.chat[1].text, ai: d.chat[4].text }} />
           </div>
         </div>
       </section>
