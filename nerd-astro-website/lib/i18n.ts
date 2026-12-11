@@ -17,6 +17,7 @@ const en = {
     download: 'Download all plugins',
     github: 'Star on GitHub',
     badges: ['Free & GPL-3.0', 'macOS · Windows · Linux', 'English · Polski'],
+    marquee: ['AI assistant', 'Stacking supervision', 'Gradient removal', 'Hot pixels', 'Navigator', 'Command palette', 'Undo', 'Processing history', 'Disk clean-up', 'macOS · Windows · Linux'],
     photo: 'M42, Running Man, Flame and Horsehead. Gradient removed with nerd-astro-background.',
   },
   plugins: {
@@ -32,7 +33,7 @@ const en = {
       'The same stack, the same stretch. Left: as it came out of stacking, washed out by a gradient. Right: after nerd-astro-background, with the nebulae protected. Drag the slider.',
     before: 'Before',
     after: 'After',
-    stat: 'background gradient 42.3 % → 0.3 %',
+    stat: 'Background gradient',
   },
   why: {
     label: 'Why',
@@ -91,6 +92,7 @@ const en = {
     required: 'Please add a title and a description.',
   },
   footer: {
+    author: 'Made by Damian Ligmann',
     tagline: 'Free plugins for Siril, made with love for dark skies.',
     license: 'GPL-3.0-or-later',
     notAffiliated: 'Not affiliated with the Siril team. Siril is a trademark of its authors.',
@@ -99,6 +101,7 @@ const en = {
   },
   page: {
     back: 'All plugins',
+    stats: 'At a glance',
     features: 'What it does',
     how: 'How it works',
     usage: 'Use it',
@@ -134,6 +137,7 @@ const pl: Dict = {
     download: 'Pobierz wszystkie pluginy',
     github: 'Daj gwiazdkę na GitHubie',
     badges: ['Za darmo, GPL-3.0', 'macOS · Windows · Linux', 'English · Polski'],
+    marquee: ['Asystent AI', 'Nadzór nad stackowaniem', 'Usuwanie gradientu', 'Hot pixele', 'Nawigator', 'Paleta komend', 'Undo', 'Historia obróbki', 'Sprzątanie dysku', 'macOS · Windows · Linux'],
     photo: 'M42, Running Man, Płomień i Koński Łeb. Gradient usunięty przez nerd-astro-background.',
   },
   plugins: {
@@ -149,7 +153,7 @@ const pl: Dict = {
       'Ten sam stack, to samo rozciągnięcie. Po lewej: prosto ze stackowania, zalane gradientem. Po prawej: po nerd-astro-background, z ochroną mgławic. Przeciągnij suwak.',
     before: 'Przed',
     after: 'Po',
-    stat: 'gradient tła 42,3 % → 0,3 %',
+    stat: 'Gradient tła',
   },
   why: {
     label: 'Dlaczego',
@@ -208,6 +212,7 @@ const pl: Dict = {
     required: 'Dodaj tytuł i opis.',
   },
   footer: {
+    author: 'Autor: Damian Ligmann',
     tagline: 'Darmowe pluginy do Siril, zrobione z miłości do ciemnego nieba.',
     license: 'GPL-3.0-or-later',
     notAffiliated: 'Projekt niezwiązany z zespołem Siril. Siril to znak należący do jego autorów.',
@@ -216,6 +221,7 @@ const pl: Dict = {
   },
   page: {
     back: 'Wszystkie pluginy',
+    stats: 'W skrócie',
     features: 'Co robi',
     how: 'Jak działa',
     usage: 'Jak używać',
@@ -249,6 +255,7 @@ const de: Dict = {
     download: 'Alle Plugins herunterladen',
     github: 'Stern auf GitHub geben',
     badges: ['Kostenlos, GPL-3.0', 'macOS · Windows · Linux', 'Oberfläche: English · Polski'],
+    marquee: ['KI-Assistent', 'Stacking-Überwachung', 'Gradientenentfernung', 'Hotpixel', 'Navigator', 'Befehlspalette', 'Rückgängig', 'Bearbeitungsverlauf', 'Aufräumen', 'macOS · Windows · Linux'],
     photo: 'M42, Running Man, Flammen- und Pferdekopfnebel. Gradient entfernt mit nerd-astro-background.',
   },
   plugins: {
@@ -264,7 +271,7 @@ const de: Dict = {
       'Derselbe Stack, dieselbe Streckung. Links: direkt aus dem Stacking, vom Gradienten verwaschen. Rechts: nach nerd-astro-background, mit geschützten Nebeln. Zieh den Regler.',
     before: 'Vorher',
     after: 'Nachher',
-    stat: 'Hintergrundgradient 42,3 % → 0,3 %',
+    stat: 'Hintergrundgradient',
   },
   why: {
     label: 'Warum',
@@ -323,6 +330,7 @@ const de: Dict = {
     required: 'Bitte Titel und Beschreibung angeben.',
   },
   footer: {
+    author: 'Erstellt von Damian Ligmann',
     tagline: 'Kostenlose Plugins für Siril, mit Liebe zum dunklen Himmel gemacht.',
     license: 'GPL-3.0-or-later',
     notAffiliated: 'Nicht mit dem Siril-Team verbunden. Siril ist eine Marke seiner Autoren.',
@@ -331,6 +339,7 @@ const de: Dict = {
   },
   page: {
     back: 'Alle Plugins',
+    stats: 'Auf einen Blick',
     features: 'Was es kann',
     how: 'So funktioniert es',
     usage: 'Verwendung',

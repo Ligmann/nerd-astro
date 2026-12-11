@@ -16,6 +16,7 @@ export interface Plugin {
   how: List;
   window: Text;
   console: string[];
+  stats: { v: string; l: Text }[];
 }
 
 export const PLUGINS: Plugin[] = [
@@ -93,6 +94,11 @@ export const PLUGINS: Plugin[] = [
       'pyscript claude.py -cleanup on',
       'pyscript claude.py -lang=pl',
     ],
+    stats: [
+      { v: '4', l: { en: 'work modes: evaluate, goal, best result, learning', pl: 'tryby pracy: ocena, cel, najlepszy rezultat, nauka', de: 'Arbeitsmodi: Bewertung, Ziel, bestes Ergebnis, Lernen' } },
+      { v: '2', l: { en: 'ways to connect: Claude.ai subscription or API key', pl: 'sposoby połączenia: subskrypcja Claude.ai albo klucz API', de: 'Verbindungswege: Claude.ai-Abo oder API-Schlüssel' } },
+      { v: 'auto', l: { en: 'clean-up of its temporary files', pl: 'sprzątanie własnych plików tymczasowych', de: 'Aufräumen der eigenen temporären Dateien' } },
+    ],
   },
   {
     slug: 'cockpit',
@@ -156,6 +162,11 @@ export const PLUGINS: Plugin[] = [
     },
     window: { en: 'Scripts → nerd_cockpit', pl: 'Scripts → nerd_cockpit', de: 'Scripts → nerd_cockpit' },
     console: ['pyscript nerd_cockpit.py', 'pyscript nerd_cockpit.py -selftest', 'pyscript nerd_cockpit.py -lang=pl'],
+    stats: [
+      { v: '6', l: { en: 'zoom presets, from fit to 400 %', pl: 'gotowych powiększeń, od dopasowania do 400 %', de: 'Zoomstufen, von Einpassen bis 400 %' } },
+      { v: '6', l: { en: 'display modes in one click', pl: 'trybów podglądu jednym kliknięciem', de: 'Anzeigemodi mit einem Klick' } },
+      { v: '1', l: { en: 'panel that stays on top of Siril', pl: 'panel, który zostaje nad oknem Siril', de: 'Panel, das über Siril bleibt' } },
+    ],
   },
   {
     slug: 'hotpixels',
@@ -216,6 +227,11 @@ export const PLUGINS: Plugin[] = [
     },
     window: { en: 'Scripts → nerd_hotpixels', pl: 'Scripts → nerd_hotpixels', de: 'Scripts → nerd_hotpixels' },
     console: ['pyscript nerd_hotpixels.py -run', 'pyscript nerd_hotpixels.py -run -sigma=6 -iso=0.5 -cold -cfa=auto', 'pyscript nerd_hotpixels.py -seq'],
+    stats: [
+      { v: '99 %+', l: { en: 'of hot pixels found in tests', pl: 'hot pixeli wykrytych w testach', de: 'der Hotpixel in Tests gefunden' } },
+      { v: '0', l: { en: 'stars touched', pl: 'dotkniętych gwiazd', de: 'berührte Sterne' } },
+      { v: 'CFA', l: { en: 'aware: works on raw Bayer frames', pl: 'działa na surowych klatkach Bayera', de: 'fähig: arbeitet auf Bayer-Rohbildern' } },
+    ],
   },
   {
     slug: 'background',
@@ -279,6 +295,11 @@ export const PLUGINS: Plugin[] = [
       'pyscript nerd_background.py -run',
       'pyscript nerd_background.py -run -method=rbf -smooth=0.5 -grid=16 -tol=2 -mode=sub -neutral',
       'pyscript nerd_background.py -seq',
+    ],
+    stats: [
+      { v: '0.3 %', l: { en: 'gradient left on the sample stack (from 42.3 %)', pl: 'gradientu zostało na przykładowym stacku (z 42,3 %)', de: 'Gradient übrig im Beispiel-Stack (von 42,3 %)' } },
+      { v: '2', l: { en: 'models: flexible RBF or polynomial', pl: 'modele: elastyczny RBF albo wielomian', de: 'Modelle: flexibles RBF oder Polynom' } },
+      { v: '2', l: { en: 'modes: subtraction (glow) or division (vignetting)', pl: 'tryby: odejmowanie (łuna) albo dzielenie (winieta)', de: 'Modi: Subtraktion (Licht) oder Division (Vignette)' } },
     ],
   },
 ];

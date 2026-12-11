@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { dict } from '@/lib/i18n';
 import { PLUGINS } from '@/lib/plugins';
-import { REPO, type Lang } from '@/lib/site';
+import { AUTHOR, REPO, type Lang } from '@/lib/site';
 import Logo from './Logo';
 
 export default function Footer({ lang }: { lang: Lang }) {
@@ -12,6 +12,7 @@ export default function Footer({ lang }: { lang: Lang }) {
         <div>
           <Link href={`/${lang}/`} className="logo"><Logo id="lg-foot" /></Link>
           <p className="muted footer__tag">{t.tagline}</p>
+          <p className="footer__author"><a href={AUTHOR.url} target="_blank" rel="noopener author">{t.author}</a></p>
         </div>
         <ul className="footer__col">
           {PLUGINS.map((p) => <li key={p.slug}><Link href={`/${lang}/plugins/${p.slug}/`}>{p.name}</Link></li>)}
@@ -22,7 +23,7 @@ export default function Footer({ lang }: { lang: Lang }) {
           <li><a href={`${REPO}/blob/main/LICENSE`} target="_blank" rel="noopener">{t.license}</a></li>
         </ul>
       </div>
-      <div className="wrap footer__legal muted">{t.notAffiliated}</div>
+      <div className="wrap footer__legal muted">© {new Date().getFullYear()} {AUTHOR.name} · {t.license} · {t.notAffiliated}</div>
     </footer>
   );
 }

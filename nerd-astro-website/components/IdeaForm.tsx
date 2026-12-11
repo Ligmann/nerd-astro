@@ -71,7 +71,7 @@ export default function IdeaForm({ t }: { t: Dict['form'] }) {
       )}
       {err && <p className="idea__err" role="alert">{t.required}</p>}
       <div className="idea__actions">
-        <button type="submit" className="btn btn--grad"><span>{t.submit} ↗</span></button>
+        <button type="submit" className="btn btn--primary"><span>{t.submit} ↗</span></button>
         <button type="button" className="btn btn--line" onClick={async () => {
           try { await navigator.clipboard.writeText(text()); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* blocked */ }
         }}>{copied ? `✓ ${t.copied}` : t.copy}</button>

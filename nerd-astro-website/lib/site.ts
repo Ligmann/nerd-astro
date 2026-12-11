@@ -14,3 +14,8 @@ export const u = (p: string) => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}${p}`
 
 /** Page path inside the site, e.g. path('pl', '/plugins/cockpit/'). */
 export const path = (lang: Lang, p = '/') => `/${lang}${p}`;
+
+export const AUTHOR = { name: 'Damian Ligmann', url: 'https://github.com/Ligmann' };
+
+/** schema.org data for search engines (author, free software, OS). */
+export const jsonLd = (o: Record<string, unknown>) => ({ __html: JSON.stringify({ '@context': 'https://schema.org', ...o }).replace(/</g, '\\u003c') });

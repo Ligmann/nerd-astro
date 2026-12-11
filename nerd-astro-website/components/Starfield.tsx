@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 
 /** Twinkling star field on a canvas. Sharp on Retina, pauses off-screen, one still frame for reduced motion. */
-export default function Starfield({ density = 0.00018 }: { density?: number }) {
+export default function Starfield({ density = 0.00018, meteors: withMeteors = true }: { density?: number; meteors?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -12,6 +12,9 @@ export default function Starfield({ density = 0.00018 }: { density?: number }) {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let stars: { x: number; y: number; r: number; a: number; s: number; hue: number }[] = [];
     let w = 0, h = 0, raf = 0, visible = true;
+    // shooting stars: one every few seconds, a short bright streak with a fading tail
+    let meteors: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
+    let nextMeteor = performance.now() + 1500 + Math.random() * 3000;
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = c.clientWidth; h = c.clientHeight;
@@ -34,6 +37,21 @@ export default function Starfield({ density = 0.00018 }: { density?: number }) {
         ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
+      if (!still && withMeteors && t > nextMeteor) {
+        const a = Math.PI * (0.18 + Math.random() * 0.12), v = 9 + Math.random() * 6;
+        meteors.push({ x: Math.random() * w * 0.9 + w * 0.1, y: Math.random() * h * 0.4, vx: -Math.cos(a) * v, vy: Math.sin(a) * v, life: 1 });
+        nextMeteor = t + 2500 + Math.random() * 5000;
+      }
+      meteors = meteors.filter((m) => m.life > 0);
+      for (const m of meteors) {
+        const tail = 14;
+        const g = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * tail, m.y - m.vy * tail);
+        g.addColorStop(0, `rgba(255,255,255,${0.9 * m.life})`);
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.strokeStyle = g; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x - m.vx * tail, m.y - m.vy * tail); ctx.stroke();
+        m.x += m.vx; m.y += m.vy; m.life -= 0.018;
+      }
       if (!still && visible) raf = requestAnimationFrame(draw);
     };
     const ro = new ResizeObserver(() => { resize(); draw(performance.now()); });
@@ -45,6 +63,6 @@ export default function Starfield({ density = 0.00018 }: { density?: number }) {
     });
     io.observe(c);
     return () => { ro.disconnect(); io.disconnect(); cancelAnimationFrame(raf); };
-  }, [density]);
+  }, [density, withMeteors]);
   return <canvas ref={ref} className="starfield" aria-hidden="true" />;
 }
