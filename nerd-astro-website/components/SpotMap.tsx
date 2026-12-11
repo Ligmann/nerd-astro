@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type * as Leaflet from 'leaflet';
 import type { Lang } from '@/lib/site';
 import { LP_ATTRIB, LP_TILES, ZONES, bortleColor, zoneAt, type Zone } from '@/lib/lightpollution';
+import { reversePlace, type Place } from '@/lib/geocode';
+import PlaceSearch from './PlaceSearch';
 
 type Spot = {
   id: string; lat: number; lng: number; name: string; place?: string; bortle?: number | null; sqm?: number | null;
@@ -19,7 +21,10 @@ const T = {
   en: {
     count: (n: number) => (n === 1 ? '1 spot' : `${n} spots`), add: '+ Add your spot', lp: 'Light pollution', loading: 'Loading spots…',
     loadErr: 'Could not load spots right now.', empty: 'No spots yet. Be the first one.',
-    pick: 'Click the map where you shoot, or', locate: 'use my location', locErr: 'Location is not available.',
+    pick: 'Click the map, search for an address above, or use your location.',
+    search: { ph: 'Search an address or place…', locate: 'My location', locating: 'Locating…', none: 'Nothing found. Try a town or village name.', err: 'Search is not available right now. Click the map instead.' },
+    loc: { insecure: 'Your browser shares location only with HTTPS pages, and this address is still plain HTTP. Type the address above or click the map.', denied: 'Location access is blocked for this site. Allow it in the browser (the icon next to the address bar) or type the address.', unavailable: 'Your device could not find its position. Type the address or click the map.', timeout: 'Finding your position took too long. Try again or type the address.' },
+    coords: 'Coordinates',
     here: 'Picked place', atlas: 'Atlas says', zone: 'zone', bortleAbout: 'about Bortle', noAtlas: 'Atlas not available here, pick it yourself.',
     addHere: 'Add this spot', cancel: 'Cancel', bortle: 'Sky (Bortle)', bortleHint: 'suggested from the atlas, change it if you know better',
     sqm: 'SQM reading (optional)', sqmPh: 'e.g. 21.4', name: 'Name, surname or nickname', place: 'Place name', placePh: 'e.g. Bieszczady, Wetlina pass',
@@ -35,7 +40,10 @@ const T = {
     count: (n: number) => (n === 1 ? '1 miejscówka' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? `${n} miejscówki` : `${n} miejscówek`),
     add: '+ Dodaj swoją miejscówkę', lp: 'Zanieczyszczenie światłem', loading: 'Wczytuję miejscówki…',
     loadErr: 'Nie udało się teraz wczytać miejscówek.', empty: 'Jeszcze pusto. Dodaj pierwszą.',
-    pick: 'Kliknij na mapie, gdzie fotografujesz, albo', locate: 'użyj mojej lokalizacji', locErr: 'Lokalizacja jest niedostępna.',
+    pick: 'Kliknij na mapie, wpisz adres powyżej albo użyj swojej lokalizacji.',
+    search: { ph: 'Wpisz adres lub miejscowość…', locate: 'Moja lokalizacja', locating: 'Szukam…', none: 'Nic nie znaleziono. Spróbuj nazwy miejscowości.', err: 'Wyszukiwarka jest teraz niedostępna. Kliknij na mapie.' },
+    loc: { insecure: 'Przeglądarka udostępnia lokalizację tylko stronom HTTPS, a ten adres działa jeszcze po HTTP. Wpisz adres powyżej albo kliknij na mapie.', denied: 'Dostęp do lokalizacji jest zablokowany dla tej strony. Zezwól na niego w przeglądarce (ikona przy pasku adresu) albo wpisz adres.', unavailable: 'Urządzenie nie ustaliło swojej pozycji. Wpisz adres albo kliknij na mapie.', timeout: 'Ustalanie pozycji trwało za długo. Spróbuj jeszcze raz albo wpisz adres.' },
+    coords: 'Współrzędne',
     here: 'Wybrane miejsce', atlas: 'Atlas mówi', zone: 'strefa', bortleAbout: 'ok. Bortle', noAtlas: 'Brak danych atlasu, wybierz sam.',
     addHere: 'Dodaj tę miejscówkę', cancel: 'Anuluj', bortle: 'Niebo (Bortle)', bortleHint: 'podpowiedź z atlasu, zmień, jeśli wiesz lepiej',
     sqm: 'Pomiar SQM (opcjonalnie)', sqmPh: 'np. 21,4', name: 'Imię, nazwisko lub pseudonim', place: 'Nazwa miejsca', placePh: 'np. Bieszczady, Przełęcz Wyżna',
@@ -50,7 +58,10 @@ const T = {
   de: {
     count: (n: number) => (n === 1 ? '1 Platz' : `${n} Plätze`), add: '+ Eigenen Platz hinzufügen', lp: 'Lichtverschmutzung', loading: 'Plätze werden geladen…',
     loadErr: 'Plätze konnten gerade nicht geladen werden.', empty: 'Noch leer. Sei der Erste.',
-    pick: 'Klicke auf der Karte, wo du fotografierst, oder', locate: 'meinen Standort nutzen', locErr: 'Standort nicht verfügbar.',
+    pick: 'Klicke auf die Karte, suche oben eine Adresse oder nutze deinen Standort.',
+    search: { ph: 'Adresse oder Ort suchen…', locate: 'Mein Standort', locating: 'Suche…', none: 'Nichts gefunden. Versuch einen Ortsnamen.', err: 'Die Suche ist gerade nicht verfügbar. Klicke auf die Karte.' },
+    loc: { insecure: 'Der Browser gibt den Standort nur an HTTPS-Seiten weiter, und diese Adresse läuft noch über HTTP. Gib oben die Adresse ein oder klicke auf die Karte.', denied: 'Der Standortzugriff ist für diese Seite blockiert. Erlaube ihn im Browser (Symbol neben der Adressleiste) oder gib die Adresse ein.', unavailable: 'Dein Gerät konnte seine Position nicht bestimmen. Gib die Adresse ein oder klicke auf die Karte.', timeout: 'Die Standortsuche hat zu lange gedauert. Versuch es noch mal oder gib die Adresse ein.' },
+    coords: 'Koordinaten',
     here: 'Gewählter Ort', atlas: 'Der Atlas sagt', zone: 'Zone', bortleAbout: 'etwa Bortle', noAtlas: 'Keine Atlasdaten hier, wähle selbst.',
     addHere: 'Diesen Platz hinzufügen', cancel: 'Abbrechen', bortle: 'Himmel (Bortle)', bortleHint: 'Vorschlag aus dem Atlas, ändere ihn, wenn du es besser weißt',
     sqm: 'SQM-Messung (optional)', sqmPh: 'z. B. 21,4', name: 'Name, Nachname oder Nickname', place: 'Ortsname', placePh: 'z. B. Bieszczady, Wetlina-Pass',
@@ -64,7 +75,7 @@ const T = {
   },
 } as const;
 
-type Pick = { lat: number; lng: number; zone: Zone | null | 'loading' };
+type Pick = { lat: number; lng: number; zone: Zone | null | 'loading'; place: Place | null | 'loading' };
 
 /** Shrinks the photo in the browser (faster upload, EXIF incl. GPS dropped). Falls back to the original file. */
 async function shrink(file: File): Promise<Blob> {
@@ -101,21 +112,31 @@ export default function SpotMap({ lang }: { lang: Lang }) {
   const [preview, setPreview] = useState('');
   const [status, setStatus] = useState<'' | 'sending' | 'sent'>('');
   const [err, setErr] = useState('');
-  const [locErr, setLocErr] = useState(false);
+  const [locMsg, setLocMsg] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [place, setPlace] = useState('');
+  const placeTouched = useRef(false);
   const [ready, setReady] = useState(false);
 
   const apiUrl = () => new URL(API, window.location.href);
   const fileUrl = (rel?: string) => (rel ? new URL(rel, apiUrl()).toString() : '');
 
   // choose a place: pin + atlas lookup
-  const choose = useCallback((lat: number, lng: number) => {
-    setPick({ lat, lng, zone: 'loading' });
-    setErr(''); setStatus('');
+  // choose a place: pin + atlas lookup + a readable name (from the search result, or reverse geocoded)
+  const choose = useCallback((lat: number, lng: number, known?: Place) => {
+    const same = (p: Pick | null) => !!p && p.lat === lat && p.lng === lng;
+    setPick({ lat, lng, zone: 'loading', place: known ?? 'loading' });
+    setErr(''); setStatus(''); setLocMsg('');
+    if (!placeTouched.current) setPlace(known?.short ?? '');
     zoneAt(lat, lng).then((z) => {
-      setPick((p) => (p && p.lat === lat && p.lng === lng ? { ...p, zone: z } : p));
+      setPick((p) => (same(p) ? { ...p!, zone: z } : p));
       if (z) setBortle(String(z.bortle));
     });
-  }, []);
+    if (!known) reversePlace(lat, lng, lang).then((pl) => {
+      setPick((p) => (same(p) ? { ...p!, place: pl } : p));
+      if (pl && !placeTouched.current) setPlace(pl.short);
+    });
+  }, [lang]);
 
   // map setup (Leaflet touches window, so it is loaded on the client only)
   useEffect(() => {
@@ -217,16 +238,34 @@ export default function SpotMap({ lang }: { lang: Lang }) {
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const locate = () => {
-    setLocErr(false);
-    if (!navigator.geolocation) { setLocErr(true); return; }
+    setLocMsg(''); setAdding(true);
+    // browsers expose geolocation only in a secure context (HTTPS or localhost)
+    if (!window.isSecureContext || !navigator.geolocation) { setLocMsg(t.loc.insecure); return; }
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (p) => { const lat = +p.coords.latitude.toFixed(5), lng = +p.coords.longitude.toFixed(5); choose(lat, lng); map.current?.setView([lat, lng], 11); },
-      () => setLocErr(true), { enableHighAccuracy: true, timeout: 12000 },
+      (p) => {
+        setLocating(false);
+        const lat = +p.coords.latitude.toFixed(5), lng = +p.coords.longitude.toFixed(5);
+        choose(lat, lng); map.current?.flyTo([lat, lng], 12, { duration: 1 });
+      },
+      (e) => { setLocating(false); setLocMsg(e.code === 1 ? t.loc.denied : e.code === 3 ? t.loc.timeout : t.loc.unavailable); },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
     );
   };
 
+  const found = (p: Place) => {
+    const m = map.current;
+    if (m) {
+      if (p.extent) m.flyToBounds([[p.extent[3], p.extent[0]], [p.extent[1], p.extent[2]]], { maxZoom: 13, duration: 1 });
+      else m.flyTo([p.lat, p.lng], 13, { duration: 1 });
+    }
+    setAdding(true);
+    choose(+p.lat.toFixed(5), +p.lng.toFixed(5), p);
+  };
+
   const reset = () => {
-    setForm(false); setAdding(false); setPick(null); setPhoto(null); setPreview(''); setErr(''); setBortle('');
+    setForm(false); setAdding(false); setPick(null); setPhoto(null); setPreview(''); setErr(''); setBortle(''); setLocMsg('');
+    setPlace(''); placeTouched.current = false;
     formRef.current?.reset();
   };
 
@@ -253,7 +292,7 @@ export default function SpotMap({ lang }: { lang: Lang }) {
         setSpots((s) => [j.spot as Spot, ...(s ?? [])]);
         setTimeout(() => { markers.current.get(j.spot.id)?.openPopup(); }, 200);
       }
-      setForm(false); setAdding(false); setPick(null); setPhoto(null); setPreview(''); formRef.current?.reset();
+      setForm(false); setAdding(false); setPick(null); setPhoto(null); setPreview(''); setPlace(''); placeTouched.current = false; formRef.current?.reset();
     } catch { setErr(t.errs.any); setStatus(''); }
   };
 
@@ -278,15 +317,14 @@ export default function SpotMap({ lang }: { lang: Lang }) {
       </div>
 
       <aside className="spots__panel">
+        <PlaceSearch lang={lang} t={t.search} onPick={found} onLocate={locate} locating={locating}
+                     near={() => { const c = map.current?.getCenter(); return c && map.current!.getZoom() > 7 ? { lat: c.lat, lng: c.lng } : null; }} />
+        {locMsg && <p className="spots__warn" role="alert">{locMsg}</p>}
         {form && pick ? (
           <form ref={formRef} className="spots__form" onSubmit={submit} noValidate>
-            <div className="spots__picked">
-              <small>{t.here}</small>
-              <b>{pick.lat.toFixed(4)}, {pick.lng.toFixed(4)}</b>
-              <Sky zone={pick.zone} t={t} />
-            </div>
+            <Picked pick={pick} t={t} />
             <label className="field"><span>{t.name}</span><input name="name" maxLength={40} autoComplete="nickname" required /></label>
-            <label className="field"><span>{t.place}</span><input name="place" maxLength={60} placeholder={t.placePh} /></label>
+            <label className="field"><span>{t.place}</span><input name="place" maxLength={60} placeholder={t.placePh} value={place} onChange={(e) => { placeTouched.current = true; setPlace(e.target.value); }} /></label>
             <div className="spots__row">
               <label className="field">
                 <span>{t.bortle}</span>
@@ -320,9 +358,7 @@ export default function SpotMap({ lang }: { lang: Lang }) {
             {status === 'sent' && <p className="spots__ok" role="status">{t.sent}</p>}
             {pick ? (
               <div className="spots__picked spots__picked--big">
-                <small>{t.here}</small>
-                <b>{pick.lat.toFixed(4)}, {pick.lng.toFixed(4)}</b>
-                <Sky zone={pick.zone} t={t} />
+                <Picked pick={pick} t={t} bare />
                 {!inPoland(pick.lat, pick.lng) && <p className="spots__hint">{t.outside}</p>}
                 <div className="spots__actions">
                   {inPoland(pick.lat, pick.lng) && <button type="button" className="btn btn--primary" onClick={() => setForm(true)}>{t.addHere}</button>}
@@ -331,8 +367,7 @@ export default function SpotMap({ lang }: { lang: Lang }) {
               </div>
             ) : adding ? (
               <div className="spots__picked spots__picked--big">
-                <p>{t.pick} <button type="button" className="spots__link" onClick={locate}>{t.locate}</button>.</p>
-                {locErr && <p className="idea__err">{t.locErr}</p>}
+                <p>{t.pick}</p>
                 <div className="spots__actions"><button type="button" className="btn btn--line" onClick={reset}>{t.cancel}</button></div>
               </div>
             ) : (
@@ -362,6 +397,21 @@ export default function SpotMap({ lang }: { lang: Lang }) {
       </aside>
     </div>
   );
+}
+
+function Picked({ pick, t, bare }: { pick: Pick; t: (typeof T)[Lang]; bare?: boolean }) {
+  const pl = pick.place;
+  const body = (
+    <>
+      <small>{t.here}</small>
+      {pl === 'loading' ? <b className="spots__pname spots__sky--wait">…</b> : pl ? (
+        <span className="spots__pname"><b>{pl.main}</b>{pl.sub && <em>{pl.sub}</em>}</span>
+      ) : null}
+      <span className="spots__coords">{t.coords}: {pick.lat.toFixed(4)}, {pick.lng.toFixed(4)}</span>
+      <Sky zone={pick.zone} t={t} />
+    </>
+  );
+  return bare ? body : <div className="spots__picked">{body}</div>;
 }
 
 function Sky({ zone, t }: { zone: Zone | null | 'loading'; t: (typeof T)[Lang] }) {
