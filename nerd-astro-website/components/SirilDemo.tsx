@@ -8,6 +8,8 @@ import { reducedMotion, useInView } from './useInView';
 type Slug = 'background' | 'hotpixels' | 'cockpit' | 'clodeai';
 const ORDER: Slug[] = ['background', 'hotpixels', 'cockpit', 'clodeai'];
 const STEP_MS = 6000;
+const PAUSE = { en: 'Pause', pl: 'Pauza', de: 'Pause' } as const;
+const PLAY = { en: 'Play', pl: 'Odtwórz', de: 'Abspielen' } as const;
 // illustrative hot pixel spots (fractions of the image)
 const HOT = [[0.22, 0.18], [0.71, 0.3], [0.38, 0.74], [0.86, 0.66]];
 
@@ -96,6 +98,11 @@ export default function SirilDemo({ plugins, before, after, t, lang }: {
             </button>
           );
         })}
+        <button type="button" className={`stabs__play${auto ? ' is-on' : ''}`} onClick={() => { setAuto((v) => !v); setRun((r) => r + 1); }}
+                aria-label={auto ? PAUSE[lang] : PLAY[lang]} title={auto ? PAUSE[lang] : PLAY[lang]}>
+          {auto ? <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1" /><rect x="9" y="3" width="3" height="10" rx="1" /></svg>
+                : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z" /></svg>}
+        </button>
       </div>
       <p className="sdemo__note muted">{t.note}</p>
     </div>

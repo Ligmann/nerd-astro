@@ -21,4 +21,4 @@ export const AUTHOR = { name: 'Damian Ligmann', url: 'https://github.com/Ligmann
 export const jsonLd = (o: Record<string, unknown>) => ({ __html: JSON.stringify({ '@context': 'https://schema.org', ...o }).replace(/</g, '\\u003c') });
 
 /** Inline script for <head>: applies the stored red-light mode before the first paint (no flash). */
-export const NIGHT_INIT = "try{if(localStorage.getItem('na-night')==='1')document.documentElement.dataset.night='1'}catch(e){}";
+export const NIGHT_INIT = "try{var d=document.documentElement;if(localStorage.getItem('na-night')==='1')d.dataset.night='1';var t=localStorage.getItem('na-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t}catch(e){}";

@@ -58,28 +58,32 @@ export default function StretchBar({ img, plugins, lang, labels }: {
   };
 
   return (
-    <section className="sbar" ref={box} aria-label={labels.hint}>
-      <div className="sbar__img" style={{ backgroundImage: `url(${img})`, filter: `brightness(${0.14 + 0.86 * ease}) contrast(${1.5 - 0.4 * ease}) saturate(${0.3 + 0.9 * ease})` }} />
-      <div className="sbar__veil" />
-      <div className="wrap sbar__in">
-        <div className="sbar__top">
-          <span className="sbar__tag">{ease > 0.98 ? labels.done : labels.raw}</span>
-          <span className="sbar__mtf">STF · m = {m.toFixed(3)}</span>
+    <section className="sbar-sec" aria-label={labels.hint}>
+      <div className="wrap">
+        <div className="sbar" ref={box}>
+          <div className="sbar__top">
+            <span className="sbar__dots" aria-hidden="true"><i /><i /><i /></span>
+            <span className="sbar__tag">{ease > 0.98 ? labels.done : labels.raw}</span>
+            <span className="sbar__mtf">STF · m = {m.toFixed(3)}</span>
+          </div>
+          <div className="sbar__view">
+            <div className="sbar__img" style={{ backgroundImage: `url(${img})`, filter: `brightness(${0.14 + 0.86 * ease}) contrast(${1.5 - 0.4 * ease}) saturate(${0.3 + 0.9 * ease})` }} />
+            <ul className="sbar__names">
+              {plugins.map((p, i) => {
+                const v = Math.max(0, Math.min(1, ease * 1.6 - i * 0.18));
+                return (
+                  <li key={p.slug} style={{ opacity: 0.15 + 0.85 * v, transform: `translateY(${(1 - v) * 10}px)`, ['--accent' as string]: p.accent }}>
+                    <Link href={`/${lang}/plugins/${p.slug}/`}>{p.name}</Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <svg className="sbar__hist" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+            {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={g * 1000} x2={g * 1000} y1="0" y2="100" />)}
+            {curves.map((cv) => <path key={cv.c} d={path(cv.pts)} style={{ fill: cv.c, stroke: cv.c }} />)}
+          </svg>
         </div>
-        <ul className="sbar__names">
-          {plugins.map((p, i) => {
-            const v = Math.max(0, Math.min(1, ease * 1.6 - i * 0.18));
-            return (
-              <li key={p.slug} style={{ opacity: 0.08 + 0.92 * v, filter: `blur(${(1 - v) * 6}px)`, ['--accent' as string]: p.accent }}>
-                <Link href={`/${lang}/plugins/${p.slug}/`}>{p.name}</Link>
-              </li>
-            );
-          })}
-        </ul>
-        <svg className="sbar__hist" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-          {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={g * 1000} x2={g * 1000} y1="0" y2="100" />)}
-          {curves.map((cv) => <path key={cv.c} d={path(cv.pts)} style={{ fill: cv.c, stroke: cv.c }} />)}
-        </svg>
       </div>
     </section>
   );

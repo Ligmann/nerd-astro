@@ -7,6 +7,7 @@ import { dict } from '@/lib/i18n';
 import Logo from './Logo';
 import PluginIcon from './PluginIcon';
 import NightMode from './NightMode';
+import ThemeToggle from './ThemeToggle';
 import { PLUGINS } from '@/lib/plugins';
 
 /** Top bar: transparent over the hero, frosted after scrolling; burger menu on small screens. */
@@ -67,6 +68,7 @@ export default function Nav({ lang }: { lang: Lang }) {
           <a href="https://github.com/Ligmann/nerd-astro" className="pill" target="_blank" rel="noopener">
             <GitHubMark /> <span className="pill__txt">{t.github}</span>
           </a>
+          <ThemeToggle label={t.theme} />
           <NightMode label={t.night} />
           <div className="langs" role="group" aria-label={t.lang}>
             {LANGS.map((l) => (
