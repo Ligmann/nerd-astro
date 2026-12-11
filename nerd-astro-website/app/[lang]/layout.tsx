@@ -5,7 +5,6 @@ import '../globals.css';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
 import Fx from '@/components/Fx';
-import Reticle from '@/components/Reticle';
 import { dict } from '@/lib/i18n';
 import { AUTHOR, LANGS, NIGHT_INIT, SITE_URL, isLang, u } from '@/lib/site';
 
@@ -49,7 +48,6 @@ export default async function LangLayout({ children, params }: { children: React
         <main id="main">{children}</main>
         <Footer lang={lang} />
         <Fx />
-        <Reticle />
         <div className="redlight" aria-hidden="true" />
         <div className="noise" aria-hidden="true" />
       </body>

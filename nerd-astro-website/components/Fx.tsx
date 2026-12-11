@@ -21,7 +21,7 @@ export default function Fx() {
     else {
       const io = new IntersectionObserver((entries) => {
         for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      }, { rootMargin: '0px 0px -10% 0px', threshold: 0 });
       const vh = window.innerHeight;
       for (const e of els) {
         const r = e.getBoundingClientRect();

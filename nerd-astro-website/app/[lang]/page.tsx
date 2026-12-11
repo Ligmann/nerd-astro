@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Starfield from '@/components/Starfield';
-import Eyepiece from '@/components/Eyepiece';
+import PixelBand from '@/components/PixelBand';
 import Ticker from '@/components/Ticker';
-import PluginLog from '@/components/PluginLog';
+import PluginGrid from '@/components/PluginGrid';
 import PluginArt from '@/components/PluginArt';
 import BeforeAfter from '@/components/BeforeAfter';
 import IdeaForm from '@/components/IdeaForm';
@@ -15,6 +15,12 @@ import { DEMO } from '@/lib/demos';
 import { GitHubMark } from '@/components/Nav';
 import { dict } from '@/lib/i18n';
 import { PLUGINS } from '@/lib/plugins';
+
+const NEWS = {
+  en: 'New: Planets 1.1 for planetary video',
+  pl: 'Nowość: Planets 1.1 do filmów planetarnych',
+  de: 'Neu: Planets 1.1 für Planetenvideos',
+} as const;
 import { AUTHOR, REPO, SITE_URL, isLang, jsonLd, u } from '@/lib/site';
 import downloads from '@/lib/downloads.json';
 
@@ -34,24 +40,32 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
         author: { '@type': 'Person', name: AUTHOR.name, url: AUTHOR.url }, codeRepository: REPO,
         ...(SITE_URL ? { url: `${SITE_URL}/${lang}/` } : {}),
       })} />
-      <Eyepiece img={u('/img/hero.jpg')} lang={lang}>
-        <div className="wrap eye__in">
-          <p className="kicker rise" style={{ ['--i' as string]: 0 }}><span className="pulse" />{t.hero.kicker}</p>
-          <h1 className="hero__title">
-            <span className="line"><span style={{ ['--i' as string]: 1 }}>{t.hero.title1}</span></span>
-            <span className="line"><em style={{ ['--i' as string]: 2 }}>{t.hero.title2}</em></span>
-          </h1>
-          <p className="hero__lead rise" style={{ ['--i' as string]: 5 }}>{t.hero.lead}</p>
-          <div className="hero__cta rise" style={{ ['--i' as string]: 6 }}>
+      <section className="ghero">
+        <div className="wrap ghero__in">
+          <Link href={`/${lang}/plugins/planets/`} className="ghero__pill rise" style={{ ['--i' as string]: 0 }}>
+            <span className="ghero__dot" aria-hidden="true" />{NEWS[lang]}<span className="ghero__chev" aria-hidden="true">›</span>
+          </Link>
+          <h1 className="ghero__title rise" style={{ ['--i' as string]: 1 }}>{t.hero.title1} <span>{t.hero.title2}</span></h1>
+          <p className="ghero__lead rise" style={{ ['--i' as string]: 2 }}>{t.hero.lead}</p>
+          <div className="ghero__cta rise" style={{ ['--i' as string]: 3 }}>
             <a className="btn btn--primary" href={u('/downloads/nerd-astro.zip')} download>
               <span>↓ {t.hero.download}</span><small>ZIP · {zipKb} KB</small>
             </a>
-            <a className="btn btn--line" href={REPO} target="_blank" rel="noopener"><GitHubMark /> <span>{t.hero.github}</span></a>
+            <a className="btn btn--soft" href={REPO} target="_blank" rel="noopener"><GitHubMark /> <span>{t.hero.github}</span></a>
           </div>
-          <ul className="specs rise" style={{ ['--i' as string]: 7 }}>{t.hero.badges.map((b) => <li key={b}>{b}</li>)}</ul>
+          <ul className="ghero__specs rise" style={{ ['--i' as string]: 4 }}>{t.hero.badges.map((b) => <li key={b}>{b}</li>)}</ul>
         </div>
-        <p className="hero__caption">{t.hero.photo}</p>
-      </Eyepiece>
+        <div className="segbar" aria-hidden="true" />
+        <div className="gband">
+          <span className="gband__px gband__px--l" aria-hidden="true"><i /><i /><i /></span>
+          <span className="gband__px gband__px--r" aria-hidden="true"><i /><i /><i /></span>
+          <div className="wrap">
+            <div className="gframe rise" style={{ ['--i' as string]: 5 }}>
+              <SirilDemo plugins={PLUGINS} before={u('/img/gradient-before.jpg')} after={u('/img/gradient-after.jpg')} t={DEMO[lang].siril} lang={lang} />
+            </div>
+          </div>
+        </div>
+      </section>
 
       <Ticker />
 
@@ -60,30 +74,16 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
       {/* ---------- plugins ---------- */}
       <section className="section" id="plugins">
         <div className="wrap">
-          <div className="head reveal">
+          <div className="head head--center reveal">
             <p className="label">{t.plugins.label}</p>
             <h2 className="h2">{t.plugins.title}</h2>
             <Link href={`/${lang}/plugins/`} className="more-link">{t.list.kicker} <span className="arrow">→</span></Link>
           </div>
-          <PluginLog plugins={PLUGINS} lang={lang} more={t.plugins.more} download={t.plugins.download}
+          <PluginGrid plugins={PLUGINS} lang={lang} more={t.plugins.more} download={t.plugins.download}
                      arts={PLUGINS.map((p) => (
                        <PluginArt key={p.slug} p={p} before={u('/img/gradient-before.jpg')} after={u('/img/gradient-after.jpg')}
                                   chat={{ you: DEMO[lang].chat[0].text, tool: DEMO[lang].chat[1].text, ai: DEMO[lang].chat[4].text }} />
                      ))} />
-        </div>
-      </section>
-
-      {/* ---------- Siril window demo ---------- */}
-      <section className="section section--alt">
-        <div className="wrap">
-          <div className="head head--center reveal">
-            <p className="label">{DEMO[lang].siril.label}</p>
-            <h2 className="h2">{DEMO[lang].siril.title}</h2>
-            <p className="lead">{DEMO[lang].siril.text}</p>
-          </div>
-          <div className="reveal">
-            <SirilDemo plugins={PLUGINS} before={u('/img/gradient-before.jpg')} after={u('/img/gradient-after.jpg')} t={DEMO[lang].siril} lang={lang} />
-          </div>
         </div>
       </section>
 
@@ -149,6 +149,8 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
           <p className="muted install__req reveal">{t.install.req}</p>
         </div>
       </section>
+
+      <PixelBand cols={48} rows={3} />
 
       {/* ---------- contribute ---------- */}
       <section className="section section--dark" id="contribute">
