@@ -2,40 +2,49 @@
 
 **English** · [Polski](README.pl.md)
 
-A Python script for Siril ≥ 1.4 that turns a planetary video (SER, AVI or a FITS sequence) into a sharp image, without leaving Siril. It follows the usual "lucky imaging" order:
+A Python script for Siril ≥ 1.4 that turns a planetary video into a sharp image without leaving Siril. The video can be loaded in Siril or added straight in the plugin window (SER, AVI, MP4, MOV, MKV, or a folder of FITS / TIFF / PNG frames). Several videos are processed one after another with the same settings.
 
-1. **Grade**: every frame gets a sharpness score (Laplacian energy around the planet, normalised by brightness). The window shows the sorted quality curve.
-2. **Select**: keep the best N % (good seeing 30–50 %, poor seeing 5–15 %).
-3. **Align**: centre on the planet's disc, then sub-pixel phase correlation against a reference built from the best frames.
-4. **Stack**: average of the aligned frames.
-5. **RGB**: red and blue are re-aligned to green (atmospheric dispersion); the shift is shown in pixels.
-6. **Sharpen**: à trous wavelets, 6 layers as in Registax, with per-layer denoise and a live preview. They work on luminance, so colour noise is not amplified, and an anti-ringing step keeps a dark ring from appearing around the limb.
+The usual lucky-imaging order:
 
-Targets: **planet** follows the disc (Jupiter, Saturn, Mars, Venus…); **surface** uses the whole frame (close-ups of the Moon or the Sun). Colour cameras: the Bayer pattern is read from the file (`auto`) or chosen by hand.
+1. **Source**: frame range (from, to, every n-th), Bayer pattern (`auto` reads it from the file), byte order of 16-bit SER (`auto` picks it), optional dark (video or FITS, up to 64 frames averaged and subtracted before demosaicing).
+2. **Grade**: sharpness of every frame: Laplacian, gradient or local contrast, independent of brightness. Adjustable graded area, rejection of frames where the planet touches the edge and of overexposed frames. The window shows the sorted quality curve.
+3. **Select**: best N % or best N frames. *Mark them in Siril* keeps only those frames in the Siril sequence.
+4. **Align**: centre of the disc, then sub-pixel phase correlation. Optional local alignment points (3×3, 5×5, 8×8 grid) for the Moon, the Sun and large planets in poor seeing.
+5. **Stack**: mean or sigma-clipped mean (adjustable kappa), optional quality weighting, brightness normalisation (clouds), 1.5× / 2× upsampling (drizzle-like), crop around the planet.
+6. **Colour**: R and B aligned to G (atmospheric dispersion), black point.
+7. **Wavelets**: à trous, 6 layers like Registax, per-layer denoise, on luminance or per channel, with anti-ringing at the limb (adjustable). Live preview and presets.
+8. **Finish and save**: saturation, gamma, colour denoise. Always `<name>_stack.fit` (linear) and `<name>_final.fit` (with wavelets), plus optional 16-bit TIFF, PNG and a CSV quality log (score, used or not, centre and shift of every frame). Output folder of your choice, `<working dir>/planets/` by default.
 
-Test on a synthetic video (160 frames, 320×240, random jitter ±18 px, seeing blur σ 0.6–3.2 px, R/B dispersion ±1 px, noise): the frame ranking matched the true sharpness exactly, the dispersion was measured at +1.0 / −1.0 px, and the error against the ground truth went from 0.257 (best single frame) to 0.113 (stack) and 0.100 (stack + default wavelets). Background noise dropped about 6×. Not yet tested inside Siril on a real SER file.
+Settings are remembered between runs (*Restore default options* clears them).
 
-Limitation: alignment is global (one alignment point). That suits planets; for large lunar or solar fields, where seeing distorts different parts of the frame differently, a multi-point stacker (AutoStakkert!, PSS) gives better results. You can still sharpen such a stack here with *Apply to the image in Siril*.
+## Tests
+
+On a synthetic Jupiter video (120 frames 320×240, ±18 px jitter, σ 0.6–3.2 px seeing blur, ±1 px R/B dispersion, noise, hot pixels, RGGB colour camera) written as 16-bit SER (little and big endian), AVI and a PNG folder: every source reads correctly, the Bayer pattern and byte order are detected on their own, dispersion measured at ±1.0 px. The dark removes the hot pixels (error against the original 0.46 → 0.24), 5×5 alignment points give the best result (0.18 after wavelets against 0.22 without), sigma clipping rejects about 0.8 % of pixels. FITS / TIFF / PNG / CSV output checked, window rendered in English and Polish.
+
+**Not yet tested inside Siril on a real video.** If something fails, please report what the Siril console showed.
 
 ## Install
 
-From the repository root: `sh install.sh` (macOS / Linux) or `install.bat` (Windows), then **Scripts → Reload scripts** in Siril.
+From the repository root: `sh install.sh` (macOS / Linux) or `install.bat` (Windows), then in Siril **Scripts → Reload scripts**.
 
 ## Use
 
-Open the video in Siril (File → Open, or drag the SER / AVI in) so that it is loaded as a sequence. Then **Scripts → `nerd_planets`**:
-- *1 · Grade frames*: pick the target and the colour mode, then grade. Large videos take a while; there is a progress bar with the time left.
-- *2 · Select and stack*: set the share of frames to keep. *Mark them in Siril* includes only those frames in the Siril sequence, so you can also stack them with Siril itself.
-- *3 · Sharpen*: presets (gentle, planet, strong, Moon / Sun) or per-layer sliders; *Compare* shows the stack without wavelets.
-- *Save and open in Siril*: writes `<working dir>/planets/<name>_stack.fit` (linear stack) and `<name>_sharp.fit` (sharpened), 32-bit float, and opens the sharpened one.
-- *Apply to the image in Siril*: wavelets on the image that is open now (e.g. a stack from AutoStakkert!). Siril's Undo reverts it.
+**Scripts → `nerd_planets`**, then tabs 1 to 5, or **▶ Process everything** straight away:
+- *1 Source*: the sequence loaded in Siril, or *+ Video…* / *+ Folder of frames…*. Grade and stack use the selected video, *Process everything* all of them in turn.
+- *2 Grade*: target (planet or surface), measure, rejection; then how many frames to keep.
+- *3 Stack*: alignment points, upsampling, method, colour.
+- *4 Wavelets*: sliders or a preset, finish; *Compare* shows the plain stack. *Apply to the image in Siril* works on the image open now (e.g. a stack from AutoStakkert!), Undo reverts it.
+- *5 Save*: folder and formats.
 
 **Siril console:**
 ```
-pyscript nerd_planets.py -stack                                # grade, best 25 %, stack, sharpen, save, open
-pyscript nerd_planets.py -stack -best=15 -target=planet -cfa=auto -norgb
-pyscript nerd_planets.py -stack -target=surface -w=1.6,1.8,1.4,1.1
-pyscript nerd_planets.py -sharpen -w=2.2,1.6,1.1 -dn=0.3,0.15  # wavelets on the current image
-pyscript nerd_planets.py -lang=pl                              # Polish messages (remembered)
+pyscript nerd_planets.py -stack                                   # sequence loaded in Siril
+pyscript nerd_planets.py -stack -file=/path/jupiter.ser -file=/path/saturn.avi
+pyscript nerd_planets.py -stack -best=20 -metric=gradient -cfa=RGGB
+pyscript nerd_planets.py -stack -target=surface -aps=5 -method=sigma -kappa=2.5
+pyscript nerd_planets.py -stack -count=300 -up=1.5 -weight -tif -csv
+pyscript nerd_planets.py -stack -dark=/path/dark.ser -start=100 -end=2000 -step=2
+pyscript nerd_planets.py -sharpen -w=2.2,1.6,1.1 -dn=0.3,0.15     # wavelets on the current image
+pyscript nerd_planets.py -lang=en                                 # interface language (remembered)
 ```
-`-w` is the amount per wavelet layer (1 = unchanged), `-dn` the denoise per layer, both from the finest layer (1 px) up.
+Other flags: `-norgb`, `-noblack`, `-nonorm`, `-keepedge`, `-rejectclip`, `-noantiring`, `-margin=`, `-sat=`, `-gamma=`, `-nopng`, `-noopen`, `-out=`, `-endian=`. `-w` is the amount per wavelet layer (1 = unchanged), `-dn` the per-layer denoise, from the finest (1 px) up.
