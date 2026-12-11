@@ -4,6 +4,8 @@ import { Fragment } from 'react';
 import { notFound } from 'next/navigation';
 import Starfield from '@/components/Starfield';
 import PluginIcon from '@/components/PluginIcon';
+import PluginArt from '@/components/PluginArt';
+import { DEMO } from '@/lib/demos';
 import { dict } from '@/lib/i18n';
 import { PLUGINS } from '@/lib/plugins';
 import { AUTHOR, LANGS, REPO, isLang, jsonLd, u } from '@/lib/site';
@@ -57,12 +59,9 @@ export default async function PluginsIndex({ params }: { params: Promise<{ lang:
         <div className="wrap prows">
           {PLUGINS.map((p, i) => (
             <article key={p.slug} id={p.slug} className={`prow reveal${i % 2 ? ' prow--flip' : ''}`} style={{ ['--accent' as string]: p.accent }}>
-              <div className="prow__art" aria-hidden="true">
-                <span className="orbit orbit--sm">
-                  <span className="orbit__ring orbit__ring--1"><i /></span>
-                  <span className="orbit__ring orbit__ring--2"><i /></span>
-                  <span className="orbit__core"><PluginIcon kind={p.icon} /></span>
-                </span>
+              <div className="prow__art">
+                <PluginArt p={p} before={u('/img/gradient-before.jpg')} after={u('/img/gradient-after.jpg')}
+                           chat={{ you: DEMO[lang].chat[0].text, tool: DEMO[lang].chat[1].text, ai: DEMO[lang].chat[4].text }} />
                 <span className="prow__num">0{i + 1}</span>
               </div>
               <div className="prow__body">
