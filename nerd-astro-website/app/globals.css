@@ -757,3 +757,16 @@ p { margin: 0; }
 .qpl__view { border-radius: 8px; background: #000; display: grid; place-items: center; min-height: 180px; }
 .qpl__planet { width: 72%; }
 @media (prefers-reduced-motion: reduce) { .part__pl--a, .part__pl--b { display: none; } .part__pl--c { opacity: 1; animation: none; } .pdemo__rec { animation: none; } }
+
+/* plugin page: everything you can do */
+.guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+.guide__card { padding: clamp(24px, 2.6vw, 32px); border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); transition: border-color .3s; }
+.guide__card:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.guide__card h3 { font-size: 20px; margin-bottom: 18px; color: var(--accent); }
+.guide__card .ticks { margin: 0; gap: 10px; }
+.guide__card .ticks li { font-size: 15px; line-height: 1.55; }
+.guide__head { margin-top: clamp(48px, 6vw, 72px); }
+.uses { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+.uses__item { padding: 24px 26px; border-radius: var(--r); border: 1px solid var(--line); border-left: 3px solid var(--accent); background: rgba(255, 255, 255, .02); }
+.uses__item h3 { font-size: 17px; margin-bottom: 10px; }
+.uses__item p { color: #c8cede; font-size: 15px; line-height: 1.6; margin: 0; }

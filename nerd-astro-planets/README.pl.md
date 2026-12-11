@@ -17,6 +17,14 @@ Kolejność jak w „lucky imaging”:
 
 Ustawienia są zapamiętywane między uruchomieniami (*Przywróć domyślne opcje* je czyści).
 
+## Typowe zastosowania
+
+- **Jowisz z kamery kolorowej**: dodaj SER, zostaw CFA na auto, zostaw najlepsze 20–30 %, wybierz ustawienie falek „Planeta” i kliknij *Zrób wszystko*. Czerwone i niebieskie obwódki znikną same.
+- **Cała noc planet**: dodaj wszystkie nagrania naraz, ustaw opcje raz i kliknij *Zrób wszystko*. Każde nagranie dostaje własny stack, gotowy obraz i PNG.
+- **Zbliżenie Księżyca albo Słońca**: cel „powierzchnia”, miara „kontrast lokalny”, punkty wyrównania 5×5, odrzucanie sigma, potem ustawienie „Księżyc / Słońce”.
+- **Tylko wyostrzanie**: masz już stack z AutoStakkert! albo Siril? Otwórz go w Siril, ustaw falki w zakładce 4 i kliknij *Zastosuj do obrazu w Siril*; Undo cofa zmianę.
+- **Szybka próba długiego nagrania**: „co n-ta” = 5 w zakładce 1, żeby w minutę sprawdzić ustawienia, potem z powrotem 1.
+
 ## Testy
 
 Na syntetycznym nagraniu Jowisza (120 klatek 320×240, drgania ±18 px, rozmycie σ 0,6–3,2 px, dyspersja R/B ±1 px, szum, hot pixele, kamera kolorowa RGGB) zapisanym jako SER 16-bit (little i big endian), AVI i folder PNG: wszystkie źródła czytają się poprawnie, wzór Bayera i kolejność bajtów są wykrywane same, dyspersja zmierzona na ±1,0 px. Dark usuwa hot pixele (błąd względem oryginału 0,46 → 0,24), punkty wyrównania 5×5 dają najlepszy wynik (0,18 po falkach wobec 0,22 bez nich), odrzucanie sigma usuwa ok. 0,8 % pikseli. Zapis FITS / TIFF / PNG / CSV sprawdzony, okno wyrenderowane po polsku i angielsku.

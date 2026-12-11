@@ -118,7 +118,42 @@ export default async function PluginPage({ params }: { params: Promise<{ lang: s
         </div>
       </section>
 
-      <section className="section section--alt">
+      {p.guide && (
+        <section className="section section--alt">
+          <div className="wrap">
+            <div className="head reveal">
+              <p className="label">{t.page.guide}</p>
+            </div>
+            <div className="guide">
+              {p.guide.map((g) => (
+                <div key={g.t.en} className="guide__card reveal">
+                  <h3>{g.t[lang]}</h3>
+                  <ul className="ticks ticks--ink">
+                    {g.items[lang].map((it) => <li key={it}>{it}</li>)}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            {p.uses && (
+              <>
+                <div className="head reveal guide__head">
+                  <p className="label">{t.page.uses}</p>
+                </div>
+                <div className="uses">
+                  {p.uses.map((x) => (
+                    <div key={x.t.en} className="uses__item reveal">
+                      <h3>{x.t[lang]}</h3>
+                      <p>{x.d[lang]}</p>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+
+      <section className={p.guide ? 'section' : 'section section--alt'}>
         <div className="wrap">
           <div className="head reveal">
             <p className="label">{t.page.how}</p>

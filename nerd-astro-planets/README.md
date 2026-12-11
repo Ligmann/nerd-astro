@@ -17,6 +17,14 @@ The usual lucky-imaging order:
 
 Settings are remembered between runs (*Restore default options* clears them).
 
+## Typical sessions
+
+- **Jupiter from a colour camera**: add the SER, leave CFA on auto, keep the best 20–30 %, choose the “Planet” wavelet preset and click *Process everything*. Red and blue fringes disappear on their own.
+- **A whole planetary night**: add all the videos at once, set the options one time and click *Process everything*. Each video gets its own stack, final image and PNG.
+- **Moon or Sun close-up**: target “surface”, measure “local contrast”, 5×5 alignment points, sigma clipping, then the “Moon / Sun” preset.
+- **Only the sharpening**: already stacked in AutoStakkert! or Siril? Open it in Siril, set the wavelets in tab 4 and click *Apply to the image in Siril*; Undo reverts it.
+- **Quick test on a long video**: “every n-th” = 5 in tab 1 to check the settings in a minute, then back to 1.
+
 ## Tests
 
 On a synthetic Jupiter video (120 frames 320×240, ±18 px jitter, σ 0.6–3.2 px seeing blur, ±1 px R/B dispersion, noise, hot pixels, RGGB colour camera) written as 16-bit SER (little and big endian), AVI and a PNG folder: every source reads correctly, the Bayer pattern and byte order are detected on their own, dispersion measured at ±1.0 px. The dark removes the hot pixels (error against the original 0.46 → 0.24), 5×5 alignment points give the best result (0.18 after wavelets against 0.22 without), sigma clipping rejects about 0.8 % of pixels. FITS / TIFF / PNG / CSV output checked, window rendered in English and Polish.
