@@ -3,27 +3,26 @@
 #
 # Version 1.0.0
 """
-Nerd Astro Cockpit: nakładka poprawiająca UX Siril (Siril >= 1.4)
-=================================================================
+Nerd Astro Cockpit: a UX overlay for Siril (Siril >= 1.4)
+=========================================================
 
-Pływający panel (zawsze na wierzchu) obok okna Siril:
+A floating panel (always on top) next to the Siril window:
 
-* Nawigator: miniatura obrazu z prostokątem widoku. Przeciągnij prostokąt
-  (albo kliknij), żeby przesunąć powiększony obraz w Siril; kółko myszy
-  zmienia powiększenie. Działa jak „łapka” znana z innych programów.
-* Szybkie powiększenia: dopasuj / 25 / 50 / 100 / 200 / 400 %.
-* Tryb podglądu jednym kliknięciem: liniowy, autostretch, asinh, log,
-  histeq, a także łączenie kanałów (linked).
-* Paleta komend: wyszukiwarka wszystkich komend Siril z ich opisem
-  (help). Wybierz, popraw parametry, Enter, i komenda wykonuje się.
-* Ostatnie katalogi robocze: przejście jednym kliknięciem.
-* Pluginy Nerd Astro: Claude, hot pixele, gradient.
-* Ściąga skrótów Siril (m.in. przesuwanie: Cmd/Ctrl + przeciągnij,
-  środkowy przycisk myszy).
+* Navigator: image thumbnail with the view rectangle. Drag the rectangle
+  (or click) to pan the zoomed image in Siril; the mouse wheel zooms.
+  Works like the "hand" tool known from other programs.
+* Quick zoom: fit / 25 / 50 / 100 / 200 / 400 %.
+* One-click display mode: linear, autostretch, asinh, log, histeq,
+  plus linked channels.
+* Command palette: search all Siril commands with their help text.
+  Pick one, adjust the parameters, press Enter and it runs.
+* Recent working directories: switch with one click.
+* Nerd Astro plugins: Claude, hot pixels, gradient.
+* Siril shortcut cheat sheet (e.g. panning: Cmd/Ctrl + drag, middle
+  mouse button).
 
-Uruchom: menu Scripts -> nerd_cockpit, albo w konsoli: pyscript nerd_cockpit.py
-Diagnostyka nawigatora: pyscript nerd_cockpit.py -probe
-Automatyczny test nawigatora: pyscript nerd_cockpit.py -selftest
+Run: Scripts menu -> nerd_cockpit, or in the console: pyscript nerd_cockpit.py
+Options: -lang=en|pl, -probe (navigator diagnostics), -selftest (navigator test)
 """
 
 import sys
@@ -39,27 +38,75 @@ s.ensure_installed("opencv-python")
 import numpy as np
 import cv2
 
+# --------------------------------------------------------------------------- #
+# Language (shared by all Nerd Astro plugins): English or Polish.
+# Stored in ~/.nerd-astro/settings.json; "-lang=pl" / "-lang=en" sets it.
+# --------------------------------------------------------------------------- #
+NERD_SETTINGS = os.path.join(os.path.expanduser("~"), ".nerd-astro", "settings.json")
+LANGUAGES = [("en", "English"), ("pl", "Polski")]
+
+
+def _read_settings():
+    try:
+        with open(NERD_SETTINGS, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def set_lang(code):
+    if code not in dict(LANGUAGES):
+        return
+    st = _read_settings()
+    st["lang"] = code
+    try:
+        os.makedirs(os.path.dirname(NERD_SETTINGS), exist_ok=True)
+        with open(NERD_SETTINGS, "w", encoding="utf-8") as f:
+            json.dump(st, f, indent=1)
+    except OSError:
+        pass
+
+
+def _initial_lang():
+    for a in sys.argv[1:]:
+        if a.startswith("-lang="):
+            code = a.split("=", 1)[1].strip().lower()
+            if code in dict(LANGUAGES):
+                set_lang(code)
+                return code
+    code = _read_settings().get("lang", "en")
+    return code if code in dict(LANGUAGES) else "en"
+
+
+LANG = _initial_lang()
+
+
+def _t(en, pl):
+    """Pick the UI text for the current language."""
+    return pl if LANG == "pl" else en
+
+
 VERSION = "1.0.0"
 THUMB_PX = 340
 ZOOM_FIT = -1.0
 
 SHORTCUTS = [
-    ("Przesuwanie powiększonego obrazu", "Cmd + przeciągnij (Mac) / Ctrl + przeciągnij, albo środkowy przycisk myszy"),
-    ("Powiększanie", "kółko myszy / Ctrl + kółko"),
-    ("Dopasuj do okna / 100%", "Ctrl + 0 / Ctrl + 1"),
-    ("Zaznaczenie obszaru", "przeciągnij lewym przyciskiem"),
-    ("Cofnij / ponów", "Ctrl + Z / Ctrl + Shift + Z (Cmd na Macu)"),
-    ("Konsola: poprzednie komendy", "strzałki góra/dół w polu konsoli"),
-    ("Wszystkie skróty", "menu ☰ → Keyboard Shortcuts"),
+    (_t("Panning a zoomed image", "Przesuwanie powiększonego obrazu"), _t("Cmd + drag (Mac) / Ctrl + drag, or the middle mouse button", "Cmd + przeciągnij (Mac) / Ctrl + przeciągnij, albo środkowy przycisk myszy")),
+    (_t("Zoom", "Powiększanie"), _t("mouse wheel / Ctrl + wheel", "kółko myszy / Ctrl + kółko")),
+    (_t("Fit to window / 100%", "Dopasuj do okna / 100%"), "Ctrl + 0 / Ctrl + 1"),
+    ("Zaznaczenie obszaru", _t("drag with the left button", "przeciągnij lewym przyciskiem")),
+    (_t("Undo / redo", "Cofnij / ponów"), "Ctrl + Z / Ctrl + Shift + Z (Cmd na Macu)"),
+    ("Konsola: poprzednie komendy", _t("up/down arrows in the console field", "strzałki góra/dół w polu konsoli")),
+    (_t("All shortcuts", "Wszystkie skróty"), "menu ☰ → Keyboard Shortcuts"),
 ]
 
 PLUGINS = [
-    ("✦ Claude", "claude.py", "-gui", "Asystent AI z dostępem do Siril"),
-    ("Hot pixele", "nerd_hotpixels.py", "-gui", "Usuwanie hot pixeli (bezpieczne dla gwiazd)"),
-    ("Gradient", "nerd_background.py", "-gui", "Usuwanie gradientu / łuny / winietowania"),
+    ("✦ Claude", "claude.py", "-gui", _t("AI assistant with access to Siril", "Asystent AI z dostępem do Siril")),
+    (_t("Hot pixels", "Hot pixele"), "nerd_hotpixels.py", "-gui", _t("Hot pixel removal (star-safe)", "Usuwanie hot pixeli (bezpieczne dla gwiazd)")),
+    ("Gradient", "nerd_background.py", "-gui", _t("Gradient / light pollution / vignetting removal", "Usuwanie gradientu / łuny / winietowania")),
 ]
 
-STF_MODES = [("Liniowy", "LINEAR_DISPLAY"), ("Autostretch", "AUTOSTRETCH_DISPLAY"), ("Asinh", "ASINH_DISPLAY"),
+STF_MODES = [(_t("Linear", "Liniowy"), "LINEAR_DISPLAY"), ("Autostretch", "AUTOSTRETCH_DISPLAY"), ("Asinh", "ASINH_DISPLAY"),
              ("Log", "LOG_DISPLAY"), ("Histeq", "HISTEQ_DISPLAY")]
 
 STYLE = """
@@ -131,7 +178,7 @@ class SirilLink:
                     self.si.set_siril_zoom(z)
                     self.si.set_siril_pan(ox, oy)
             if fz <= 0:
-                raise RuntimeError("Siril nie zwrócił poziomu powiększenia.")
+                raise RuntimeError(_t("Siril did not return a zoom level.", "Siril nie zwrócił poziomu powiększenia."))
             self.view_size = (max(50.0, 2 * fx + w * fz), max(50.0, 2 * fy + h * fz))
             return self.view_size
 
@@ -194,7 +241,7 @@ def gui_main(siril):
     from PyQt6.QtGui import QImage, QPixmap, QPainter, QPen, QColor
     from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
                                  QPushButton, QLineEdit, QListWidget, QTextBrowser, QTabWidget, QCheckBox,
-                                 QMessageBox, QButtonGroup, QFileDialog)
+                                 QMessageBox, QButtonGroup, QFileDialog, QComboBox)
 
     app = QApplication.instance() or QApplication(sys.argv)
     link = SirilLink(siril)
@@ -236,7 +283,7 @@ def gui_main(siril):
             self.setStyleSheet("background:#111214;border:1px solid #2e3035;border-radius:6px")
             self.setMouseTracking(True)
             self.pix = None; self.scale = 1.0; self.rect_img = None; self.zoom = 1.0; self.dragging = False
-            self.setText("Wczytaj obraz w Siril")
+            self.setText(_t("Load an image in Siril", "Wczytaj obraz w Siril"))
 
         def set_thumb(self, rgb, scale):
             h, w = rgb.shape[:2]
@@ -309,7 +356,13 @@ def gui_main(siril):
             v = QVBoxLayout(self); v.setContentsMargins(8, 8, 8, 8); v.setSpacing(6)
             top = QHBoxLayout()
             t = QLabel("✦ Nerd Astro Cockpit"); t.setObjectName("title"); top.addWidget(t); top.addStretch(1)
-            self.pin = QCheckBox("na wierzchu"); self.pin.setChecked(True); self.pin.toggled.connect(self.toggle_top)
+            self.lang = QComboBox(); self.lang.setToolTip("Language / Język")
+            for code, name in LANGUAGES:
+                self.lang.addItem(name, code)
+            self.lang.setCurrentIndex([c for c, _n in LANGUAGES].index(LANG))
+            self.lang.currentIndexChanged.connect(self.change_lang)
+            top.addWidget(self.lang)
+            self.pin = QCheckBox(_t("on top", "na wierzchu")); self.pin.setChecked(True); self.pin.toggled.connect(self.toggle_top)
             top.addWidget(self.pin)
             v.addLayout(top)
 
@@ -317,7 +370,7 @@ def gui_main(siril):
             self.nav = Navigator(); v.addWidget(self.nav)
             self.nav_info = QLabel(""); self.nav_info.setObjectName("muted"); v.addWidget(self.nav_info)
             zrow = QHBoxLayout()
-            for lab, z in [("Dopasuj", ZOOM_FIT), ("25%", .25), ("50%", .5), ("100%", 1.0), ("200%", 2.0), ("400%", 4.0)]:
+            for lab, z in [(_t("Fit", "Dopasuj"), ZOOM_FIT), ("25%", .25), ("50%", .5), ("100%", 1.0), ("200%", 2.0), ("400%", 4.0)]:
                 b = QPushButton(lab); b.clicked.connect(lambda _=False, zz=z: self.set_zoom(zz)); zrow.addWidget(b)
             v.addLayout(zrow)
 
@@ -328,17 +381,17 @@ def gui_main(siril):
                 b.clicked.connect(lambda _=False, n=name: self.set_stf(n)); drow.addWidget(b)
             v.addLayout(drow)
             lrow = QHBoxLayout()
-            self.linked = QCheckBox("Łącz kanały (linked)"); self.linked.toggled.connect(self.set_linked)
+            self.linked = QCheckBox(_t("Link channels", "Łącz kanały (linked)")); self.linked.toggled.connect(self.set_linked)
             lrow.addWidget(self.linked); lrow.addStretch(1)
-            b = QPushButton("⟳ Odśwież"); b.setToolTip("Odśwież miniaturę i zmierz okno Siril"); b.clicked.connect(self.refresh)
+            b = QPushButton(_t("⟳ Refresh", "⟳ Odśwież")); b.setToolTip(_t("Refresh the thumbnail and measure the Siril window", "Odśwież miniaturę i zmierz okno Siril")); b.clicked.connect(self.refresh)
             lrow.addWidget(b)
             v.addLayout(lrow)
 
             tabs = QTabWidget(); v.addWidget(tabs, 1)
-            tabs.addTab(self._palette_tab(), "Komendy")
-            tabs.addTab(self._dirs_tab(), "Katalogi")
-            tabs.addTab(self._plugins_tab(), "Pluginy")
-            tabs.addTab(self._shortcuts_tab(), "Skróty")
+            tabs.addTab(self._palette_tab(), _t("Commands", "Komendy"))
+            tabs.addTab(self._dirs_tab(), _t("Folders", "Katalogi"))
+            tabs.addTab(self._plugins_tab(), _t("Plugins", "Pluginy"))
+            tabs.addTab(self._shortcuts_tab(), _t("Shortcuts", "Skróty"))
 
             self.status = QLabel(""); self.status.setObjectName("muted"); self.status.setWordWrap(True)
             v.addWidget(self.status)
@@ -347,6 +400,11 @@ def gui_main(siril):
             QTimer.singleShot(300, self.init_display_state)
 
         # ---- display ---------------------------------------------------- #
+        def change_lang(self, _i):
+            set_lang(self.lang.currentData())
+            QMessageBox.information(self, "Nerd Astro", "Language saved. Reopen the window to apply it.\n"
+                                    "Język zapisany. Otwórz okno ponownie, żeby go zastosować.")
+
         def toggle_top(self, on):
             self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, on); self.show()
 
@@ -386,9 +444,9 @@ def gui_main(siril):
             self.refresh_thumb()
             try:
                 vw, vh = link.calibrate_view()
-                self.status.setText(f"Okno obrazu Siril: {vw:.0f}×{vh:.0f} px.")
+                self.status.setText(_t(f"Siril image view: {vw:.0f}×{vh:.0f} px.", f"Okno obrazu Siril: {vw:.0f}×{vh:.0f} px."))
             except Exception as e:
-                self.status.setText(f"⚠ Nie udało się zmierzyć okna Siril: {e}")
+                self.status.setText(_t(f"⚠ Could not measure the Siril window: {e}", f"⚠ Nie udało się zmierzyć okna Siril: {e}"))
 
         def refresh_thumb(self):
             try:
@@ -404,7 +462,7 @@ def gui_main(siril):
             if st.get("wd") and st["wd"] not in cfg["recent_dirs"][:1]:
                 self.remember_dir(st["wd"])
             if not st["image"]:
-                self.nav.pix = None; self.nav.setText("Wczytaj obraz w Siril"); self.nav_info.setText("")
+                self.nav.pix = None; self.nav.setText(_t("Load an image in Siril", "Wczytaj obraz w Siril")); self.nav_info.setText("")
                 return
             if st.get("new_image"):
                 self.refresh()
@@ -412,19 +470,19 @@ def gui_main(siril):
             if not self.nav.dragging:
                 self.nav.update()
             w, h = st["dims"]; z = st.get("zoom") or 0
-            self.nav_info.setText(f"{os.path.basename(st.get('file') or '')} · {w}×{h} · powiększenie "
-                                  f"{z * 100:.0f}% · przeciągnij prostokąt, żeby przesunąć")
+            self.nav_info.setText(_t(f"{os.path.basename(st.get('file') or '')} · {w}×{h} · zoom {z * 100:.0f}% · drag the rectangle to pan", f"{os.path.basename(st.get('file') or '')} · {w}×{h} · powiększenie "
+                                  f"{z * 100:.0f}% · przeciągnij prostokąt, żeby przesunąć"))
 
         # ---- command palette -------------------------------------------- #
         def _palette_tab(self):
             w = QWidget(); v = QVBoxLayout(w); v.setContentsMargins(4, 4, 4, 4)
-            self.search = QLineEdit(); self.search.setPlaceholderText("Szukaj komendy… (np. stack, crop, ght)")
+            self.search = QLineEdit(); self.search.setPlaceholderText(_t("Search commands… (e.g. stack, crop, ght)", "Szukaj komendy… (np. stack, crop, ght)"))
             self.search.textChanged.connect(self.filter_cmds)
             self.cmd_list = QListWidget(); self.cmd_list.currentTextChanged.connect(self.show_help)
             self.help_view = QTextBrowser(); self.help_view.setMaximumHeight(130)
-            self.cmd_edit = QLineEdit(); self.cmd_edit.setPlaceholderText("Komenda z parametrami. Enter uruchamia.")
+            self.cmd_edit = QLineEdit(); self.cmd_edit.setPlaceholderText(_t("Command with parameters. Enter runs it.", "Komenda z parametrami. Enter uruchamia."))
             self.cmd_edit.returnPressed.connect(self.run_cmd)
-            run = QPushButton("Uruchom"); run.clicked.connect(self.run_cmd)
+            run = QPushButton(_t("Run", "Uruchom")); run.clicked.connect(self.run_cmd)
             row = QHBoxLayout(); row.addWidget(self.cmd_edit, 1); row.addWidget(run)
             v.addWidget(self.search); v.addWidget(self.cmd_list, 1); v.addWidget(self.help_view); v.addLayout(row)
             self.all_cmds = []
@@ -459,9 +517,9 @@ def gui_main(siril):
                 try:
                     out, _ = link.capture_log(f"help {cmd}")
                     lines = [l.split(": ", 1)[-1] if l[:2].isdigit() else l for l in out.splitlines()]
-                    self.help_cache[cmd] = "\n".join(lines).strip() or "(brak opisu)"
+                    self.help_cache[cmd] = "\n".join(lines).strip() or _t("(no description)", "(brak opisu)")
                 except Exception as e:
-                    self.help_cache[cmd] = f"(nie udało się pobrać opisu: {e})"
+                    self.help_cache[cmd] = _t(f"(could not fetch the help text: {e})", f"(nie udało się pobrać opisu: {e})")
             self.help_view.setPlainText(self.help_cache[cmd])
 
         def run_cmd(self):
@@ -479,10 +537,10 @@ def gui_main(siril):
         def _dirs_tab(self):
             w = QWidget(); v = QVBoxLayout(w); v.setContentsMargins(4, 4, 4, 4)
             self.dir_list = QListWidget(); self.dir_list.itemDoubleClicked.connect(lambda it: self.cd(it.text()))
-            v.addWidget(QLabel("Dwuklik, żeby ustawić katalog roboczy Siril:")); v.addWidget(self.dir_list, 1)
+            v.addWidget(QLabel(_t("Double-click to set Siril's working directory:", "Dwuklik, żeby ustawić katalog roboczy Siril:"))); v.addWidget(self.dir_list, 1)
             row = QHBoxLayout()
-            b = QPushButton("Wybierz katalog…"); b.clicked.connect(self.pick_dir); row.addWidget(b)
-            b = QPushButton("Otwórz w Finderze"); b.clicked.connect(self.open_wd); row.addWidget(b)
+            b = QPushButton(_t("Choose folder…", "Wybierz katalog…")); b.clicked.connect(self.pick_dir); row.addWidget(b)
+            b = QPushButton(_t("Show in file manager", "Otwórz w Finderze")); b.clicked.connect(self.open_wd); row.addWidget(b)
             v.addLayout(row)
             self.fill_dirs()
             return w
@@ -501,10 +559,10 @@ def gui_main(siril):
 
         def cd(self, d):
             out, err = link.capture_log(f'cd "{d}"')
-            self.status.setText(f"⚠ {err}" if err else f"Katalog roboczy: {d}")
+            self.status.setText(f"⚠ {err}" if err else _t(f"Working directory: {d}", f"Katalog roboczy: {d}"))
 
         def pick_dir(self):
-            d = QFileDialog.getExistingDirectory(self, "Katalog roboczy", cfg["recent_dirs"][0] if cfg["recent_dirs"] else os.path.expanduser("~"))
+            d = QFileDialog.getExistingDirectory(self, _t("Working directory", "Katalog roboczy"), cfg["recent_dirs"][0] if cfg["recent_dirs"] else os.path.expanduser("~"))
             if d:
                 self.cd(d)
 
@@ -528,10 +586,10 @@ def gui_main(siril):
         def launch(self, script, arg):
             out, err = link.capture_log(f"pyscript {script} {arg}")
             if err:
-                QMessageBox.information(self, "Plugin", f"Nie udało się uruchomić {script} z panelu ({err}).\n"
-                                        f"Uruchom go z menu Scripts w Siril.")
+                QMessageBox.information(self, "Plugin", _t(f"Could not start {script} from the panel ({err}).\nRun it from Siril's Scripts menu.", f"Nie udało się uruchomić {script} z panelu ({err}).\n"
+                                        f"Uruchom go z menu Scripts w Siril."))
             else:
-                self.status.setText(f"Uruchomiono {script}")
+                self.status.setText(_t(f"Started {script}", f"Uruchomiono {script}"))
 
         # ---- shortcuts --------------------------------------------------- #
         def _shortcuts_tab(self):
@@ -560,18 +618,22 @@ def selftest(siril):
             siril.log("Cockpit test: " + msg, s.LogColor.BLUE)
     path = os.path.join(os.path.dirname(config_path(siril)), "selftest.txt")
     link = SirilLink(siril)
+    with contextlib.suppress(OSError):
+        with open(path, "w") as f:
+            f.write(f"started {time.strftime('%Y-%m-%d %H:%M:%S')} (no further lines = the test was interrupted)\n")
+    out("started")
     try:
         if not siril.is_image_loaded():
-            out("BRAK OBRAZU - wczytaj zdjęcie w Siril i uruchom test ponownie."); return
+            out("NO IMAGE - load a picture in Siril and run the test again."); return
         w, h = link.image_dims()
         pz0 = siril.get_siril_panzoom()
-        out(f"obraz {w}x{h}, panzoom na starcie = {tuple(round(v, 3) for v in pz0)}")
+        out(f"image {w}x{h}, panzoom at start = {tuple(round(v, 3) for v in pz0)}")
         t0 = time.time(); vs = link.calibrate_view()
         pz1 = siril.get_siril_panzoom()
-        out(f"rozmiar okna obrazu = {vs[0]:.0f}x{vs[1]:.0f} px ({(time.time()-t0)*1000:.0f} ms); "
-            f"widok przywrócony: {'TAK' if max(abs(a-b) for a, b in zip(pz0, pz1)) < 1e-3 else 'NIE ' + str(pz1)}")
+        out(f"image view size = {vs[0]:.0f}x{vs[1]:.0f} px ({(time.time()-t0)*1000:.0f} ms); "
+            f"view restored: {'YES' if max(abs(a-b) for a, b in zip(pz0, pz1)) < 1e-3 else 'NO ' + str(pz1)}")
         ok = 50 < vs[0] < 10000 and 50 < vs[1] < 10000
-        out(f"rozmiar wiarygodny: {'TAK' if ok else 'NIE'}")
+        out(f"size plausible: {'YES' if ok else 'NO'}")
         worst = 0.0
         for z in (0.25, 1.0, 4.0):
             for fx, fy in ((0.5, 0.5), (0.15, 0.2), (0.85, 0.8)):
@@ -582,9 +644,9 @@ def selftest(siril):
                 ex = rect[0] + rect[2] / 2 - cx; ey = rect[1] + rect[3] / 2 - cy
                 err = (ex * ex + ey * ey) ** 0.5 * zz          # error in screen px
                 worst = max(worst, err)
-                out(f"zoom {z*100:.0f}% cel ({cx:.0f},{cy:.0f}) -> zoom odczytany {zz*100:.1f}%, "
-                    f"widoczny prostokąt x={rect[0]:.0f} y={rect[1]:.0f} {rect[2]:.0f}x{rect[3]:.0f}, błąd {err:.1f} px ekranu")
-        out(f"spójność set/get: {'OK' if worst < 3 else 'BŁĄD'} (najgorzej {worst:.1f} px)")
+                out(f"zoom {z*100:.0f}% target ({cx:.0f},{cy:.0f}) -> zoom read back {zz*100:.1f}%, "
+                    f"visible rect x={rect[0]:.0f} y={rect[1]:.0f} {rect[2]:.0f}x{rect[3]:.0f}, error {err:.1f} screen px")
+        out(f"set/get consistency: {'OK' if worst < 3 else 'FAIL'} (worst {worst:.1f} px)")
         # visual check: centre the brightest compact spot at 400% and ask the user
         rgb, sc = link.thumbnail()
         lum = cv2.GaussianBlur(rgb.mean(axis=2).astype(np.float32), (3, 3), 0)
@@ -595,31 +657,31 @@ def selftest(siril):
         with contextlib.suppress(Exception):
             siril.overlay_add_polygon(s.Polygon.from_rectangle((int(sx - 30), int(sy - 30), 60, 60),
                                                                color=0xFF00FFFF, fill=False))
-        out(f"najjaśniejszy punkt ({sx:.0f},{sy:.0f}) ustawiony na środku przy 400% i obrysowany")
+        out(f"brightest spot ({sx:.0f},{sy:.0f}) centred at 400% and outlined")
         s.ensure_installed("PyQt6")
         from PyQt6.QtWidgets import QApplication, QMessageBox
         app = QApplication.instance() or QApplication(sys.argv)
         box = QMessageBox(QMessageBox.Icon.Question, "Nerd Astro Cockpit · test",
-                          "Spójrz na okno Siril (400%).\n\nCzy jasny punkt w różowym kwadracie jest "
-                          "mniej więcej na ŚRODKU okna obrazu?")
-        box.addButton("Tak, na środku", QMessageBox.ButtonRole.YesRole)
-        no = box.addButton("Nie / gdzie indziej", QMessageBox.ButtonRole.NoRole)
-        box.addButton("Kwadratu nie widać", QMessageBox.ButtonRole.RejectRole)
+                          _t("Look at the Siril window (400%).\n\nIs the bright spot in the pink square roughly in the CENTRE of the image view?", "Spójrz na okno Siril (400%).\n\nCzy jasny punkt w różowym kwadracie jest "
+                          "mniej więcej na ŚRODKU okna obrazu?"))
+        box.addButton(_t("Yes, centred", "Tak, na środku"), QMessageBox.ButtonRole.YesRole)
+        no = box.addButton(_t("No / elsewhere", "Nie / gdzie indziej"), QMessageBox.ButtonRole.NoRole)
+        box.addButton(_t("No square visible", "Kwadratu nie widać"), QMessageBox.ButtonRole.RejectRole)
         box.setWindowFlag(__import__("PyQt6.QtCore", fromlist=["Qt"]).Qt.WindowType.WindowStaysOnTopHint, True)
         box.exec()
-        out(f"ocena wzrokowa: {box.clickedButton().text()}")
+        out(f"visual check: {box.clickedButton().text()}")
         with contextlib.suppress(Exception):
             siril.overlay_clear_polygons()
         siril.set_siril_zoom(pz0[2]); siril.set_siril_pan(pz0[0], pz0[1])
-        out("widok przywrócony do stanu sprzed testu")
+        out("view restored to the state before the test")
     except Exception as e:
         import traceback
-        out("WYJĄTEK: " + repr(e)); rep.append(traceback.format_exc())
+        out("EXCEPTION: " + repr(e)); rep.append(traceback.format_exc())
     finally:
         with open(path, "w") as f:
             f.write("\n".join(rep) + "\n")
         with contextlib.suppress(Exception):
-            siril.log(f"Cockpit test: raport zapisany w {path}", s.LogColor.GREEN)
+            siril.log(f"Cockpit test: report saved to {path}", s.LogColor.GREEN)
 
 
 def main():
@@ -627,12 +689,12 @@ def main():
     try:
         siril.connect()
     except s.SirilConnectionError:
-        print("Nie udało się połączyć z Siril.")
+        print(_t("Could not connect to Siril.", "Nie udało się połączyć z Siril."))
         return
     try:
         if "-probe" in sys.argv and siril.is_headless():
-            siril.log("Cockpit probe: Siril działa bez okna (siril-cli), a powiększenie i przesuwanie "
-                      "istnieją tylko w oknie. Uruchom -probe w konsoli zwykłego Siril.", s.LogColor.SALMON)
+            siril.log(_t("Cockpit probe: Siril runs without a window (siril-cli); zoom and pan only exist in the GUI. Run -probe in the normal Siril console.", "Cockpit probe: Siril działa bez okna (siril-cli), a powiększenie i przesuwanie "
+                      "istnieją tylko w oknie. Uruchom -probe w konsoli zwykłego Siril."), s.LogColor.SALMON)
         elif siril.is_cli() and "-probe" in sys.argv:
             # diagnostics: how this Siril version reports pan/zoom (helps if the navigator moves the wrong way)
             link = SirilLink(siril)

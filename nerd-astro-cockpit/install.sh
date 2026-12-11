@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs nerd_cockpit.py into Siril's user scripts folder (macOS / Linux).
+# Installs nerd_cockpit.py into Siril's user scripts folder (macOS / Linux). Windows: use install.bat in the repository root.
 set -e
 if [ "$(uname)" = "Darwin" ]; then
   DEST="$HOME/Library/Application Support/org.siril.Siril/scripts"

@@ -3,33 +3,34 @@
 #
 # Version 1.0.0
 """
-Nerd Astro: usuwanie gradientu (Siril >= 1.4)
-============================================
+Nerd Astro: gradient removal (Siril >= 1.4)
+===========================================
 
-Modeluje tło (gradienty od świateł miasta, Księżyca, winietowanie) na
-podstawie próbek z siatki i usuwa je z obrazu.
+Models the background (gradients from city lights, the Moon, vignetting)
+from grid samples and removes it from the image.
 
-* Próbki: w każdym polu siatki gwiazdy odcinane są sigma-clippingiem, a pola
-  z mgławicą/galaktyką odrzucane iteracyjnie względem dopasowanego modelu
-  (tolerancja w sigmach). Możesz też wykluczyć obszary zaznaczeniem w Siril.
-* Model: RBF (thin-plate, gładkość regulowana) albo wielomian 1-4 stopnia.
-* Korekcja: odejmowanie (gradienty addytywne: światło, Księżyc) albo
-  dzielenie (winietowanie). Opcjonalnie neutralizacja koloru tła.
+* Samples: in every grid cell stars are cut off by sigma clipping, and cells
+  with nebulae/galaxies are rejected iteratively against the fitted model
+  (tolerance in sigmas). You can also exclude areas with a Siril selection.
+* Model: RBF (thin-plate, adjustable smoothness) or a polynomial of degree 1-4.
+* Correction: subtraction (additive gradients: light pollution, Moon) or
+  division (vignetting). Optional background colour neutralisation.
 
-Najlepiej stosować na danych liniowych (po stacku, przed rozciągnięciem).
+Best used on linear data (after stacking, before stretching).
 
-Użycie
-------
-Okno:   menu Scripts -> nerd_background
-Konsola:
+Usage
+-----
+Window:  Scripts menu -> nerd_background
+Console:
     pyscript nerd_background.py -run
     pyscript nerd_background.py -run -method=rbf -smooth=0.5 -grid=16 -tol=2 -mode=sub -neutral
     pyscript nerd_background.py -run -method=poly -degree=2
-    pyscript nerd_background.py -seq            (cała sekwencja -> nowa nbg_<nazwa>)
+    pyscript nerd_background.py -seq            (whole sequence -> new nbg_<name>)
     pyscript nerd_background.py -run -nojournal -savemodel
+    -lang=en|pl                                 (interface language, remembered)
 
-Każda zmiana pojedynczego obrazu zapisuje krok w
-<katalog roboczy>/process-nerd-astro-code (zgodnie z pluginem Claude dla Siril).
+Every change of a single image records a step in
+<working dir>/process-nerd-astro-code (shared with the Claude plugin for Siril).
 """
 
 import sys
@@ -45,6 +46,54 @@ s.ensure_installed("opencv-python", "scipy")
 
 import numpy as np
 import cv2
+
+# --------------------------------------------------------------------------- #
+# Language (shared by all Nerd Astro plugins): English or Polish.
+# Stored in ~/.nerd-astro/settings.json; "-lang=pl" / "-lang=en" sets it.
+# --------------------------------------------------------------------------- #
+NERD_SETTINGS = os.path.join(os.path.expanduser("~"), ".nerd-astro", "settings.json")
+LANGUAGES = [("en", "English"), ("pl", "Polski")]
+
+
+def _read_settings():
+    try:
+        with open(NERD_SETTINGS, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def set_lang(code):
+    if code not in dict(LANGUAGES):
+        return
+    st = _read_settings()
+    st["lang"] = code
+    try:
+        os.makedirs(os.path.dirname(NERD_SETTINGS), exist_ok=True)
+        with open(NERD_SETTINGS, "w", encoding="utf-8") as f:
+            json.dump(st, f, indent=1)
+    except OSError:
+        pass
+
+
+def _initial_lang():
+    for a in sys.argv[1:]:
+        if a.startswith("-lang="):
+            code = a.split("=", 1)[1].strip().lower()
+            if code in dict(LANGUAGES):
+                set_lang(code)
+                return code
+    code = _read_settings().get("lang", "en")
+    return code if code in dict(LANGUAGES) else "en"
+
+
+LANG = _initial_lang()
+
+
+def _t(en, pl):
+    """Pick the UI text for the current language."""
+    return pl if LANG == "pl" else en
+
 
 VERSION = "1.0.0"
 JOURNAL_DIR = "process-nerd-astro-code"
@@ -121,7 +170,7 @@ def model_plane(small, grid, tol, method, degree, smooth, excl=None):
     """Iteratively fit, rejecting samples on nebulae/galaxies. Returns (model_small, xs, ys, used_mask)."""
     xs, ys, vals = sample_grid(small, grid, excl)
     if len(vals) < 4:
-        raise RuntimeError("Za mało próbek tła (zmniejsz wykluczenia albo zwiększ siatkę).")
+        raise RuntimeError(_t("Too few background samples (reduce the exclusions or increase the grid).", "Za mało próbek tła (zmniejsz wykluczenia albo zwiększ siatkę)."))
     used = np.ones(len(vals), bool)
     model = None
     for _ in range(4):
@@ -234,7 +283,7 @@ class BackgroundTool:
     def add_selection_exclusion(self):
         sel = self.siril.get_siril_selection()
         if not sel or sel[2] <= 0 or sel[3] <= 0:
-            raise RuntimeError("Zaznacz prostokąt w Siril (przeciągnij myszą po obrazie).")
+            raise RuntimeError(_t("Select a rectangle in Siril (drag the mouse over the image).", "Zaznacz prostokąt w Siril (przeciągnij myszą po obrazie)."))
         self.excl_rects.append(tuple(int(v) for v in sel))
         return sel
 
@@ -249,7 +298,7 @@ class BackgroundTool:
 
     def analyse(self, **p):
         if not self.siril.is_image_loaded():
-            raise RuntimeError("Wczytaj obraz w Siril.")
+            raise RuntimeError(_t("Load an image in Siril.", "Wczytaj obraz w Siril."))
         data = self.siril.get_image_pixeldata()
         h, w = data.shape[-2:]
         t0 = time.time()
@@ -269,27 +318,27 @@ class BackgroundTool:
         st = res["stats"]
         before = np.mean([x["gradient_before_pct"] for x in st])
         after = np.mean([x["gradient_after_pct"] for x in st])
-        self.log(f"Gradient: {before:.1f}% → {after:.1f}% ({p.get('method')}, {p.get('mode')}"
-                 f"{', neutralizacja' if p.get('neutral') else ''}, próbki {st[0]['used']}/{st[0]['samples']}).",
+        self.log(_t(f"Gradient: {before:.1f}% → {after:.1f}% ({p.get('method')}, {p.get('mode')}" f"{', neutralised' if p.get('neutral') else ''}, samples {st[0]['used']}/{st[0]['samples']}).", f"Gradient: {before:.1f}% → {after:.1f}% ({p.get('method')}, {p.get('mode')}"
+                 f"{', neutralizacja' if p.get('neutral') else ''}, próbki {st[0]['used']}/{st[0]['samples']})."),
                  s.LogColor.GREEN)
         if save_model:
             with contextlib.suppress(Exception):
                 d = Journal(self.siril).folder() or self.siril.get_siril_wd()
-                np.save(os.path.join(d, f"model_tla_{time.strftime('%H%M%S')}.npy"), res["model"])
+                np.save(os.path.join(d, f"background_model_{time.strftime('%H%M%S')}.npy"), res["model"])
         if j:
-            j.record(cli_command(p), f"Usunięcie gradientu ({p.get('method')}, {'dzielenie' if p.get('mode') == 'div' else 'odejmowanie'}"
-                                     f"{', neutralne tło' if p.get('neutral') else ''}): {before:.1f}% → {after:.1f}%")
+            j.record(cli_command(p), _t(f"Gradient removal ({p.get('method')}, {'division' if p.get('mode') == 'div' else 'subtraction'}" f"{', neutral background' if p.get('neutral') else ''}): {before:.1f}% → {after:.1f}%", f"Usunięcie gradientu ({p.get('method')}, {'dzielenie' if p.get('mode') == 'div' else 'odejmowanie'}"
+                                     f"{', neutralne tło' if p.get('neutral') else ''}): {before:.1f}% → {after:.1f}%"))
         self.last = None
         return res
 
     def apply_sequence(self, progress=None, cancel=None, **p):
         if not self.siril.is_sequence_loaded():
-            raise RuntimeError("Wczytaj sekwencję w Siril.")
+            raise RuntimeError(_t("Load a sequence in Siril.", "Wczytaj sekwencję w Siril."))
         seq = self.siril.get_seq()
         prefix, t0 = "nbg_", time.time()
         for i in range(seq.number):
             if cancel and cancel():
-                self.log("Gradient: przerwano.", s.LogColor.SALMON)
+                self.log(_t("Gradient: cancelled.", "Gradient: przerwano."), s.LogColor.SALMON)
                 return None
             data = self.siril.get_seq_frame_pixeldata(i)
             h, w = data.shape[-2:]
@@ -305,12 +354,12 @@ class BackgroundTool:
             self.siril.reset_progress()
         name = prefix + seq.seqname
         self.siril.create_new_seq(name)
-        self.log(f"Gradient: przetworzono {seq.number} klatek. Nowa sekwencja: {name}", s.LogColor.GREEN)
+        self.log(_t(f"Gradient: processed {seq.number} frames. New sequence: {name}", f"Gradient: przetworzono {seq.number} klatek. Nowa sekwencja: {name}"), s.LogColor.GREEN)
         return name
 
     def show_samples(self):
         if not self.last:
-            raise RuntimeError("Najpierw kliknij Analizuj.")
+            raise RuntimeError(_t("Click Analyse first.", "Najpierw kliknij Analizuj."))
         with contextlib.suppress(Exception):
             self.siril.overlay_clear_polygons()
         h, w = self.last["shape"]
@@ -350,7 +399,7 @@ class Journal:
         if not wd or not os.path.isdir(wd):
             return None
         d = wd if os.path.basename(os.path.normpath(wd)) == JOURNAL_DIR else os.path.join(wd, JOURNAL_DIR)
-        os.makedirs(os.path.join(d, "podglad"), exist_ok=True)
+        os.makedirs(os.path.join(d, "previews"), exist_ok=True)
         return d
 
     @staticmethod
@@ -364,7 +413,7 @@ class Journal:
     def ensure_start(self):
         d = self.folder()
         if d and not self.load(d):
-            self._record(d, [], "start", "Stan wyjściowy przed obróbką", "start")
+            self._record(d, [], "start", _t("Initial state before processing", "Stan wyjściowy przed obróbką"), "start")
 
     def record(self, command, description):
         d = self.folder()
@@ -377,7 +426,7 @@ class Journal:
         rel = os.path.relpath(os.path.join(d, base), self.siril.get_siril_wd())
         self.siril.cmd(f'save "{rel}"')
         saved = sorted(f for f in os.listdir(d) if f.startswith(base + "."))
-        preview = os.path.join("podglad", base + ".jpg")
+        preview = os.path.join("previews", base + ".jpg")
         try:
             with open(os.path.join(d, preview), "wb") as f:
                 f.write(self._preview_jpeg())
@@ -388,26 +437,26 @@ class Journal:
         steps.append(step)
         with open(os.path.join(d, "journal.json"), "w", encoding="utf-8") as f:
             json.dump(steps, f, ensure_ascii=False, indent=1)
-        hist = os.path.join(d, "historia.md")
+        hist = os.path.join(d, "history.md")
         new = not os.path.exists(hist)
         with open(hist, "a", encoding="utf-8") as f:
             if new:
-                f.write("# Historia obróbki\n\nKażdy krok to osobny plik: wynik po kroku. "
-                        "Stan *przed* krokiem to plik z poprzedniego kroku.\n\n")
+                f.write(_t("# Processing history\n\nEach step is a separate file: the result after the step. " "The state *before* a step is the file of the previous step.\n\n", "# Historia obróbki\n\nKażdy krok to osobny plik: wynik po kroku. "
+                        "Stan *przed* krokiem to plik z poprzedniego kroku.\n\n"))
             f.write(f"## {n:03d} · {'start' if kind == 'start' else 'gradient'} · {step['time']}\n"
-                    f"- **Co i dlaczego:** {description}\n")
+                    f"- **{_t('What and why', 'Co i dlaczego')}:** {description}\n")
             if kind != "start":
-                f.write(f"- **Komenda:** `{command}`\n")
-            f.write(f"- **Plik po kroku:** `{step['file']}`\n")
+                f.write(_t(f"- **Command:** `{command}`\n", f"- **Komenda:** `{command}`\n"))
+            f.write(_t(f"- **File after the step:** `{step['file']}`\n", f"- **Plik po kroku:** `{step['file']}`\n"))
             if n > 0:
-                f.write(f"- **Plik przed krokiem:** `{steps[n - 1]['file']}`\n")
+                f.write(_t(f"- **File before the step:** `{steps[n - 1]['file']}`\n", f"- **Plik przed krokiem:** `{steps[n - 1]['file']}`\n"))
             f.write("\n")
         if kind != "start":
-            ssf = os.path.join(d, "kroki.ssf")
+            ssf = os.path.join(d, "steps.ssf")
             new = not os.path.exists(ssf)
             with open(ssf, "a", encoding="utf-8") as f:
                 if new:
-                    f.write("# Kroki obróbki - powtórz na innym obrazie\nrequires 1.4.0\n\n")
+                    f.write(_t("# Processing steps - repeat them on another image\nrequires 1.4.0\n\n", "# Kroki obróbki - powtórz na innym obrazie\nrequires 1.4.0\n\n"))
                 f.write(f"# {n:03d} {description}\n{command}\n")
 
     def _preview_jpeg(self, max_px=900):
@@ -493,37 +542,46 @@ def gui_main(siril):
             self.job = None
             self.res = None
             v = QVBoxLayout(self)
-            t = QLabel("✦ Usuwanie gradientu"); t.setObjectName("title"); v.addWidget(t)
-            info = QLabel("Modeluje tło z próbek (gwiazdy i mgławice są odrzucane) i usuwa gradient. "
-                          "Najlepiej na danych liniowych, po stacku i przed rozciągnięciem.")
+            trow = QHBoxLayout()
+            t = QLabel(_t("✦ Gradient removal", "✦ Usuwanie gradientu")); t.setObjectName("title"); trow.addWidget(t, 1)
+            self.lang_box = QComboBox(); self.lang_box.setToolTip("Language / Język")
+            for _code, _name in LANGUAGES:
+                self.lang_box.addItem(_name, _code)
+            self.lang_box.setCurrentIndex([c for c, _n in LANGUAGES].index(LANG))
+            self.lang_box.currentIndexChanged.connect(lambda _i: (set_lang(self.lang_box.currentData()), QMessageBox.information(
+                self, "Nerd Astro", "Language saved. Reopen the window to apply it.\n"
+                "Język zapisany. Otwórz okno ponownie, żeby go zastosować.")))
+            trow.addWidget(self.lang_box); v.addLayout(trow)
+            info = QLabel(_t("Models the background from samples (stars and nebulae are rejected) and removes the gradient. " "Best on linear data, after stacking and before stretching.", "Modeluje tło z próbek (gwiazdy i mgławice są odrzucane) i usuwa gradient. "
+                          "Najlepiej na danych liniowych, po stacku i przed rozciągnięciem."))
             info.setWordWrap(True); info.setObjectName("muted"); v.addWidget(info)
 
-            g = QGroupBox("Co przetwarzać"); gl = QHBoxLayout(g)
-            self.r_img = QRadioButton("Aktualny obraz"); self.r_img.setChecked(True)
-            self.r_seq = QRadioButton("Cała sekwencja (→ nowa nbg_…)")
+            g = QGroupBox(_t("What to process", "Co przetwarzać")); gl = QHBoxLayout(g)
+            self.r_img = QRadioButton(_t("Current image", "Aktualny obraz")); self.r_img.setChecked(True)
+            self.r_seq = QRadioButton(_t("Whole sequence (→ new nbg_…)", "Cała sekwencja (→ nowa nbg_…)"))
             gl.addWidget(self.r_img); gl.addWidget(self.r_seq); v.addWidget(g)
 
-            g = QGroupBox("Ustawienia"); gg = QGridLayout(g)
-            self.method = QComboBox(); self.method.addItem("RBF (elastyczny)", "rbf")
-            self.method.addItem("Wielomian (prosty gradient)", "poly")
+            g = QGroupBox(_t("Settings", "Ustawienia")); gg = QGridLayout(g)
+            self.method = QComboBox(); self.method.addItem(_t("RBF (flexible)", "RBF (elastyczny)"), "rbf")
+            self.method.addItem(_t("Polynomial (simple gradient)", "Wielomian (prosty gradient)"), "poly")
             self.degree = QSpinBox(); self.degree.setRange(1, 4); self.degree.setValue(DEFAULTS["degree"])
-            self.degree.setToolTip("Stopień wielomianu: 1 = liniowy gradient, 2-3 = winietowanie/łuki.")
+            self.degree.setToolTip(_t("Polynomial degree: 1 = linear gradient, 2-3 = vignetting/arcs.", "Stopień wielomianu: 1 = liniowy gradient, 2-3 = winietowanie/łuki."))
             self.smooth = QDoubleSpinBox(); self.smooth.setRange(0.0, 5.0); self.smooth.setSingleStep(0.1)
             self.smooth.setValue(DEFAULTS["smooth"])
-            self.smooth.setToolTip("Gładkość RBF: więcej = łagodniejszy model (bezpieczniej dla mgławic).")
+            self.smooth.setToolTip(_t("RBF smoothness: higher = gentler model (safer for nebulae).", "Gładkość RBF: więcej = łagodniejszy model (bezpieczniej dla mgławic)."))
             self.grid = QSpinBox(); self.grid.setRange(6, 48); self.grid.setValue(DEFAULTS["grid"])
-            self.grid.setToolTip("Liczba pól siatki próbek wzdłuż dłuższego boku.")
+            self.grid.setToolTip(_t("Number of sample grid cells along the longer side.", "Liczba pól siatki próbek wzdłuż dłuższego boku."))
             self.tol = QDoubleSpinBox(); self.tol.setRange(0.5, 6.0); self.tol.setSingleStep(0.25)
             self.tol.setValue(DEFAULTS["tol"])
-            self.tol.setToolTip("Tolerancja: próbki jaśniejsze od modelu o więcej niż tyle sigm są odrzucane "
-                                "(mgławica/galaktyka). Mniej = ostrzejsze odrzucanie.")
-            self.mode = QComboBox(); self.mode.addItem("Odejmowanie (światło, Księżyc)", "sub")
-            self.mode.addItem("Dzielenie (winietowanie)", "div")
-            self.neutral = QCheckBox("Neutralizuj kolor tła")
-            self.journal = QCheckBox("Zapisz krok w process-nerd-astro-code (+ historia)"); self.journal.setChecked(True)
-            self.savemodel = QCheckBox("Zapisz model tła (.npy)")
-            rows = [("Metoda:", self.method), ("Stopień:", self.degree), ("Gładkość:", self.smooth),
-                    ("Siatka:", self.grid), ("Tolerancja σ:", self.tol), ("Korekcja:", self.mode)]
+            self.tol.setToolTip(_t("Tolerance: samples brighter than the model by more than this many sigmas are rejected " "(nebula/galaxy). Lower = stricter rejection.", "Tolerancja: próbki jaśniejsze od modelu o więcej niż tyle sigm są odrzucane "
+                                "(mgławica/galaktyka). Mniej = ostrzejsze odrzucanie."))
+            self.mode = QComboBox(); self.mode.addItem(_t("Subtraction (light pollution, Moon)", "Odejmowanie (światło, Księżyc)"), "sub")
+            self.mode.addItem(_t("Division (vignetting)", "Dzielenie (winietowanie)"), "div")
+            self.neutral = QCheckBox(_t("Neutralise background colour", "Neutralizuj kolor tła"))
+            self.journal = QCheckBox(_t("Record the step in process-nerd-astro-code (+ history)", "Zapisz krok w process-nerd-astro-code (+ historia)")); self.journal.setChecked(True)
+            self.savemodel = QCheckBox(_t("Save the background model (.npy)", "Zapisz model tła (.npy)"))
+            rows = [(_t("Method:", "Metoda:"), self.method), (_t("Degree:", "Stopień:"), self.degree), (_t("Smoothness:", "Gładkość:"), self.smooth),
+                    (_t("Grid:", "Siatka:"), self.grid), (_t("Tolerance σ:", "Tolerancja σ:"), self.tol), (_t("Correction:", "Korekcja:"), self.mode)]
             for i, (lab, wdg) in enumerate(rows):
                 gg.addWidget(QLabel(lab), i // 2, (i % 2) * 2); gg.addWidget(wdg, i // 2, (i % 2) * 2 + 1)
             gg.addWidget(self.neutral, 3, 0, 1, 2); gg.addWidget(self.savemodel, 3, 2, 1, 2)
@@ -532,17 +590,17 @@ def gui_main(siril):
             self.method.currentIndexChanged.connect(self.sync_enabled); self.sync_enabled()
 
             ex = QHBoxLayout()
-            self.excl_label = QLabel("Wykluczenia: brak"); self.excl_label.setObjectName("muted")
-            b1 = QPushButton("+ Wyklucz zaznaczenie z Siril"); b1.clicked.connect(self.add_excl)
-            b2 = QPushButton("Wyczyść"); b2.clicked.connect(self.clear_excl)
+            self.excl_label = QLabel(_t("Exclusions: none", "Wykluczenia: brak")); self.excl_label.setObjectName("muted")
+            b1 = QPushButton(_t("+ Exclude the Siril selection", "+ Wyklucz zaznaczenie z Siril")); b1.clicked.connect(self.add_excl)
+            b2 = QPushButton(_t("Clear", "Wyczyść")); b2.clicked.connect(self.clear_excl)
             ex.addWidget(self.excl_label, 1); ex.addWidget(b1); ex.addWidget(b2)
             v.addLayout(ex)
 
             row = QHBoxLayout()
-            self.b_an = QPushButton("Analizuj (podgląd)"); self.b_an.clicked.connect(self.analyse)
-            self.b_mark = QPushButton("Pokaż próbki w Siril"); self.b_mark.clicked.connect(self.mark)
+            self.b_an = QPushButton(_t("Analyse (preview)", "Analizuj (podgląd)")); self.b_an.clicked.connect(self.analyse)
+            self.b_mark = QPushButton(_t("Show samples in Siril", "Pokaż próbki w Siril")); self.b_mark.clicked.connect(self.mark)
             self.b_mark.setEnabled(False)
-            self.b_apply = QPushButton("Usuń gradient"); self.b_apply.setObjectName("primary")
+            self.b_apply = QPushButton(_t("Remove gradient", "Usuń gradient")); self.b_apply.setObjectName("primary")
             self.b_apply.clicked.connect(self.apply)
             for b in (self.b_an, self.b_mark, self.b_apply):
                 row.addWidget(b)
@@ -552,7 +610,7 @@ def gui_main(siril):
 
             imgs = QHBoxLayout()
             self.imgs = []
-            for cap in ("PRZED", "MODEL TŁA", "PO"):
+            for cap in (_t("BEFORE", "PRZED"), _t("BACKGROUND MODEL", "MODEL TŁA"), _t("AFTER", "PO")):
                 col = QVBoxLayout()
                 c = QLabel(cap); c.setObjectName("muted"); c.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 im = QLabel(); im.setObjectName("img"); im.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -575,12 +633,12 @@ def gui_main(siril):
         def add_excl(self):
             try:
                 tool.add_selection_exclusion()
-                self.excl_label.setText(f"Wykluczenia: {len(tool.excl_rects)} obszar(y)")
+                self.excl_label.setText(_t(f"Exclusions: {len(tool.excl_rects)} area(s)", f"Wykluczenia: {len(tool.excl_rects)} obszar(y)"))
             except Exception as e:
-                QMessageBox.information(self, "Wykluczenie", str(e))
+                QMessageBox.information(self, _t("Exclusion", "Wykluczenie"), str(e))
 
         def clear_excl(self):
-            tool.excl_rects.clear(); self.excl_label.setText("Wykluczenia: brak")
+            tool.excl_rects.clear(); self.excl_label.setText(_t("Exclusions: none", "Wykluczenia: brak"))
 
         def busy(self, on, text=""):
             for b in (self.b_an, self.b_apply):
@@ -593,7 +651,7 @@ def gui_main(siril):
 
         def on_prog(self, i, n, el, eta):
             self.bar.show(); self.bar.setRange(0, n); self.bar.setValue(i)
-            self.bar.setFormat(f"{i}/{n} · zostało ~{int(eta // 60)}:{int(eta % 60):02d}")
+            self.bar.setFormat(_t(f"{i}/{n} · ~{int(eta // 60)}:{int(eta % 60):02d} left", f"{i}/{n} · zostało ~{int(eta // 60)}:{int(eta % 60):02d}"))
 
         def show_previews(self, res):
             self.res = res
@@ -606,11 +664,11 @@ def gui_main(siril):
             st = res["stats"]; names = "RGB" if len(st) == 3 else ["mono"]
             parts = [f"{names[i]}: {x['gradient_before_pct']:.1f}% → <b>{x['gradient_after_pct']:.1f}%</b>"
                      for i, x in enumerate(st)]
-            return (f"Gradient (rozpiętość tła): {' · '.join(parts)}<br>Próbki tła: {st[0]['used']}/{st[0]['samples']} "
-                    f"(odrzucone to obiekty/gwiazdy) · {res['took']:.1f}s")
+            return (_t(f"Gradient (background spread): {' · '.join(parts)}<br>Background samples: {st[0]['used']}/{st[0]['samples']} " f"(rejected = objects/stars) · {res['took']:.1f}s", f"Gradient (rozpiętość tła): {' · '.join(parts)}<br>Próbki tła: {st[0]['used']}/{st[0]['samples']} "
+                    f"(odrzucone to obiekty/gwiazdy) · {res['took']:.1f}s"))
 
         def analyse(self):
-            self.busy(True, "Analizuję tło…")
+            self.busy(True, _t("Analysing the background…", "Analizuję tło…"))
             p = self.params()
             self.run_job(lambda job: tool.analyse(**p), self.analysed)
 
@@ -618,27 +676,27 @@ def gui_main(siril):
             self.busy(False)
             if err:
                 self.result.setText("⚠ " + err); return
-            self.result.setText(self.describe(res) + "<br>Podgląd: nic jeszcze nie zmieniono.")
+            self.result.setText(self.describe(res) + _t("<br>Preview: nothing has been changed yet.", "<br>Podgląd: nic jeszcze nie zmieniono."))
             self.b_mark.setEnabled(True)
             self.show_previews(res)
 
         def mark(self):
             try:
                 n = tool.show_samples()
-                self.result.setText(self.result.text() + f"<br>W Siril: {n} próbek (zielone = użyte, czerwone = "
-                                                         f"odrzucone, pomarańczowe = wykluczenia).")
+                self.result.setText(self.result.text() + _t(f"<br>In Siril: {n} samples (green = used, red = " f"rejected, orange = exclusions).", f"<br>W Siril: {n} próbek (zielone = użyte, czerwone = "
+                                                         f"odrzucone, pomarańczowe = wykluczenia)."))
             except Exception as e:
                 QMessageBox.warning(self, "Siril", str(e))
 
         def apply(self):
             p = self.params()
             if self.r_seq.isChecked():
-                self.busy(True, "Przetwarzam sekwencję…")
+                self.busy(True, _t("Processing the sequence…", "Przetwarzam sekwencję…"))
                 self.run_job(lambda job: tool.apply_sequence(
                     progress=lambda i, n, el, eta: job.prog.emit(i, n, el, eta), cancel=lambda: job.stop, **p),
                     self.applied_seq)
             else:
-                self.busy(True, "Usuwam gradient…")
+                self.busy(True, _t("Removing the gradient…", "Usuwam gradient…"))
                 j, sm = self.journal.isChecked(), self.savemodel.isChecked()
                 self.run_job(lambda job: tool.apply(journal=j, save_model=sm, **p), self.applied)
 
@@ -646,13 +704,13 @@ def gui_main(siril):
             self.busy(False); tool.clear_overlay(); self.b_mark.setEnabled(False)
             if err:
                 self.result.setText("⚠ " + err); return
-            self.result.setText("✓ " + self.describe(res) + "<br>Cofniesz przez Undo w Siril."
-                                + (" Krok zapisany w process-nerd-astro-code." if self.journal.isChecked() else ""))
+            self.result.setText("✓ " + self.describe(res) + _t("<br>Undo in Siril reverts it.", "<br>Cofniesz przez Undo w Siril.")
+                                + (_t(" Step recorded in process-nerd-astro-code.", " Krok zapisany w process-nerd-astro-code.") if self.journal.isChecked() else ""))
             self.show_previews(res)
 
         def applied_seq(self, name, err):
             self.busy(False); self.bar.hide()
-            self.result.setText("⚠ " + err if err else (f"✓ Gotowe. Nowa sekwencja: <b>{name}</b>." if name else "Przerwano."))
+            self.result.setText("⚠ " + err if err else (_t(f"✓ Done. New sequence: <b>{name}</b>.", f"✓ Gotowe. Nowa sekwencja: <b>{name}</b>.") if name else _t("Cancelled.", "Przerwano.")))
 
         def resizeEvent(self, ev):
             super().resizeEvent(ev)
@@ -677,7 +735,7 @@ def main():
     try:
         siril.connect()
     except s.SirilConnectionError:
-        print("Nie udało się połączyć z Siril.")
+        print(_t("Could not connect to Siril.", "Nie udało się połączyć z Siril."))
         return
     try:
         if siril.is_cli() and len(sys.argv) > 1:
@@ -711,7 +769,7 @@ def main():
             gui_main(siril)
     except Exception as e:
         with contextlib.suppress(Exception):
-            siril.log(f"Gradient: błąd: {e}", s.LogColor.RED)
+            siril.log(_t(f"Gradient: error: {e}", f"Gradient: błąd: {e}"), s.LogColor.RED)
         print(traceback.format_exc())
     finally:
         with contextlib.suppress(Exception):

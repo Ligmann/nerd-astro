@@ -3,8 +3,8 @@
 #
 # Version 1.0.0
 """
-Claude Assistant for Siril
-==========================
+Nerd Astro clodeAI: Claude assistant for Siril
+==============================================
 
 AI assistant (Claude, Anthropic) with full access to Siril: it runs any Siril
 command, reads image/sequence statistics, measures stars, looks at the image
@@ -14,7 +14,7 @@ Two ways to use it
 ------------------
 1. Scripts menu -> "claude"  : chat window (PyQt6).
 2. Siril console (pyscript)  :
-       pyscript claude.py oceń to zdjęcie i zaproponuj dalszą obróbkę
+       pyscript claude.py evaluate this image and suggest the next steps
        pyscript claude.py -new            (start a new conversation)
        pyscript claude.py -gui            (open the chat window)
        pyscript claude.py -key sk-ant-... (save API key)
@@ -23,11 +23,13 @@ Two ways to use it
        pyscript claude.py -confirm on|off (ask before each Siril command, GUI only)
        pyscript claude.py -python on|off  (allow Claude to run Python code)
        pyscript claude.py -backend auto|claude_code|api
-       pyscript claude.py -goal <link|plik> opis efektu   (pracuj aż do rezultatu)
-       pyscript claude.py -best [życzenia]                 (najlepszy możliwy rezultat)
-       pyscript claude.py -learn jak działa rejestracja?    (tryb nauki)
-       pyscript claude.py -errors                           (pokaż log błędów)
+       pyscript claude.py -goal <link|file> description   (work until the result is reached)
+       pyscript claude.py -best [wishes]                  (best possible result)
+       pyscript claude.py -learn how does registration work?  (learning mode)
+       pyscript claude.py -cleanup on|off   (delete temporary files after each task)
+       pyscript claude.py -errors           (show the error log)
        pyscript claude.py -status
+       -lang=en|pl                          (interface language, remembered)
 
 The console and the window share one conversation, so you can continue in
 either. Answers from the console mode are printed in the Siril log.
@@ -48,6 +50,8 @@ import contextlib
 import threading
 import traceback
 import fnmatch
+import re
+import shutil
 import time
 
 import sirilpy as s
@@ -56,6 +60,54 @@ s.ensure_installed("anthropic", "opencv-python")
 import numpy as np
 import cv2
 import anthropic
+
+# --------------------------------------------------------------------------- #
+# Language (shared by all Nerd Astro plugins): English or Polish.
+# Stored in ~/.nerd-astro/settings.json; "-lang=pl" / "-lang=en" sets it.
+# --------------------------------------------------------------------------- #
+NERD_SETTINGS = os.path.join(os.path.expanduser("~"), ".nerd-astro", "settings.json")
+LANGUAGES = [("en", "English"), ("pl", "Polski")]
+
+
+def _read_settings():
+    try:
+        with open(NERD_SETTINGS, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def set_lang(code):
+    if code not in dict(LANGUAGES):
+        return
+    st = _read_settings()
+    st["lang"] = code
+    try:
+        os.makedirs(os.path.dirname(NERD_SETTINGS), exist_ok=True)
+        with open(NERD_SETTINGS, "w", encoding="utf-8") as f:
+            json.dump(st, f, indent=1)
+    except OSError:
+        pass
+
+
+def _initial_lang():
+    for a in sys.argv[1:]:
+        if a.startswith("-lang="):
+            code = a.split("=", 1)[1].strip().lower()
+            if code in dict(LANGUAGES):
+                set_lang(code)
+                return code
+    code = _read_settings().get("lang", "en")
+    return code if code in dict(LANGUAGES) else "en"
+
+
+LANG = _initial_lang()
+
+
+def _t(en, pl):
+    """Pick the UI text for the current language."""
+    return pl if LANG == "pl" else en
+
 
 VERSION = "1.0.0"
 DEFAULT_CONFIG = {
@@ -67,6 +119,9 @@ DEFAULT_CONFIG = {
     "max_image_px": 1568,
     "max_tool_loops": 40,
     "journal": True,          # save every image change to process-nerd-astro-code
+    "journal_keep": 5,        # keep full FITS only for the start + this many latest steps (0 = all)
+    "cleanup": True,          # delete intermediate sequences created during a task when it ends
+    "min_free_gb": 5,         # warn Claude (and skip journal FITS) below this much free disk space
     "backend": "auto",        # auto | claude_code | api
     "cc_model": "",           # model for Claude Code backend ("" = its default)
     "claude_path": "",
@@ -80,7 +135,7 @@ sequence registration data, measure stars, look at an autostretched preview of t
 and (if enabled) run Python code against the sirilpy API.
 
 How to work:
-- Reply in the user's language (usually Polish). Be concrete and practical.
+- Reply in the language the user writes in (English or Polish). Be concrete and practical.
 - Before changing anything, inspect: siril_status, then image_stats / analyze_stars / analyze_background / \
 view_image or sequence_info as relevant. Base your evaluation on measured numbers, not guesses.
 - Run Siril commands with siril_command exactly as they would be typed in the Siril console \
@@ -103,10 +158,11 @@ and why. Give a short verdict plus prioritised next steps.
 - Long multi-step pipelines: say what you are about to do, then do it step by step, verifying results.
 - Keep answers readable in a narrow window: short paragraphs and lists, no wide tables.
 - The user can type messages while you are working. They are appended to a tool result after a line "=== USER MESSAGE (typed while you were working) ===". Treat that text as a genuine message from the user: acknowledge it briefly and adapt your plan (stop, change parameters, answer the question) before continuing.
-- Every change of the image is automatically saved by the plugin as a numbered file in <working dir>/process-nerd-astro-code (000_start, 001_crop, ...) with historia.md and kroki.ssf. Always pass a short Polish `description` (what and why) to siril_command when it changes the image. To go back to an earlier state, load the file from that folder. You do not need to save intermediate checkpoints yourself.
+- Every change of the image is automatically saved by the plugin as a numbered file in <working dir>/process-nerd-astro-code (000_start, 001_crop, ...) with history.md and steps.ssf. Always pass a short `description` in the user's language (what and why) to siril_command when it changes the image. To go back to an earlier state, load the file from that folder. You do not need to save intermediate checkpoints yourself.
 - Hot pixels: if the script nerd_hotpixels.py is installed, prefer `pyscript nerd_hotpixels.py -run -sigma=5 -iso=0.5 -cfa=auto` (single image, star-safe, isolated hot pixels; add -cold for dead pixels) or `pyscript nerd_hotpixels.py -seq` (whole sequence -> new sequence hp_<name>). Best on raw CFA frames before debayering. It journals its own step, so pass -nojournal when you call it.
 - Gradient removal: if nerd_background.py is installed, you can use `pyscript nerd_background.py -run -nojournal -method=rbf|poly -degree=2 -smooth=0.5 -grid=16 -tol=2 -mode=sub|div [-neutral]` (sample grid with star/nebula rejection; logs gradient % before/after) as an alternative to subsky; `-seq` processes a whole sequence.
-- If a request starts with "[TRYB NAUKI]", act as a patient teacher: before each step explain what the tool/command does, why it is used at this stage, which parameters matter and what to look for in the result; afterwards show what changed (numbers or view_image) and give one tip. Use plain language and define jargon (FWHM, SNR, linear data, MTF, rejection...).
+- Disk space: intermediate sequences you create during a task (pp_, r_, bkg_, converted frames...) are deleted automatically when the task ends, unless still loaded in Siril. Always save results you want to keep as single files (stack result, best_final...). Never rely on intermediate frames between tasks; if the user wants to keep a sequence, tell them to turn off cleanup in Settings.
+- If a request starts with "[LEARN]", act as a patient teacher: before each step explain what the tool/command does, why it is used at this stage, which parameters matter and what to look for in the result; afterwards show what changed (numbers or view_image) and give one tip. Use plain language and define jargon (FWHM, SNR, linear data, MTF, rejection...).
 """
 
 # --------------------------------------------------------------------------- #
@@ -126,7 +182,7 @@ TOOLS = [
                               "description": {"type": "string",
                                               "description": "One short sentence in the user's language: what this "
                                                              "step does and why. Written to the processing journal "
-                                                             "(historia.md). Always provide it for image changes."}},
+                                                             "(history.md). Always provide it for image changes."}},
                              ["command"])},
     {"name": "siril_status",
      "description": "Current Siril state: working directory, loaded image (file, size, channels, bit depth) "
@@ -302,22 +358,22 @@ def _trunc(text, limit=12000):
 USER_NOTE_FMT = "\n\n=== USER MESSAGE (typed while you were working) ===\n{}\n=== END USER MESSAGE ==="
 
 SEQ_COMMANDS = {
-    "calibrate": "Kalibracja", "register": "Rejestracja", "seqapplyreg": "Aplikowanie rejestracji",
-    "convert": "Konwersja", "convertraw": "Konwersja", "seqsubsky": "Usuwanie tła (sekwencja)",
-    "seqextract_ha": "Ekstrakcja Ha", "seqextract_haoiii": "Ekstrakcja Ha/OIII", "seqextract_green": "Ekstrakcja G",
-    "seqcrop": "Kadrowanie sekwencji", "seqresample": "Skalowanie sekwencji", "seqcosme": "Cosmetic",
+    "calibrate": _t("Calibration", "Kalibracja"), "register": _t("Registration", "Rejestracja"), "seqapplyreg": _t("Applying registration", "Aplikowanie rejestracji"),
+    "convert": _t("Conversion", "Konwersja"), "convertraw": _t("Conversion", "Konwersja"), "seqsubsky": _t("Background removal (sequence)", "Usuwanie tła (sekwencja)"),
+    "seqextract_ha": _t("Ha extraction", "Ekstrakcja Ha"), "seqextract_haoiii": _t("Ha/OIII extraction", "Ekstrakcja Ha/OIII"), "seqextract_green": _t("G extraction", "Ekstrakcja G"),
+    "seqcrop": _t("Sequence crop", "Kadrowanie sekwencji"), "seqresample": _t("Sequence resample", "Skalowanie sekwencji"), "seqcosme": "Cosmetic",
     "seqcosme_cfa": "Cosmetic CFA", "seqfind_cosme": "Cosmetic", "seqfind_cosme_cfa": "Cosmetic CFA",
-    "seqplatesolve": "Plate solving", "seqsplit_cfa": "Podział CFA", "seqmtf": "MTF sekwencji",
-    "seqght": "GHT sekwencji", "seqasinh": "Asinh sekwencji", "seqlinstretch": "Rozciąganie sekwencji",
-    "seqfixbanding": "Banding sekwencji", "seqrl": "Dekonwolucja sekwencji", "seqsb": "Dekonwolucja sekwencji",
-    "seqwiener": "Dekonwolucja sekwencji", "seqstarnet": "StarNet sekwencji", "seqmerge_cfa": "Łączenie CFA",
+    "seqplatesolve": "Plate solving", "seqsplit_cfa": _t("CFA split", "Podział CFA"), "seqmtf": _t("Sequence MTF", "MTF sekwencji"),
+    "seqght": _t("Sequence GHT", "GHT sekwencji"), "seqasinh": _t("Sequence asinh", "Asinh sekwencji"), "seqlinstretch": _t("Sequence stretch", "Rozciąganie sekwencji"),
+    "seqfixbanding": _t("Sequence banding", "Banding sekwencji"), "seqrl": _t("Sequence deconvolution", "Dekonwolucja sekwencji"), "seqsb": _t("Sequence deconvolution", "Dekonwolucja sekwencji"),
+    "seqwiener": _t("Sequence deconvolution", "Dekonwolucja sekwencji"), "seqstarnet": _t("Sequence StarNet", "StarNet sekwencji"), "seqmerge_cfa": _t("CFA merge", "Łączenie CFA"),
 }
 OTHER_COMMANDS = {
-    "stack": "Stackowanie", "denoise": "Odszumianie", "starnet": "StarNet", "spcc": "SPCC",
-    "pcc": "PCC", "platesolve": "Plate solving", "subsky": "Usuwanie tła", "rl": "Dekonwolucja",
-    "sb": "Dekonwolucja", "wiener": "Dekonwolucja", "makepsf": "PSF", "graxpert_bg": "GraXpert tło",
-    "graxpert_deconv": "GraXpert dekonwolucja", "graxpert_denoise": "GraXpert odszumianie",
-    "pyscript": "Skrypt Python", "preprocess": "Preprocessing",
+    "stack": _t("Stacking", "Stackowanie"), "denoise": _t("Denoising", "Odszumianie"), "starnet": "StarNet", "spcc": "SPCC",
+    "pcc": "PCC", "platesolve": "Plate solving", "subsky": _t("Background removal", "Usuwanie tła"), "rl": _t("Deconvolution", "Dekonwolucja"),
+    "sb": _t("Deconvolution", "Dekonwolucja"), "wiener": _t("Deconvolution", "Dekonwolucja"), "makepsf": "PSF", "graxpert_bg": _t("GraXpert background", "GraXpert tło"),
+    "graxpert_deconv": _t("GraXpert deconvolution", "GraXpert dekonwolucja"), "graxpert_denoise": _t("GraXpert denoising", "GraXpert odszumianie"),
+    "pyscript": _t("Python script", "Skrypt Python"), "preprocess": "Preprocessing",
 }
 FRAME_EXT = (".fit", ".fits", ".fts", ".fz", ".fit.fz", ".fits.fz")
 IMG_EXT = FRAME_EXT + (".cr2", ".cr3", ".nef", ".arw", ".raf", ".dng", ".orf", ".rw2", ".pef", ".tif",
@@ -408,9 +464,131 @@ class ProgressMonitor:
 
 
 # --------------------------------------------------------------------------- #
+# Housekeeping: delete intermediate sequences created during a task, so that a
+# long processing session does not fill the disk (pp_, r_, bkg_... frames).
+# Only sequences whose .seq file AND frames were written after the task started
+# are removed; originals, stack results, masters and single saved images stay.
+# --------------------------------------------------------------------------- #
+
+def _free_gb(path):
+    try:
+        return shutil.disk_usage(path).free / 1e9
+    except Exception:
+        return None
+
+
+def _fmt_size(n):
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or unit == "TB":
+            return f"{n:.0f} {unit}" if unit in ("B", "KB") else f"{n:.1f} {unit}"
+        n /= 1024.0
+
+
+class Housekeeper:
+    FRAME_RE = r"^{name}\d{{5}}\.(fit|fits|fts)(\.fz)?$"
+
+    def __init__(self, siril, cfg):
+        self.siril, self.cfg = siril, cfg
+        self.start = None
+        self.roots = set()
+
+    def _wd(self):
+        with contextlib.suppress(Exception):
+            return self.siril.get_siril_wd()
+        return None
+
+    def begin(self):
+        self.start = time.time()
+        self.roots = set()
+        wd = self._wd()
+        if wd:
+            self.roots.add(os.path.abspath(wd))
+
+    def _dirs(self):
+        wd = self._wd()
+        if wd:
+            self.roots.add(os.path.abspath(wd))
+        seen, out = set(), []
+        for root in list(self.roots):
+            for base in (root, os.path.dirname(root)):
+                for d, depth in self._walk(base, 2):
+                    if d not in seen and os.path.basename(d) != JOURNAL_DIR:
+                        seen.add(d); out.append(d)
+        return out
+
+    @staticmethod
+    def _walk(base, depth):
+        stack = [(base, 0)]
+        while stack:
+            d, lv = stack.pop()
+            yield d, lv
+            if lv >= depth:
+                continue
+            with contextlib.suppress(OSError):
+                for e in os.scandir(d):
+                    if e.is_dir(follow_symlinks=False) and not e.name.startswith("."):
+                        stack.append((e.path, lv + 1))
+
+    def _loaded_seq(self):
+        with contextlib.suppress(Exception):
+            if self.siril.is_sequence_loaded():
+                return os.path.basename(str(self.siril.get_seq().seqname))
+        return None
+
+    def cleanup(self):
+        """Delete sequences created since begin(). Returns a short summary or ''."""
+        if not self.start or not self.cfg.get("cleanup", True):
+            return ""
+        t0 = self.start - 2
+        loaded = (self._loaded_seq() or "").rstrip("_")
+        removed, freed, kept = 0, 0, []
+        for d in self._dirs():
+            try:
+                entries = {e.name: e for e in os.scandir(d) if e.is_file(follow_symlinks=False)}
+            except OSError:
+                continue
+            for fname, e in entries.items():
+                if not fname.endswith(".seq"):
+                    continue
+                name = fname[:-4]
+                try:
+                    if e.stat().st_mtime < t0:
+                        continue
+                except OSError:
+                    continue
+                pat = re.compile(self.FRAME_RE.format(name=re.escape(name)), re.I)
+                frames = [x for n_, x in entries.items() if pat.match(n_)]
+                frames += [entries[n_] for n_ in (name + ".fit", name + ".fits", name + ".ser") if n_ in entries]
+                if not frames:
+                    continue
+                with contextlib.suppress(OSError):
+                    if min(x.stat().st_mtime for x in frames) < t0:
+                        continue          # frames older than the task: not ours
+                if name.rstrip("_") == loaded:
+                    kept.append(name); continue
+                victims = frames + [e] + [entries[n_] for n_ in (name + "conversion.txt", name + "_conversion.txt")
+                                          if n_ in entries]
+                for x in victims:
+                    try:
+                        size = x.stat().st_size
+                        os.remove(x.path)
+                        removed += 1; freed += size
+                    except OSError:
+                        pass
+        if not removed and not kept:
+            return ""
+        msg = _t(f"🧹 Removed {removed} temporary files ({_fmt_size(freed)} freed).",
+                 f"🧹 Usunięto {removed} plików tymczasowych (zwolniono {_fmt_size(freed)}).") if removed else ""
+        if kept:
+            msg += _t(f" Kept the sequence loaded in Siril: {', '.join(kept)}.",
+                      f" Zostawiono sekwencję wczytaną w Siril: {', '.join(kept)}.")
+        return msg.strip()
+
+
+# --------------------------------------------------------------------------- #
 # Processing journal: every change of the image is saved as a numbered file
-# in <working dir>/process-nerd-astro-code, with previews, historia.md and a
-# replayable Siril script (kroki.ssf).
+# in <working dir>/process-nerd-astro-code, with previews, history.md and a
+# replayable Siril script (steps.ssf).
 # --------------------------------------------------------------------------- #
 
 JOURNAL_DIR = "process-nerd-astro-code"
@@ -422,7 +600,7 @@ def _slug(text, n=24):
     out = "".join(ch if ch.isalnum() else "_" for ch in text.lower()).strip("_")
     while "__" in out:
         out = out.replace("__", "_")
-    return out[:n] or "krok"
+    return out[:n] or _t("step", "krok")
 
 
 class Journal:
@@ -440,7 +618,7 @@ class Journal:
             return None
         # if Siril's working dir is already the journal folder, do not nest another one inside
         d = wd if os.path.basename(os.path.normpath(wd)) == JOURNAL_DIR else os.path.join(wd, JOURNAL_DIR)
-        os.makedirs(os.path.join(d, "podglad"), exist_ok=True)
+        os.makedirs(os.path.join(d, "previews"), exist_ok=True)
         return d
 
     @staticmethod
@@ -476,7 +654,7 @@ class Journal:
                 return
             d = self.folder()
             if d and not self.load_steps(d):
-                self._record(d, [], "start", "Stan wyjściowy przed obróbką", "start")
+                self._record(d, [], "start", _t("Initial state before processing", "Stan wyjściowy przed obróbką"), "start")
         except Exception:
             self.errlog("journal start", traceback.format_exc())
 
@@ -498,10 +676,14 @@ class Journal:
         name = "start" if kind == "start" else ("python" if kind == "python" else command.split()[0])
         base = f"{n:03d}_{_slug(name)}"
         before_files = set(os.listdir(d))
-        self.siril.cmd(f'save "{os.path.relpath(os.path.join(d, base), self.siril.get_siril_wd())}"')
-        saved = sorted(f for f in os.listdir(d) if f.startswith(base + ".") and f not in before_files) or \
-            sorted(f for f in os.listdir(d) if f.startswith(base + "."))
-        preview = os.path.join("podglad", base + ".jpg")
+        free = _free_gb(d)
+        low_disk = kind != "start" and free is not None and free < float(self.cfg.get("min_free_gb", 5))
+        if not low_disk:
+            self.siril.cmd(f'save "{os.path.relpath(os.path.join(d, base), self.siril.get_siril_wd())}"')
+        saved = [] if low_disk else (
+            sorted(f for f in os.listdir(d) if f.startswith(base + ".") and f not in before_files) or
+            sorted(f for f in os.listdir(d) if f.startswith(base + ".")))
+        preview = os.path.join("previews", base + ".jpg")
         try:
             jpg = self._preview_jpeg()
             with open(os.path.join(d, preview), "wb") as f:
@@ -512,7 +694,10 @@ class Journal:
         step = {"n": n, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind, "command": command,
                 "description": description or "", "file": saved[0] if saved else base,
                 "preview": preview, "folder": d}
+        if low_disk:
+            step["file_removed"] = True
         steps.append(step)
+        self._prune(d, steps)
         tmp = os.path.join(d, "journal.json.tmp")
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(steps, f, ensure_ascii=False, indent=1)
@@ -521,6 +706,20 @@ class Journal:
         self._write_script(d, steps)
         self.on_step(step, steps[-2] if len(steps) > 1 else None)
         return step
+
+    def _prune(self, d, steps):
+        """Keep full FITS only for the start and the latest N steps; older steps keep their preview."""
+        keep = int(self.cfg.get("journal_keep", 5) or 0)
+        if keep <= 0:
+            return
+        for st in steps[1:-keep]:
+            if st.get("file_removed"):
+                continue
+            p = os.path.join(d, st["file"])
+            with contextlib.suppress(OSError):
+                if os.path.isfile(p):
+                    os.remove(p)
+            st["file_removed"] = True
 
     def _preview_jpeg(self, max_px=900):
         """Display-like preview: real pixels for stretched data, Siril autostretch for linear data."""
@@ -548,43 +747,45 @@ class Journal:
 
     @staticmethod
     def _write_history(d, steps):
-        lines = ["# Historia obróbki (Claude dla Siril)", "",
+        lines = [_t("# Processing history (Claude for Siril)", "# Historia obróbki (Claude dla Siril)"), "",
                  f"Folder: `{d}`", "",
-                 "Każdy krok to osobny plik: wynik po kroku. Stan *przed* krokiem to plik z poprzedniego kroku.",
-                 "Skrypt `kroki.ssf` pozwala powtórzyć komendy Siril na innym obrazie.", ""]
+                 _t("Each step is a separate file: the result after the step. The state *before* a step is the file of the previous step.", "Każdy krok to osobny plik: wynik po kroku. Stan *przed* krokiem to plik z poprzedniego kroku."),
+                 _t("The script `steps.ssf` repeats the Siril commands on another image.", "Skrypt `steps.ssf` pozwala powtórzyć komendy Siril na innym obrazie."), ""]
         for i, st in enumerate(steps):
             lines.append(f"## {st['n']:03d} · {st['command'].split()[0] if st['kind'] == 'siril' else st['kind']} · {st['time']}")
             if st.get("description"):
-                lines.append(f"- **Co i dlaczego:** {st['description']}")
+                lines.append(f"- **{_t('What and why', 'Co i dlaczego')}:** {st['description']}")
             if st["kind"] == "python":
-                lines.append("- **Kod Python:**\n\n```python\n" + st["command"] + "\n```")
+                lines.append(f"- **{_t('Python code', 'Kod Python')}:**\n\n```python\n" + st["command"] + "\n```")
             elif st["kind"] != "start":
-                lines.append(f"- **Komenda:** `{st['command']}`")
-            lines.append(f"- **Plik po kroku:** `{st['file']}`")
+                lines.append(_t(f"- **Command:** `{st['command']}`", f"- **Komenda:** `{st['command']}`"))
+            lines.append(_t(f"- **File after the step:** `{st['file']}`", f"- **Plik po kroku:** `{st['file']}`")
+                         + (_t(" (FITS removed to save disk space, preview kept)",
+                               " (FITS usunięty dla oszczędności miejsca, podgląd zachowany)") if st.get("file_removed") else ""))
             if i > 0:
-                lines.append(f"- **Plik przed krokiem:** `{steps[i - 1]['file']}`")
+                lines.append(_t(f"- **File before the step:** `{steps[i - 1]['file']}`", f"- **Plik przed krokiem:** `{steps[i - 1]['file']}`"))
             lines.append("")
-        with open(os.path.join(d, "historia.md"), "w", encoding="utf-8") as f:
+        with open(os.path.join(d, "history.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(lines))
 
     @staticmethod
     def _write_script(d, steps):
         lines = ["############################################",
-                 "# Kroki obróbki zapisane przez Claude dla Siril",
-                 "# Wczytaj obraz w Siril i uruchom ten skrypt (Scripts lub konsola),",
-                 "# żeby powtórzyć te same komendy. Kroki w Pythonie są tylko opisane.",
+                 _t("# Processing steps recorded by Claude for Siril", "# Kroki obróbki zapisane przez Claude dla Siril"),
+                 _t("# Load an image in Siril and run this script (Scripts menu or console)", "# Wczytaj obraz w Siril i uruchom ten skrypt (Scripts lub konsola),"),
+                 _t("# to repeat the same commands. Python steps are only described.", "# żeby powtórzyć te same komendy. Kroki w Pythonie są tylko opisane."),
                  "############################################",
                  "requires 1.4.0", ""]
         for st in steps[1:]:
             desc = (st.get("description") or "").replace("\n", " ")
             lines.append(f"# {st['n']:03d} {desc}".rstrip())
             if st["kind"] == "python":
-                lines.append("# (krok w Pythonie - nie da się odtworzyć komendą Siril, patrz historia.md)")
+                lines.append(_t("# (Python step - cannot be replayed as a Siril command, see history.md)", "# (krok w Pythonie - nie da się odtworzyć komendą Siril, patrz history.md)"))
             elif st["command"].split()[0].lower() in REPLAY_SKIP:
                 lines.append("# " + st["command"])
             else:
                 lines.append(st["command"])
-        with open(os.path.join(d, "kroki.ssf"), "w", encoding="utf-8") as f:
+        with open(os.path.join(d, "steps.ssf"), "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
 
 
@@ -693,6 +894,11 @@ class SirilTools:
                     step = self.journal.record(line, description)
                     if step:
                         saved_note = f"\njournal: image changed, saved as {JOURNAL_DIR}/{step['file']}"
+            free = _free_gb(self.siril.get_siril_wd() or ".")
+            if free is not None and free < float(self.cfg.get("min_free_gb", 5)):
+                saved_note += (f"\nWARNING: only {free:.1f} GB free on the disk. Avoid creating new large intermediate "
+                               "sequences; tell the user. Intermediate sequences of this task are deleted "
+                               "automatically when it ends.")
             out.append(f"$ {line}\nstatus: {status} (took {_fmt_dur(dur)}){saved_note}\n"
                        f"log:\n{new.strip() or '(no log output)'}")
             if status != "OK":
@@ -784,7 +990,7 @@ class SirilTools:
 
     def t_analyze_stars(self, channel=None):
         self._require_image()
-        self.notify("Mierzę gwiazdy...")
+        self.notify(_t("Measuring stars...", "Mierzę gwiazdy..."))
         stars = self.siril.get_image_stars(channel) if channel is not None else self.siril.get_image_stars()
         if not stars:
             return "No stars detected."
@@ -1059,7 +1265,7 @@ class SirilTools:
             sig_after = self.journal.signature()
             if sig_after is not None and sig_after != sig_before:
                 first = next((l.strip("# ").strip() for l in code.splitlines() if l.strip()), "")
-                step = self.journal.record(code, first if code.lstrip().startswith("#") else "Krok w Pythonie",
+                step = self.journal.record(code, first if code.lstrip().startswith("#") else _t("Python step", "Krok w Pythonie"),
                                            kind="python")
                 if step:
                     res += f"\njournal: image changed, saved as {JOURNAL_DIR}/{step['file']}"
@@ -1095,12 +1301,12 @@ class Agent:
         else:
             history.append({"role": "user", "content": [new_block]})
         self.store.save_history(history)
-        loops = 250 if ("[CEL]" in user_text[:30] or "[NAJLEPSZY]" in user_text[:30]) else int(self.cfg.get("max_tool_loops", 40))
+        loops = 250 if ("[GOAL]" in user_text[:30] or "[BEST]" in user_text[:30]) else int(self.cfg.get("max_tool_loops", 40))
         for _ in range(loops):
             if self.cancel.is_set():
-                self.on_status("Przerwano.")
+                self.on_status(_t("Cancelled.", "Przerwano."))
                 break
-            self.on_status("Claude myśli...")
+            self.on_status(_t("Claude is thinking...", "Claude myśli..."))
             resp = self.client.beta.messages.create(
                 model=self.cfg["model"],
                 max_tokens=16000,
@@ -1125,13 +1331,13 @@ class Agent:
 
             if resp.stop_reason == "refusal":
                 det = getattr(resp, "stop_details", None)
-                self.on_text("[Claude odmówił odpowiedzi"
+                self.on_text(_t("[Claude declined to answer", "[Claude odmówił odpowiedzi")
                              + (f": {det.explanation}" if det and getattr(det, "explanation", None) else "") + "]")
                 break
             if resp.stop_reason == "pause_turn":
                 continue
             if resp.stop_reason == "max_tokens":
-                self.on_text("[Odpowiedź ucięta - limit tokenów. Napisz 'kontynuuj'.]")
+                self.on_text(_t("[Answer cut off - token limit. Type 'continue'.]", "[Odpowiedź ucięta - limit tokenów. Napisz 'kontynuuj'.]"))
                 break
             uses = [b for b in resp.content if b.type == "tool_use"]
             if resp.stop_reason != "tool_use" or not uses:
@@ -1149,7 +1355,7 @@ class Agent:
             history.append({"role": "user", "content": results})
             self.store.save_history(history)
         else:
-            self.on_text("[Osiągnięto limit kroków narzędzi w tej turze.]")
+            self.on_text(_t("[Tool step limit reached for this turn.]", "[Osiągnięto limit kroków narzędzi w tej turze.]"))
 
 
 # --------------------------------------------------------------------------- #
@@ -1213,12 +1419,36 @@ def find_claude_cli(cfg=None):
     if w:
         cands.append(w)
     home = os.path.expanduser("~")
-    cands += [os.path.join(home, ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude",
-              os.path.join(home, ".claude/local/claude"), os.path.join(home, ".npm-global/bin/claude")]
+    if os.name == "nt":
+        appdata = os.environ.get("APPDATA", os.path.join(home, "AppData", "Roaming"))
+        local = os.environ.get("LOCALAPPDATA", os.path.join(home, "AppData", "Local"))
+        cands += [os.path.join(home, ".local", "bin", "claude.exe"), os.path.join(home, ".claude", "local", "claude.exe"),
+                  os.path.join(local, "Programs", "claude", "claude.exe"), os.path.join(appdata, "npm", "claude.cmd")]
+    else:
+        cands += [os.path.join(home, ".local/bin/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude",
+                  "/usr/bin/claude", os.path.join(home, ".claude/local/claude"),
+                  os.path.join(home, ".npm-global/bin/claude")]
     for c in cands:
-        if c and os.path.isfile(c) and os.access(c, os.X_OK):
+        if c and os.path.isfile(c) and (os.name == "nt" or os.access(c, os.X_OK)):
             return c
     return None
+
+
+def _helper_python():
+    """Python used to run the small stdlib-only MCP proxy for Claude Code.
+    macOS: Siril's bundled Python cannot run outside Siril, so use the system one.
+    Windows / Linux: Siril's own Python works."""
+    if sys.platform == "darwin":
+        for p in ("/usr/bin/python3", "/opt/homebrew/bin/python3", "/usr/local/bin/python3"):
+            if os.path.exists(p):
+                return p
+    if sys.executable and os.path.exists(sys.executable):
+        exe = sys.executable
+        if os.name == "nt" and exe.lower().endswith("pythonw.exe"):
+            alt = exe[:-len("pythonw.exe")] + "python.exe"
+            exe = alt if os.path.exists(alt) else exe
+        return exe
+    return shutil.which("python3") or shutil.which("python") or "python3"
 
 
 def pick_backend(cfg):
@@ -1299,7 +1529,7 @@ class ClaudeCodeAgent:
         self.on_text, self.on_status, self.on_tool = on_text, on_status, on_tool
         self.cli = find_claude_cli(cfg)
         if not self.cli:
-            raise RuntimeError("Nie znaleziono Claude Code ('claude'). Zainstaluj go albo ustaw klucz API.")
+            raise RuntimeError(_t("Claude Code ('claude') not found. Install it or set an API key.", "Nie znaleziono Claude Code ('claude'). Zainstaluj go albo ustaw klucz API."))
         self.tools = SirilTools(siril, cfg, confirm=confirm, notify=on_status, progress=on_progress,
                                 errlog=store.log_error)
         self.cancel = threading.Event()
@@ -1324,7 +1554,7 @@ class ClaudeCodeAgent:
             proxy = os.path.join(self.store.dir, "siril_mcp_proxy.py")
             with open(proxy, "w") as f:
                 f.write(MCP_PROXY_SRC)
-            py = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else (sys.executable or "python3")
+            py = _helper_python()
             mcp_cfg = os.path.join(self.store.dir, "mcp.json")
             with open(mcp_cfg, "w") as f:
                 json.dump({"mcpServers": {"siril": {
@@ -1335,7 +1565,7 @@ class ClaudeCodeAgent:
             ok = self._run(user_text, mcp_cfg, sid)
             if not ok and sid and not self.cancel.is_set():
                 # session could not be resumed: start a fresh one
-                self.on_status("Nowa sesja Claude Code...")
+                self.on_status(_t("New Claude Code session...", "Nowa sesja Claude Code..."))
                 self._run(user_text, mcp_cfg, None)
         finally:
             bridge.close()
@@ -1358,22 +1588,27 @@ class ClaudeCodeAgent:
         env = dict(os.environ)
         env.setdefault("MCP_TOOL_TIMEOUT", "7200000")     # long Siril jobs (stacking...)
         env.setdefault("MCP_TIMEOUT", "60000")
-        env["PATH"] = env.get("PATH", "") + ":/usr/local/bin:/opt/homebrew/bin:" + os.path.expanduser("~/.local/bin")
+        extra = [os.path.expanduser(os.path.join("~", ".local", "bin"))]
+        if os.name != "nt":
+            extra += ["/usr/local/bin", "/opt/homebrew/bin"]
+        env["PATH"] = os.pathsep.join([env.get("PATH", "")] + extra)
         try:
             wd = self.siril.get_siril_wd() or os.path.expanduser("~")
         except Exception:
             wd = os.path.expanduser("~")
         if not os.path.isdir(wd):
             wd = os.path.expanduser("~")
-        self.on_status("Claude Code myśli...")
+        self.on_status(_t("Claude Code is thinking...", "Claude Code myśli..."))
         self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                     stderr=subprocess.PIPE, text=True, cwd=wd, env=env, bufsize=1)
+                                     stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+                                     cwd=wd, env=env, bufsize=1,
+                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         result_seen, ok, err_lines = False, False, []
         threading.Thread(target=lambda: err_lines.extend(self.proc.stderr.readlines()), daemon=True).start()
         for line in self.proc.stdout:
             if self.cancel.is_set():
                 self.proc.terminate()
-                self.on_status("Przerwano.")
+                self.on_status(_t("Cancelled.", "Przerwano."))
                 break
             try:
                 ev = json.loads(line)
@@ -1391,14 +1626,14 @@ class ClaudeCodeAgent:
                         name = b.get("name", "").replace("mcp__siril__", "")
                         self.on_tool(name, b.get("input") or {})
                         self.store.add_transcript("tool", name=name, detail=tool_detail(name, b.get("input") or {}))
-                        self.on_status(f"Wykonuję {name}...")
+                        self.on_status(_t(f"Running {name}...", f"Wykonuję {name}..."))
                     elif b.get("type") == "thinking" and b.get("thinking", "").strip():
                         self.on_status(b["thinking"].strip())
             elif t == "result":
                 result_seen = True
                 ok = not ev.get("is_error")
                 if ev.get("is_error"):
-                    msg = ev.get("result") or ev.get("subtype") or "błąd"
+                    msg = ev.get("result") or ev.get("subtype") or _t("error", "błąd")
                     if sid and "session" in str(msg).lower():
                         return False
                     self.store.log_error("claude code result error", msg)
@@ -1410,8 +1645,8 @@ class ClaudeCodeAgent:
                 return False
             self.store.log_error("claude code exited without result",
                                  f"exit={self.proc.returncode}\n{err[-4000:]}")
-            self.on_text("[Claude Code zakończył się bez odpowiedzi"
-                         + (f": {err[-800:]}" if err else "") + ". Czy jesteś zalogowany? Uruchom w terminalu: claude]")
+            self.on_text(_t("[Claude Code finished without an answer", "[Claude Code zakończył się bez odpowiedzi")
+                         + (f": {err[-800:]}" if err else "") + _t(". Are you logged in? Run in a terminal: claude]", ". Czy jesteś zalogowany? Uruchom w terminalu: claude]"))
             return True
         return ok or self.cancel.is_set() or result_seen
 
@@ -1435,22 +1670,22 @@ def create_agent(siril, store, cfg, on_text, on_status, on_tool, confirm=None, o
 
 def describe_api_error(e):
     if isinstance(e, anthropic.AuthenticationError):
-        return ("Brak/niepoprawny klucz API. Ustaw go: w oknie (Ustawienia) albo w konsoli "
-                "'pyscript claude.py -key sk-ant-...'.")
+        return (_t("Missing/invalid API key. Set it in the window (Settings) or in the console " "'pyscript claude.py -key sk-ant-...'.", "Brak/niepoprawny klucz API. Ustaw go: w oknie (Ustawienia) albo w konsoli "
+                "'pyscript claude.py -key sk-ant-...'."))
     if isinstance(e, anthropic.PermissionDeniedError):
-        return f"Brak uprawnień klucza API: {e.message}"
+        return _t(f"API key lacks permission: {e.message}", f"Brak uprawnień klucza API: {e.message}")
     if isinstance(e, anthropic.NotFoundError):
         return f"Nieznany model lub endpoint: {e.message}"
     if isinstance(e, anthropic.RateLimitError):
-        return "Limit zapytań API - spróbuj za chwilę."
+        return _t("API rate limit - try again in a moment.", "Limit zapytań API - spróbuj za chwilę.")
     if isinstance(e, anthropic.BadRequestError):
-        return f"Błędne zapytanie API: {e.message}"
+        return _t(f"Bad API request: {e.message}", f"Błędne zapytanie API: {e.message}")
     if isinstance(e, anthropic.APIStatusError):
-        return f"Błąd API ({e.status_code}): {e.message}"
+        return _t(f"API error ({e.status_code}): {e.message}", f"Błąd API ({e.status_code}): {e.message}")
     if isinstance(e, anthropic.APIConnectionError):
-        return "Brak połączenia z API Anthropic - sprawdź internet."
+        return _t("No connection to the Anthropic API - check your internet.", "Brak połączenia z API Anthropic - sprawdź internet.")
     if isinstance(e, TypeError) and ("credentials" in str(e).lower() or "api_key" in str(e).lower()):
-        return ("Brak klucza API. Ustaw go w Ustawieniach okna albo 'pyscript claude.py -key sk-ant-...'.")
+        return (_t("No API key. Set it in the window Settings or 'pyscript claude.py -key sk-ant-...'.", "Brak klucza API. Ustaw go w Ustawieniach okna albo 'pyscript claude.py -key sk-ant-...'."))
     return f"{type(e).__name__}: {e}"
 
 
@@ -1483,10 +1718,10 @@ def console_main(siril, argv):
         opt = args.pop(0).lower()
         if opt == "-new":
             store.reset_history()
-            siril_print(siril, "Claude: nowa rozmowa.", s.LogColor.GREEN)
+            siril_print(siril, _t("Claude: new conversation.", "Claude: nowa rozmowa."), s.LogColor.GREEN)
         elif opt == "-key" and args:
             cfg["api_key"] = args.pop(0); changed = True
-            siril_print(siril, "Claude: klucz API zapisany.", s.LogColor.GREEN)
+            siril_print(siril, _t("Claude: API key saved.", "Claude: klucz API zapisany."), s.LogColor.GREEN)
         elif opt == "-model" and args:
             cfg["model"] = args.pop(0); changed = True
         elif opt == "-effort" and args:
@@ -1498,45 +1733,50 @@ def console_main(siril, argv):
                 with open(store.errors_path, encoding="utf-8") as f:
                     tail = f.read()[-6000:]
             except FileNotFoundError:
-                tail = "(brak błędów)"
-            siril_print(siril, f"Log błędów ({store.errors_path}):\n{tail}", s.LogColor.SALMON)
+                tail = _t("(no errors)", "(brak błędów)")
+            siril_print(siril, _t(f"Error log ({store.errors_path}):\n{tail}", f"Log błędów ({store.errors_path}):\n{tail}"), s.LogColor.SALMON)
             return
         elif opt == "-goal" and args:
             src = args.pop(0)
-            args = GOAL_PROMPT.format(src=src, desc=" ".join(args) or "(kieruj się wzorem)", n=8).split(" ")
+            args = GOAL_PROMPT.format(src=src, desc=" ".join(args) or _t("(follow the reference)", "(kieruj się wzorem)"), n=8).split(" ")
             break
         elif opt == "-best":
-            args = BEST_PROMPT.format(desc=" ".join(args) or "(brak, zdecyduj sam)", n=12).split(" ")
+            args = BEST_PROMPT.format(desc=" ".join(args) or _t("(none, decide yourself)", "(brak, zdecyduj sam)"), n=12).split(" ")
             break
         elif opt == "-learn":
-            args = ["[TRYB NAUKI]"] + args
+            args = ["[LEARN]"] + args
             break
         elif opt == "-backend" and args:
             cfg["backend"] = args.pop(0).lower(); changed = True
         elif opt == "-python" and args:
             cfg["allow_python"] = onoff(args.pop(0)); changed = True
+        elif opt == "-cleanup" and args:
+            cfg["cleanup"] = onoff(args.pop(0)); changed = True
+        elif opt.startswith("-lang="):
+            continue
         elif opt == "-gui":
             return gui_main(siril)
         elif opt == "-status":
             siril_print(siril, f"Claude Assistant {VERSION}: backend={pick_backend(cfg)} "
-                               f"(claude cli: {find_claude_cli(cfg) or 'brak'}) model={cfg['model']} effort={cfg['effort']} "
-                               f"python={'on' if cfg['allow_python'] else 'off'} "
-                               f"key={'zapisany' if cfg.get('api_key') else ('env' if os.environ.get('ANTHROPIC_API_KEY') else 'brak')} "
-                               f"rozmowa={len(store.load_history())} wiadomości", s.LogColor.BLUE)
+                               f"(claude cli: {find_claude_cli(cfg) or 'none'}) model={cfg['model']} effort={cfg['effort']} "
+                               f"python={'on' if cfg['allow_python'] else 'off'} cleanup={'on' if cfg.get('cleanup', True) else 'off'} lang={LANG} "
+                               f"key={'saved' if cfg.get('api_key') else ('env' if os.environ.get('ANTHROPIC_API_KEY') else 'none')} "
+                               f"conversation={len(store.load_history())} messages", s.LogColor.BLUE)
         elif opt in ("-h", "-help", "--help"):
             siril_print(siril, __doc__, s.LogColor.BLUE)
             return
         else:
-            siril_print(siril, f"Claude: nieznana opcja {opt}", s.LogColor.RED)
+            siril_print(siril, _t(f"Claude: unknown option {opt}", f"Claude: nieznana opcja {opt}"), s.LogColor.RED)
             return
     if changed:
         store.save_config(cfg)
-        siril_print(siril, f"Claude: ustawienia zapisane (model={cfg['model']}, effort={cfg['effort']}, "
-                           f"confirm={cfg['confirm_commands']}, python={cfg['allow_python']}).", s.LogColor.GREEN)
+        siril_print(siril, _t("Claude: settings saved", "Claude: ustawienia zapisane") +
+                    f" (model={cfg['model']}, effort={cfg['effort']}, confirm={cfg['confirm_commands']}, "
+                    f"python={cfg['allow_python']}, cleanup={cfg.get('cleanup', True)}).", s.LogColor.GREEN)
     question = " ".join(args).strip()
     if not question:
         return
-    siril_print(siril, f"Ty: {short_display(question)}", s.LogColor.BLUE)
+    siril_print(siril, _t("You: ", "Ty: ") + short_display(question), s.LogColor.BLUE)
 
     def on_tool(name, inp):
         if name == "siril_command":
@@ -1551,7 +1791,15 @@ def console_main(siril, argv):
                              on_text=lambda t: siril_print(siril, "Claude: " + t, s.LogColor.GREEN),
                              on_status=lambda t: siril_print(siril, "  … " + t, s.LogColor.DEFAULT),
                              on_tool=on_tool)
-        agent.ask(question)
+        hk = Housekeeper(siril, cfg)
+        hk.begin()
+        try:
+            agent.ask(question)
+        finally:
+            with contextlib.suppress(Exception):
+                msg = hk.cleanup()
+                if msg:
+                    siril_print(siril, "Claude: " + msg, s.LogColor.GREEN)
     except Exception as e:
         store.log_error("console turn", traceback.format_exc())
         siril_print(siril, "Claude: " + describe_api_error(e), s.LogColor.RED)
@@ -1562,45 +1810,45 @@ def console_main(siril, argv):
 # --------------------------------------------------------------------------- #
 
 ACTIONS = {
-    "Ocena": [
-        ("Oceń zdjęcie", "Oceń jakość aktualnie wczytanego obrazu: szum/SNR, gradienty, gwiazdy (FWHM, okrągłość, "
-                         "pole), kolory, obcięcia, etap linear/nielinear. Daj werdykt i listę kolejnych kroków."),
-        ("Gwiazdy i optyka", "Przeanalizuj gwiazdy w całym polu: FWHM, okrągłość, różnice między rogami i środkiem. "
-                             "Czy widać tilt, komę, krzywiznę pola, błędy prowadzenia lub ostrości? Obejrzyj rogi 1:1."),
-        ("Tło i gradienty", "Oceń tło: gradienty, winietowanie, zafarb kolorystyczny. Zaproponuj metodę i parametry "
-                            "usuwania gradientu, ale niczego jeszcze nie zmieniaj."),
-        ("Szum i SNR", "Oceń poziom szumu i SNR obrazu. Czy warto odszumiać teraz, czy po rozciągnięciu? Jakie "
-                       "narzędzie i siła?"),
-        ("Oceń sekwencję", "Przeanalizuj wczytaną sekwencję: jakość każdej klatki (FWHM, okrągłość, tło, liczba "
-                           "gwiazd), które odrzucić i dlaczego, jak najlepiej ją zestackować."),
+    _t("Evaluate", "Ocena"): [
+        (_t("Evaluate image", "Oceń zdjęcie"), _t("Evaluate the quality of the currently loaded image: noise/SNR, gradients, stars (FWHM, roundness, " "field), colour, clipping, linear/non-linear stage. Give a verdict and a list of next steps.", "Oceń jakość aktualnie wczytanego obrazu: szum/SNR, gradienty, gwiazdy (FWHM, okrągłość, "
+                         "pole), kolory, obcięcia, etap linear/nielinear. Daj werdykt i listę kolejnych kroków.")),
+        (_t("Stars and optics", "Gwiazdy i optyka"), _t("Analyse the stars across the whole field: FWHM, roundness, differences between the corners and the centre. " "Is there tilt, coma, field curvature, guiding or focus errors? Look at the corners at 1:1.", "Przeanalizuj gwiazdy w całym polu: FWHM, okrągłość, różnice między rogami i środkiem. "
+                             "Czy widać tilt, komę, krzywiznę pola, błędy prowadzenia lub ostrości? Obejrzyj rogi 1:1.")),
+        (_t("Background and gradients", "Tło i gradienty"), _t("Evaluate the background: gradients, vignetting, colour cast. Suggest a gradient removal method and " "parameters, but do not change anything yet.", "Oceń tło: gradienty, winietowanie, zafarb kolorystyczny. Zaproponuj metodę i parametry "
+                            "usuwania gradientu, ale niczego jeszcze nie zmieniaj.")),
+        (_t("Noise and SNR", "Szum i SNR"), _t("Evaluate the noise level and SNR of the image. Is it worth denoising now or after stretching? Which " "tool and strength?", "Oceń poziom szumu i SNR obrazu. Czy warto odszumiać teraz, czy po rozciągnięciu? Jakie "
+                       "narzędzie i siła?")),
+        (_t("Evaluate sequence", "Oceń sekwencję"), _t("Analyse the loaded sequence: quality of every frame (FWHM, roundness, background, number of " "stars), which to reject and why, how best to stack it.", "Przeanalizuj wczytaną sekwencję: jakość każdej klatki (FWHM, okrągłość, tło, liczba "
+                           "gwiazd), które odrzucić i dlaczego, jak najlepiej ją zestackować.")),
     ],
-    "Obróbka": [
-        ("Nadzoruj stackowanie", "Nadzoruj stackowanie moich danych od początku do końca: sprawdź katalog roboczy "
+    _t("Process", "Obróbka"): [
+        (_t("Supervise stacking", "Nadzoruj stackowanie"), _t("Supervise stacking my data from start to finish: check the working directory " "and files (lights/darks/flats/biases), plan the steps, run calibration, " "registration and stacking. After each stage check the result and the log, evaluate the frames and reject " "weak ones, and at the end evaluate the stack and summarise. Before starting, show the plan and ask about " "anything that cannot be determined from the files.", "Nadzoruj stackowanie moich danych od początku do końca: sprawdź katalog roboczy "
                                  "i pliki (lights/darks/flats/biases), zaplanuj kroki, wykonaj kalibrację, "
                                  "rejestrację i stack. Po każdym etapie sprawdź wynik i log, oceń klatki i odrzuć "
                                  "słabe, a na końcu oceń stack i podsumuj. Przed startem pokaż plan i zapytaj o "
-                                 "rzeczy, których nie da się ustalić z plików."),
-        ("Usuń gradient", "Usuń gradient z obrazu: oceń tło, dobierz metodę i parametry, wykonaj, sprawdź wynik "
-                          "i porównaj przed/po."),
-        ("Kalibracja kolorów", "Wykonaj kalibrację kolorów (najlepiej SPCC po plate solvingu), sprawdź wynik i balans tła."),
-        ("Odszumianie", "Odszum obraz: oceń szum i etap obróbki, dobierz narzędzie i siłę, wykonaj i porównaj przed/po."),
-        ("Rozciągnij", "Rozciągnij obraz z danych liniowych do nieliniowych (np. GHT/asinh), dbając o gwiazdy i "
-                       "tło. Pokaż wynik."),
-        ("Pełna obróbka", "Przeprowadź pełny post-processing wczytanego stacka krok po kroku (kadrowanie, gradient, "
+                                 "rzeczy, których nie da się ustalić z plików.")),
+        (_t("Remove gradient", "Usuń gradient"), _t("Remove the gradient from the image: evaluate the background, choose a method and parameters, run it, check the result " "and compare before/after.", "Usuń gradient z obrazu: oceń tło, dobierz metodę i parametry, wykonaj, sprawdź wynik "
+                          "i porównaj przed/po.")),
+        (_t("Colour calibration", "Kalibracja kolorów"), _t("Run colour calibration (preferably SPCC after plate solving), check the result and the background balance.", "Wykonaj kalibrację kolorów (najlepiej SPCC po plate solvingu), sprawdź wynik i balans tła.")),
+        (_t("Denoise", "Odszumianie"), _t("Denoise the image: evaluate the noise and the processing stage, choose a tool and strength, run it and compare before/after.", "Odszum obraz: oceń szum i etap obróbki, dobierz narzędzie i siłę, wykonaj i porównaj przed/po.")),
+        (_t("Stretch", "Rozciągnij"), _t("Stretch the image from linear to non-linear data (e.g. GHT/asinh), taking care of the stars and " "the background. Show the result.", "Rozciągnij obraz z danych liniowych do nieliniowych (np. GHT/asinh), dbając o gwiazdy i "
+                       "tło. Pokaż wynik.")),
+        (_t("Full processing", "Pełna obróbka"), _t("Do a full post-processing of the loaded stack step by step (crop, gradient, " "colour, deconvolution/denoising, stretching, saturation), verifying every step. " "Save the stages under new names.", "Przeprowadź pełny post-processing wczytanego stacka krok po kroku (kadrowanie, gradient, "
                           "kolor, dekonwolucja/odszumianie, rozciąganie, nasycenie), weryfikując każdy krok. "
-                          "Zapisuj etapy pod nowymi nazwami."),
+                          "Zapisuj etapy pod nowymi nazwami.")),
     ],
-    "Nauka": [
-        ("Podstawy Siril", "Naucz mnie podstaw Siril: katalog roboczy, sekwencje, konsola i skrypty, typowy workflow."),
-        ("Kalibracja klatek", "Naucz mnie kalibracji: bias, dark, flat, dark-flat, master frames, kiedy co jest potrzebne."),
-        ("Rejestracja i stack", "Naucz mnie rejestracji i stackowania: metody, normalizacja, odrzucanie pikseli, "
-                                "wybór klatek, ważenie."),
-        ("Gradienty", "Naucz mnie usuwania gradientów: skąd się biorą, subsky/RBF/GraXpert, próbki tła."),
-        ("Kolor (SPCC)", "Naucz mnie kalibracji kolorów: plate solving, PCC vs SPCC, neutralizacja tła."),
-        ("Rozciąganie", "Naucz mnie rozciągania histogramu: dane liniowe, autostretch vs GHT vs asinh, punkt czerni."),
-        ("Szum i dekonwolucja", "Naucz mnie odszumiania i dekonwolucji: kiedy i jak, PSF, artefakty."),
-        ("Gwiazdy (StarNet)", "Naucz mnie pracy z gwiazdami: StarNet, redukcja gwiazd, rekombinacja."),
-        ("Ocena jakości", "Naucz mnie oceniać zdjęcia: FWHM, okrągłość, SNR, tło, jak czytać statystyki Siril."),
+    _t("Learn", "Nauka"): [
+        (_t("Siril basics", "Podstawy Siril"), _t("Teach me the Siril basics: working directory, sequences, console and scripts, a typical workflow.", "Naucz mnie podstaw Siril: katalog roboczy, sekwencje, konsola i skrypty, typowy workflow.")),
+        (_t("Frame calibration", "Kalibracja klatek"), _t("Teach me calibration: bias, dark, flat, dark-flat, master frames, when each is needed.", "Naucz mnie kalibracji: bias, dark, flat, dark-flat, master frames, kiedy co jest potrzebne.")),
+        (_t("Registration and stacking", "Rejestracja i stack"), _t("Teach me registration and stacking: methods, normalisation, pixel rejection, " "frame selection, weighting.", "Naucz mnie rejestracji i stackowania: metody, normalizacja, odrzucanie pikseli, "
+                                "wybór klatek, ważenie.")),
+        (_t("Gradients", "Gradienty"), _t("Teach me gradient removal: where gradients come from, subsky/RBF/GraXpert, background samples.", "Naucz mnie usuwania gradientów: skąd się biorą, subsky/RBF/GraXpert, próbki tła.")),
+        (_t("Colour (SPCC)", "Kolor (SPCC)"), _t("Teach me colour calibration: plate solving, PCC vs SPCC, background neutralisation.", "Naucz mnie kalibracji kolorów: plate solving, PCC vs SPCC, neutralizacja tła.")),
+        (_t("Stretching", "Rozciąganie"), _t("Teach me histogram stretching: linear data, autostretch vs GHT vs asinh, black point.", "Naucz mnie rozciągania histogramu: dane liniowe, autostretch vs GHT vs asinh, punkt czerni.")),
+        (_t("Noise and deconvolution", "Szum i dekonwolucja"), _t("Teach me denoising and deconvolution: when and how, PSF, artefacts.", "Naucz mnie odszumiania i dekonwolucji: kiedy i jak, PSF, artefakty.")),
+        (_t("Stars (StarNet)", "Gwiazdy (StarNet)"), _t("Teach me working with stars: StarNet, star reduction, recombination.", "Naucz mnie pracy z gwiazdami: StarNet, redukcja gwiazd, rekombinacja.")),
+        (_t("Quality evaluation", "Ocena jakości"), _t("Teach me to evaluate images: FWHM, roundness, SNR, background, how to read Siril statistics.", "Naucz mnie oceniać zdjęcia: FWHM, okrągłość, SNR, tło, jak czytać statystyki Siril.")),
     ],
 }
 
@@ -1627,7 +1875,16 @@ QCheckBox { spacing:6px; }
 """
 
 
-GOAL_PROMPT = """[CEL] Doprowadź mój obraz do rezultatu podobnego do wzoru.
+GOAL_PROMPT = _t("""[GOAL] Bring my image to a result similar to the reference.
+Reference: {src}
+Goal description: {desc}
+Working rules:
+1. First look at the reference (view_reference) and my image (siril_status, view_image: stretch='auto' for linear data, 'none' for stretched). Describe the differences (background, contrast, colour, saturation, stars, detail, noise) and the plan.
+2. Work iteratively, at most {n} rounds. Each round: one considered change (or a few related ones), a comparison with the reference (view_image stretch='none' + metrics vs the reference metrics) and a short progress estimate in %.
+3. If a step made the result worse, go back to the previous step (load the file from the process-nerd-astro-code folder) and try something else.
+4. If something cannot be achieved with this data (e.g. SNR, integration time, focal length, field of view, filters, resolution), say plainly what and why, then try the best alternative.
+5. Keep working until the result is close enough to the goal or the rounds run out. At the end summarise: what you did, the similarity in %, the result file name and what could still be improved (e.g. more frames).
+Never overwrite the original files.""", """[GOAL] Doprowadź mój obraz do rezultatu podobnego do wzoru.
 Wzór: {src}
 Opis celu: {desc}
 Zasady pracy:
@@ -1636,10 +1893,19 @@ Zasady pracy:
 3. Jeśli krok pogorszył wynik, wróć do poprzedniego kroku (load pliku z folderu process-nerd-astro-code) i spróbuj inaczej.
 4. Jeśli czegoś nie da się osiągnąć z tych danych (np. SNR, czas naświetlania, ogniskowa, pole widzenia, filtry, rozdzielczość), powiedz wprost czego i dlaczego, a potem spróbuj najlepszej alternatywy.
 5. Pracuj tak długo, aż wynik będzie wystarczająco blisko celu albo skończą się rundy. Na końcu podsumuj: co zrobiłeś, ocena podobieństwa w %, nazwa pliku wyniku i co jeszcze dałoby się poprawić (np. więcej klatek).
-Nigdy nie nadpisuj oryginalnych plików."""
+Nigdy nie nadpisuj oryginalnych plików.""")
 
 
-BEST_PROMPT = """[NAJLEPSZY] Doprowadź mój obraz do najlepszego możliwego rezultatu z tych danych.
+BEST_PROMPT = _t("""[BEST] Bring my image to the best possible result from this data.
+Additional wishes: {desc}
+Working rules:
+1. Evaluate the starting state (linear/non-linear stage, noise, background, stars, colour, detail) and give a 0-100 score using these criteria: background (neutral, even, no gradients), colour, detail and sharpness, noise, stars (size, colour, no halos), tonal range (no clipping), artefacts. Use measurements, do not guess.
+2. Work in rounds, at most {n}. Each round: the most important improvement according to the score, then a new 0-100 score with a short justification.
+3. When a round lowered the score, go back to the best step (load the file from the process-nerd-astro-code folder) and try another method or parameters.
+4. Stop only when 2 consecutive rounds did not improve the score by more than 2 points, or the rounds run out.
+5. Say plainly what cannot be improved with this data and why, and what would help (more frames, flats, dithering...).
+6. At the end load the best step, save it as best_final (FITS and 16-bit TIFF) and summarise the score history.
+Never overwrite the original files.""", """[BEST] Doprowadź mój obraz do najlepszego możliwego rezultatu z tych danych.
 Dodatkowe życzenia: {desc}
 Zasady pracy:
 1. Oceń stan wyjściowy (etap linear/nieliniowy, szum, tło, gwiazdy, kolor, szczegół) i wystaw ocenę 0-100 według kryteriów: tło (neutralne, równe, bez gradientów), kolor, szczegół i ostrość, szum, gwiazdy (rozmiar, kolor, brak halo), zakres tonalny (bez obcięć), artefakty. Użyj pomiarów, nie zgaduj.
@@ -1648,17 +1914,17 @@ Zasady pracy:
 4. Kończ dopiero wtedy, gdy 2 kolejne rundy nie poprawiły oceny o więcej niż 2 punkty albo skończą się rundy.
 5. Mów wprost, czego nie da się poprawić z tych danych i dlaczego oraz co by pomogło (więcej klatek, flaty, dithering...).
 6. Na końcu wczytaj najlepszy krok, zapisz go jako best_final (FITS i TIFF 16-bit) i podsumuj historię ocen.
-Nigdy nie nadpisuj oryginalnych plików."""
+Nigdy nie nadpisuj oryginalnych plików.""")
 
 
 def short_display(text):
     """Hide the long internal instructions of goal/best prompts in the chat view."""
-    if text.startswith(("[CEL]", "[NAJLEPSZY]", "[TRYB NAUKI] [CEL]", "[TRYB NAUKI] [NAJLEPSZY]")):
-        head = text.split("Zasady pracy:")[0].strip()
-        head = head.replace("[TRYB NAUKI] ", "🎓 ").replace("[CEL] ", "🎯 ").replace("[NAJLEPSZY] ", "⭐ ")
+    if text.startswith(("[GOAL]", "[BEST]", "[LEARN] [GOAL]", "[LEARN] [BEST]")):
+        head = text.split("Zasady pracy:")[0].split("Working rules:")[0].strip()
+        head = head.replace("[LEARN] ", "🎓 ").replace("[GOAL] ", "🎯 ").replace("[BEST] ", "⭐ ")
         return head
-    if text.startswith("[TRYB NAUKI] "):
-        return "🎓 " + text[len("[TRYB NAUKI] "):]
+    if text.startswith("[LEARN] "):
+        return "🎓 " + text[len("[LEARN] "):]
     return text
 
 
@@ -1682,6 +1948,7 @@ def gui_main(siril):
         progress = pyqtSignal(str, float, float, float)
         delivered = pyqtSignal(int)
         step = pyqtSignal(str)
+        info = pyqtSignal(str)
         done = pyqtSignal(str)
         confirm_req = pyqtSignal(str)
 
@@ -1692,11 +1959,19 @@ def gui_main(siril):
 
         def run(self):
             err = ""
+            hk = Housekeeper(siril, self.agent.cfg)
+            hk.begin()
             try:
                 self.agent.ask(self.question)
             except Exception as e:
                 err = describe_api_error(e)
                 store.log_error("conversation turn", f"{err}\n{traceback.format_exc()}")
+            try:
+                msg = hk.cleanup()
+                if msg:
+                    self.bridge.info.emit(msg)
+            except Exception:
+                store.log_error("cleanup", traceback.format_exc())
             self.bridge.done.emit(err)
 
     class ChatInput(QPlainTextEdit):
@@ -1712,16 +1987,16 @@ def gui_main(siril):
     class Settings(QDialog):
         def __init__(self, cfg, parent=None):
             super().__init__(parent)
-            self.setWindowTitle("Ustawienia Claude")
+            self.setWindowTitle(_t("Claude settings", "Ustawienia Claude"))
             self.setMinimumWidth(460)
             f = QFormLayout(self)
             self.backend = QComboBox()
-            for label, val in [("Zalogowany (Claude.ai / Claude Code)", "claude_code"),
-                               ("Klucz API Anthropic", "api"), ("Automatycznie", "auto")]:
+            for label, val in [(_t("Logged in (Claude.ai / Claude Code)", "Zalogowany (Claude.ai / Claude Code)"), "claude_code"),
+                               (_t("Anthropic API key", "Klucz API Anthropic"), "api"), (_t("Automatic", "Automatycznie"), "auto")]:
                 self.backend.addItem(label, val)
             self.backend.setCurrentIndex(max(0, self.backend.findData(cfg.get("backend", "auto"))))
             self.cc_model = QLineEdit(cfg.get("cc_model", ""))
-            self.cc_model.setPlaceholderText("puste = domyślny (np. opus, sonnet)")
+            self.cc_model.setPlaceholderText(_t("empty = default (e.g. opus, sonnet)", "puste = domyślny (np. opus, sonnet)"))
             self.key = QLineEdit(cfg.get("api_key", ""))
             self.key.setEchoMode(QLineEdit.EchoMode.Password)
             self.key.setPlaceholderText("sk-ant-...")
@@ -1730,20 +2005,29 @@ def gui_main(siril):
             self.model.setCurrentText(cfg["model"])
             self.effort = QComboBox(); self.effort.addItems(["low", "medium", "high", "xhigh", "max"])
             self.effort.setCurrentText(cfg.get("effort", "high"))
-            self.confirm = QCheckBox("Pytaj przed każdą komendą Siril / kodem Python")
+            self.confirm = QCheckBox(_t("Ask before every Siril command / Python code", "Pytaj przed każdą komendą Siril / kodem Python"))
             self.confirm.setChecked(bool(cfg.get("confirm_commands")))
-            self.py = QCheckBox("Pozwól uruchamiać kod Python (pełny dostęp do sirilpy)")
+            self.py = QCheckBox(_t("Allow running Python code (full sirilpy access)", "Pozwól uruchamiać kod Python (pełny dostęp do sirilpy)"))
             self.py.setChecked(bool(cfg.get("allow_python", True)))
-            self.journal = QCheckBox("Zapisuj każdą zmianę jako plik w process-nerd-astro-code (+ historia)")
+            self.journal = QCheckBox(_t("Save every change as a file in process-nerd-astro-code (+ history)", "Zapisuj każdą zmianę jako plik w process-nerd-astro-code (+ historia)"))
             self.journal.setChecked(bool(cfg.get("journal", True)))
-            f.addRow("Połączenie:", self.backend)
-            f.addRow("Model (Claude Code):", self.cc_model)
-            f.addRow("Klucz API:", self.key)
-            f.addRow("Model (API):", self.model)
-            f.addRow("Wysiłek (effort):", self.effort)
+            self.cleanup = QCheckBox(_t("Delete temporary files (intermediate sequences) when a task ends",
+                                        "Usuwaj pliki tymczasowe (sekwencje pośrednie) po zakończeniu zadania"))
+            self.cleanup.setChecked(bool(cfg.get("cleanup", True)))
+            self.lang = QComboBox()
+            for code, name in LANGUAGES:
+                self.lang.addItem(name, code)
+            self.lang.setCurrentIndex([c for c, _n in LANGUAGES].index(LANG))
+            f.addRow(_t("Connection:", "Połączenie:"), self.backend)
+            f.addRow(_t("Model (Claude Code):", "Model (Claude Code):"), self.cc_model)
+            f.addRow(_t("API key:", "Klucz API:"), self.key)
+            f.addRow(_t("Model (API):", "Model (API):"), self.model)
+            f.addRow(_t("Effort:", "Wysiłek (effort):"), self.effort)
             f.addRow(self.confirm)
             f.addRow(self.py)
             f.addRow(self.journal)
+            f.addRow(self.cleanup)
+            f.addRow("Language / Język:", self.lang)
             bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
             bb.accepted.connect(self.accept); bb.rejected.connect(self.reject)
             f.addRow(bb)
@@ -1760,7 +2044,7 @@ def gui_main(siril):
     class Window(QWidget):
         def __init__(self):
             super().__init__()
-            self.setWindowTitle(f"Claude dla Siril {VERSION}")
+            self.setWindowTitle(f"{_t('Claude for Siril', 'Claude dla Siril')} {VERSION}")
             self.resize(720, 900)
             self.setStyleSheet(STYLE)
             self.cfg = store.load_config()
@@ -1774,6 +2058,7 @@ def gui_main(siril):
             self.bridge.progress.connect(self.on_progress)
             self.bridge.delivered.connect(self.on_delivered)
             self.bridge.step.connect(self.on_step)
+            self.bridge.info.connect(self.add_info)
             self.ba_folder = self.cfg.get("journal_folder") or None
             self.ba_index = -1
             self.bridge.done.connect(self.finished)
@@ -1787,27 +2072,27 @@ def gui_main(siril):
 
             # header
             top = QHBoxLayout()
-            title = QLabel("✦ Claude dla Siril"); title.setObjectName("title")
+            title = QLabel(_t("✦ Claude for Siril", "✦ Claude dla Siril")); title.setObjectName("title")
             top.addWidget(title)
             top.addStretch(1)
             self.mode = QComboBox()
-            for label, val in [("Zalogowany (Claude.ai)", "claude_code"), ("Klucz API", "api"),
-                               ("Automatycznie", "auto")]:
+            for label, val in [(_t("Logged in (Claude.ai)", "Zalogowany (Claude.ai)"), "claude_code"), (_t("API key", "Klucz API"), "api"),
+                               (_t("Automatic", "Automatycznie"), "auto")]:
                 self.mode.addItem(label, val)
             self.mode.setCurrentIndex(max(0, self.mode.findData(self.cfg.get("backend", "auto"))))
             self.mode.currentIndexChanged.connect(self.mode_changed)
-            self.mode.setToolTip("Sposób łączenia z Claude")
+            self.mode.setToolTip(_t("How to connect to Claude", "Sposób łączenia z Claude"))
             top.addWidget(self.mode)
-            self.btn_ba = QPushButton("🖼 Przed/Po"); self.btn_ba.setCheckable(True)
-            self.btn_ba.setToolTip("Pokaż/ukryj porównanie przed i po dla kroków obróbki")
+            self.btn_ba = QPushButton(_t("🖼 Before/After", "🖼 Przed/Po")); self.btn_ba.setCheckable(True)
+            self.btn_ba.setToolTip(_t("Show/hide the before/after comparison of processing steps", "Pokaż/ukryj porównanie przed i po dla kroków obróbki"))
             self.btn_ba.toggled.connect(lambda on: self.ba_panel.setVisible(on))
             top.addWidget(self.btn_ba)
-            for text, tip, slot in [("Nowa", "Nowa rozmowa", self.new_chat),
-                                    ("Błędy", "Otwórz plik z logiem błędów", self.open_errors),
-                                    ("⚙", "Ustawienia", self.settings)]:
+            for text, tip, slot in [(_t("New", "Nowa"), _t("New conversation", "Nowa rozmowa"), self.new_chat),
+                                    (_t("Errors", "Błędy"), _t("Open the error log file", "Otwórz plik z logiem błędów"), self.open_errors),
+                                    ("⚙", _t("Settings", "Ustawienia"), self.settings)]:
                 b = QPushButton(text); b.setToolTip(tip); b.clicked.connect(slot)
                 top.addWidget(b)
-                if text == "Nowa":
+                if text == _t("New", "Nowa"):
                     self.btn_new = b
             lay.addLayout(top)
 
@@ -1815,7 +2100,7 @@ def gui_main(siril):
             self.tabs = QTabWidget()
             self.tabs.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
             self.tabs.setMaximumHeight(185)
-            self.learn = QCheckBox("Tryb nauki: Claude tłumaczy każdy krok, zanim go wykona")
+            self.learn = QCheckBox(_t("Learning mode: Claude explains every step before doing it", "Tryb nauki: Claude tłumaczy każdy krok, zanim go wykona"))
             self.learn.setChecked(bool(self.cfg.get("learn_mode", False)))
             self.learn.toggled.connect(self.learn_toggled)
             for tab, items in ACTIONS.items():
@@ -1824,13 +2109,13 @@ def gui_main(siril):
                 cols = 3
                 for i, (label, prompt) in enumerate(items):
                     b = QPushButton(label); b.setToolTip(prompt)
-                    learn = tab == "Nauka"
+                    learn = tab == _t("Learn", "Nauka")
                     b.clicked.connect(lambda _=False, p=prompt, l=learn: self.send(p, force_learn=l))
                     g.addWidget(b, i // cols, i % cols)
-                if tab == "Nauka":
+                if tab == _t("Learn", "Nauka"):
                     g.addWidget(self.learn, (len(items) + cols - 1) // cols, 0, 1, cols)
                 self.tabs.addTab(w, tab)
-            self.tabs.addTab(self._goal_tab(), "Cel 🎯")
+            self.tabs.addTab(self._goal_tab(), _t("Goal 🎯", "Cel 🎯"))
             lay.addWidget(self.tabs)
 
             # before / after panel
@@ -1856,12 +2141,12 @@ def gui_main(siril):
             # input
             row = QHBoxLayout()
             self.input = ChatInput(); self.input.setFixedHeight(74)
-            self.input.setPlaceholderText("Napisz do Claude… (Enter wysyła, Shift+Enter nowa linia). "
-                                          "Możesz pisać także w trakcie pracy.")
+            self.input.setPlaceholderText(_t("Write to Claude… (Enter sends, Shift+Enter new line). " "You can also write while it is working.", "Napisz do Claude… (Enter wysyła, Shift+Enter nowa linia). "
+                                          "Możesz pisać także w trakcie pracy."))
             self.input.submitted.connect(lambda: self.send())
             row.addWidget(self.input, 1)
             col = QVBoxLayout()
-            self.btn_send = QPushButton("Wyślij"); self.btn_send.setObjectName("primary")
+            self.btn_send = QPushButton(_t("Send", "Wyślij")); self.btn_send.setObjectName("primary")
             self.btn_send.clicked.connect(lambda: self.send())
             self.btn_stop = QPushButton("Stop"); self.btn_stop.setObjectName("danger")
             self.btn_stop.clicked.connect(self.stop); self.btn_stop.setEnabled(False)
@@ -1879,14 +2164,14 @@ def gui_main(siril):
             w = QWidget()
             v = QVBoxLayout(w); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(4)
             hdr = QHBoxLayout()
-            self.ba_title = QLabel("Brak zapisanych kroków"); self.ba_title.setObjectName("muted")
+            self.ba_title = QLabel(_t("No recorded steps", "Brak zapisanych kroków")); self.ba_title.setObjectName("muted")
             self.ba_title.setWordWrap(True)
             hdr.addWidget(self.ba_title, 1)
-            for text, tip, slot in [("◀", "Poprzedni krok", lambda: self.ba_go(-1)),
-                                    ("▶", "Następny krok", lambda: self.ba_go(1)),
-                                    ("Wczytaj w Siril", "Wczytaj w Siril obraz po tym kroku", self.ba_load),
-                                    ("Folder", "Otwórz folder process-nerd-astro-code", self.ba_open_folder),
-                                    ("Historia", "Otwórz historia.md", self.ba_open_history)]:
+            for text, tip, slot in [("◀", _t("Previous step", "Poprzedni krok"), lambda: self.ba_go(-1)),
+                                    ("▶", _t("Next step", "Następny krok"), lambda: self.ba_go(1)),
+                                    (_t("Load in Siril", "Wczytaj w Siril"), _t("Load the image after this step in Siril", "Wczytaj w Siril obraz po tym kroku"), self.ba_load),
+                                    ("Folder", _t("Open the process-nerd-astro-code folder", "Otwórz folder process-nerd-astro-code"), self.ba_open_folder),
+                                    (_t("History", "Historia"), _t("Open history.md", "Otwórz history.md"), self.ba_open_history)]:
                 b = QPushButton(text); b.setToolTip(tip); b.clicked.connect(slot)
                 hdr.addWidget(b)
             v.addLayout(hdr)
@@ -1923,7 +2208,7 @@ def gui_main(siril):
         def ba_render(self):
             steps = self._ba_steps()
             if not steps:
-                self.ba_title.setText("Brak zapisanych kroków. Każda zmiana obrazu pojawi się tutaj.")
+                self.ba_title.setText(_t("No recorded steps yet. Every change of the image will show up here.", "Brak zapisanych kroków. Każda zmiana obrazu pojawi się tutaj."))
                 for l in self.ba_labels:
                     l.clear()
                 return
@@ -1932,7 +2217,7 @@ def gui_main(siril):
             cur = steps[i]
             prev = steps[i - 1] if i > 0 else None
             name = cur["command"].split()[0] if cur["kind"] == "siril" else cur["kind"]
-            self.ba_title.setText(f"Krok {cur['n']:03d}/{len(steps) - 1:03d} · {name} · "
+            self.ba_title.setText(f"{_t('Step', 'Krok')} {cur['n']:03d}/{len(steps) - 1:03d} · {name} · "
                                   f"{cur.get('description') or cur['command'][:80]}")
             self._ba_set_img(self.ba_labels[0], prev)
             self._ba_set_img(self.ba_labels[1], cur)
@@ -1955,7 +2240,7 @@ def gui_main(siril):
             if self.cfg.get("journal_folder") != self.ba_folder:
                 self.cfg["journal_folder"] = self.ba_folder
                 store.save_config(self.cfg)
-            self.add_info(f"💾 zapisano krok {step['n']:03d}: {step['file']}", "#7fb2bf")
+            self.add_info(_t(f"💾 recorded step {step['n']:03d}: {step['file']}", f"💾 zapisano krok {step['n']:03d}: {step['file']}"), "#7fb2bf")
             self.ba_show_last()
 
         def ba_load(self):
@@ -1963,12 +2248,19 @@ def gui_main(siril):
             if not steps or self.busy():
                 return
             path = os.path.join(self.ba_folder, steps[self.ba_index]["file"])
+            if steps[self.ba_index].get("file_removed") or not os.path.isfile(path):
+                QMessageBox.information(self, _t("Load", "Wczytaj"), _t(
+                    "The FITS file of this step was removed to save disk space (only the preview is kept). "
+                    "The latest steps and the starting image are always kept.",
+                    "Plik FITS tego kroku został usunięty, żeby oszczędzać miejsce (został podgląd). "
+                    "Ostatnie kroki i obraz startowy są zawsze zachowane."))
+                return
             try:
                 siril.cmd(f'load "{path}"')
-                self.add_info(f"Wczytano w Siril: {steps[self.ba_index]['file']}")
+                self.add_info(_t("Loaded in Siril: ", "Wczytano w Siril: ") + steps[self.ba_index]['file'])
             except Exception as e:
                 store.log_error("load step", str(e))
-                QMessageBox.warning(self, "Wczytaj", f"Nie udało się wczytać: {e}")
+                QMessageBox.warning(self, _t("Load", "Wczytaj"), _t(f"Could not load: {e}", f"Nie udało się wczytać: {e}"))
 
         def ba_open_folder(self):
             if self.ba_folder and os.path.isdir(self.ba_folder):
@@ -1976,7 +2268,7 @@ def gui_main(siril):
 
         def ba_open_history(self):
             if self.ba_folder:
-                p = os.path.join(self.ba_folder, "historia.md")
+                p = os.path.join(self.ba_folder, "history.md")
                 if os.path.exists(p):
                     QDesktopServices.openUrl(QUrl.fromLocalFile(p))
 
@@ -1990,19 +2282,19 @@ def gui_main(siril):
             w = QWidget(); g = QGridLayout(w); g.setContentsMargins(6, 6, 6, 6); g.setSpacing(6)
             g.setAlignment(Qt.AlignmentFlag.AlignTop)
             self.goal_src = QLineEdit()
-            self.goal_src.setPlaceholderText("Link albo plik ze zdjęciem, które Ci się podoba (opcjonalnie)")
-            pick = QPushButton("Plik…"); pick.clicked.connect(self._pick_goal_file)
+            self.goal_src.setPlaceholderText(_t("Link or file of a picture you like (optional)", "Link albo plik ze zdjęciem, które Ci się podoba (opcjonalnie)"))
+            pick = QPushButton(_t("File…", "Plik…")); pick.clicked.connect(self._pick_goal_file)
             self.goal_desc = QPlainTextEdit(); self.goal_desc.setFixedHeight(54)
-            self.goal_desc.setPlaceholderText("Opisz efekt, np. ciemne neutralne tło, mocne kolory mgławicy, "
-                                              "mniejsze gwiazdy, bez szumu…")
+            self.goal_desc.setPlaceholderText(_t("Describe the look, e.g. dark neutral background, strong nebula colours, " "smaller stars, no noise…", "Opisz efekt, np. ciemne neutralne tło, mocne kolory mgławicy, "
+                                              "mniejsze gwiazdy, bez szumu…"))
             self.goal_rounds = QSpinBox(); self.goal_rounds.setRange(1, 30); self.goal_rounds.setValue(8)
             self.goal_rounds.setPrefix("max rund: ")
-            go = QPushButton("🎯 Doprowadź do wzoru"); go.clicked.connect(self.start_goal)
-            go.setToolTip("Pracuje runda po rundzie, porównując z wzorem/opisem, aż dojdzie do celu")
-            cmp_ = QPushButton("Tylko porównaj"); cmp_.clicked.connect(lambda: self.start_goal(compare_only=True))
-            best = QPushButton("⭐ Doprowadź do najlepszego rezultatu"); best.setObjectName("primary")
-            best.setToolTip("Bez wzoru: ocenia obraz 0-100 i poprawia go tak długo, aż kolejne rundy "
-                            "przestaną cokolwiek poprawiać")
+            go = QPushButton(_t("🎯 Match the reference", "🎯 Doprowadź do wzoru")); go.clicked.connect(self.start_goal)
+            go.setToolTip(_t("Works round after round, comparing with the reference/description, until it reaches the goal", "Pracuje runda po rundzie, porównując z wzorem/opisem, aż dojdzie do celu"))
+            cmp_ = QPushButton(_t("Compare only", "Tylko porównaj")); cmp_.clicked.connect(lambda: self.start_goal(compare_only=True))
+            best = QPushButton(_t("⭐ Best possible result", "⭐ Doprowadź do najlepszego rezultatu")); best.setObjectName("primary")
+            best.setToolTip(_t("No reference: scores the image 0-100 and keeps improving it until further rounds " "stop improving anything", "Bez wzoru: ocenia obraz 0-100 i poprawia go tak długo, aż kolejne rundy "
+                            "przestaną cokolwiek poprawiać"))
             best.clicked.connect(self.start_best)
             g.addWidget(self.goal_src, 0, 0, 1, 3); g.addWidget(pick, 0, 3)
             g.addWidget(self.goal_desc, 1, 0, 1, 4)
@@ -2013,10 +2305,10 @@ def gui_main(siril):
         def start_best(self):
             desc = self.goal_desc.toPlainText().strip()
             n = max(self.goal_rounds.value(), 12) if self.goal_rounds.value() == 8 else self.goal_rounds.value()
-            self.send(BEST_PROMPT.format(desc=desc or "(brak, zdecyduj sam)", n=n))
+            self.send(BEST_PROMPT.format(desc=desc or _t("(none, decide yourself)", "(brak, zdecyduj sam)"), n=n))
 
         def _pick_goal_file(self):
-            fn, _ = QFileDialog.getOpenFileName(self, "Zdjęcie wzorcowe", os.path.expanduser("~"),
+            fn, _ = QFileDialog.getOpenFileName(self, _t("Reference image", "Zdjęcie wzorcowe"), os.path.expanduser("~"),
                                                 "Obrazy (*.jpg *.jpeg *.png *.tif *.tiff *.webp);;Wszystkie (*)")
             if fn:
                 self.goal_src.setText(fn)
@@ -2025,15 +2317,15 @@ def gui_main(siril):
             src = self.goal_src.text().strip()
             desc = self.goal_desc.toPlainText().strip()
             if not src and not desc:
-                QMessageBox.information(self, "Cel", "Podaj link/plik wzorcowy albo opisz efekt, który chcesz uzyskać.")
+                QMessageBox.information(self, _t("Goal", "Cel"), _t("Give a reference link/file or describe the look you want.", "Podaj link/plik wzorcowy albo opisz efekt, który chcesz uzyskać."))
                 return
             if compare_only:
-                prompt = ("Porównaj mój aktualny obraz ze wzorem i opisem, bez zmieniania czegokolwiek. "
+                prompt = (_t("Compare my current image with the reference and the description, without changing anything. " f"Reference: {src or '(none, description only)'}. Description: {desc or '(none)'}. Show the differences " "(background, contrast, colour, saturation, stars, detail, noise), a similarity score in % " "and a plan to reach the reference, plus what cannot be achieved with this data.", "Porównaj mój aktualny obraz ze wzorem i opisem, bez zmieniania czegokolwiek. "
                           f"Wzór: {src or '(brak, tylko opis)'}. Opis: {desc or '(brak)'}. Pokaż różnice "
                           "(tło, kontrast, kolor, nasycenie, gwiazdy, szczegół, szum), ocenę podobieństwa w % "
-                          "i plan, jak dojść do wzoru, oraz czego nie da się osiągnąć z tymi danymi.")
+                          "i plan, jak dojść do wzoru, oraz czego nie da się osiągnąć z tymi danymi."))
             else:
-                prompt = GOAL_PROMPT.format(src=src or "(brak, tylko opis)", desc=desc or "(brak, kieruj się wzorem)",
+                prompt = GOAL_PROMPT.format(src=src or "(brak, tylko opis)", desc=desc or _t("(none, follow the reference)", "(brak, kieruj się wzorem)"),
                                             n=self.goal_rounds.value())
             self.send(prompt)
 
@@ -2052,7 +2344,7 @@ def gui_main(siril):
                     f"<span style='color:{color};font-weight:bold'>{who}</span><br>{body_html}</td></tr></table>")
 
         def add_user(self, t, note=False):
-            who = "Ty · dopisane w trakcie" if note else "Ty"
+            who = _t("You · added while working", "Ty · dopisane w trakcie") if note else _t("You", "Ty")
             self._append(self._bubble(who, "#9ec3ff", "#243449", escape(short_display(t)).replace("\n", "<br>"), True))
 
         def add_claude(self, t):
@@ -2093,12 +2385,12 @@ def gui_main(siril):
                         elif m["role"] == "assistant" and b.get("type") == "tool_use":
                             self.add_tool(b["name"], tool_detail(b["name"], b.get("input", {})))
             if not n:
-                self.add_claude("**Cześć!** Jestem połączony z Siril: uruchamiam komendy, mierzę gwiazdy, tło i szum, "
+                self.add_claude(_t("**Hi!** I am connected to Siril: I run commands, measure stars, background and noise, " "look at the image and evaluate sequence frames.\n\n" "- **Evaluate**: a verdict on an image or a sequence\n" "- **Process**: e.g. *Supervise stacking* from raw frames to the stack\n" "- **Learn**: I explain the tools on your own data\n\n" "You can also write while I work and I will take it into account at the next step.\n" "Temporary files are cleaned up automatically when a task finishes.", "**Cześć!** Jestem połączony z Siril: uruchamiam komendy, mierzę gwiazdy, tło i szum, "
                                 "oglądam obraz i oceniam klatki sekwencji.\n\n"
                                 "- **Ocena**: werdykt o zdjęciu lub sekwencji\n"
                                 "- **Obróbka**: np. *Nadzoruj stackowanie* od surowych klatek do stacka\n"
                                 "- **Nauka**: tłumaczę narzędzia na Twoich danych\n\n"
-                                "Możesz też pisać w trakcie mojej pracy, a uwzględnię to przy następnym kroku.")
+                                "Możesz też pisać w trakcie mojej pracy, a uwzględnię to przy następnym kroku."))
 
         # ---- progress ---------------------------------------------------- #
         def on_progress(self, label, frac, elapsed, eta):
@@ -2111,9 +2403,9 @@ def gui_main(siril):
                 self.bar.setFormat(f"{frac * 100:.0f}%")
             else:
                 self.bar.show(); self.bar.setRange(0, 0)   # busy indicator
-            parts.append(f"minęło {_fmt_dur(elapsed)}")
+            parts.append(_t(f"{_fmt_dur(elapsed)} elapsed", f"minęło {_fmt_dur(elapsed)}"))
             if eta >= 0:
-                parts.append(f"zostało ~{_fmt_dur(eta)}")
+                parts.append(_t(f"~{_fmt_dur(eta)} left", f"zostało ~{_fmt_dur(eta)}"))
             elif frac < 0:
                 parts.append("czas nieznany")
             self.prog_label.setText(" · ".join(parts))
@@ -2150,10 +2442,10 @@ def gui_main(siril):
                 self.add_user(text, note=True)
                 if pick_backend(self.cfg) == "claude_code":
                     store.add_transcript("user", text=text, note=True)
-                self.add_info("⏳ Claude dostanie to po bieżącym kroku")
+                self.add_info(_t("⏳ Claude will get this after the current step", "⏳ Claude dostanie to po bieżącym kroku"))
                 return
             if force_learn or self.learn.isChecked():
-                text_to_send = "[TRYB NAUKI] " + text
+                text_to_send = "[LEARN] " + text
             else:
                 text_to_send = text
             self.add_user(text)
@@ -2165,12 +2457,12 @@ def gui_main(siril):
                 return
             self.worker = Worker(self.agent, text_to_send, self.bridge)
             self.turn_start = time.time()
-            self.btn_send.setText("Dopisz"); self.btn_stop.setEnabled(True); self.btn_new.setEnabled(False)
+            self.btn_send.setText(_t("Add", "Dopisz")); self.btn_stop.setEnabled(True); self.btn_new.setEnabled(False)
             self.mode.setEnabled(False)
             self.worker.start()
 
         def on_delivered(self, n):
-            self.add_info("✓ Claude dostał Twoją wiadomość", "#7fbf7f")
+            self.add_info(_t("✓ Claude got your message", "✓ Claude dostał Twoją wiadomość"), "#7fbf7f")
 
         def finished(self, err):
             if err:
@@ -2180,18 +2472,18 @@ def gui_main(siril):
             self.timer_label.setText(f"✓ {_fmt_dur(took)}" if not err else "")
             self.status.setText("")
             self.on_progress("", -1, 0, -1)
-            self.btn_send.setText("Wyślij"); self.btn_stop.setEnabled(False); self.btn_new.setEnabled(True)
+            self.btn_send.setText(_t("Send", "Wyślij")); self.btn_stop.setEnabled(False); self.btn_new.setEnabled(True)
             self.mode.setEnabled(True)
             leftover = self.agent.tools.take_user_notes() if self.agent else []
             if leftover and not (self.agent and self.agent.cancel.is_set()):
-                self.add_info("↪ wysyłam to, co dopisałeś w trakcie")
+                self.add_info(_t("↪ sending what you added while it was working", "↪ wysyłam to, co dopisałeś w trakcie"))
                 QTimer.singleShot(200, lambda: self._send_leftover("\n".join(leftover)))
 
         def _send_leftover(self, text):
             self.agent = self.make_agent()
             self.worker = Worker(self.agent, text, self.bridge)
             self.turn_start = time.time()
-            self.btn_send.setText("Dopisz"); self.btn_stop.setEnabled(True); self.btn_new.setEnabled(False)
+            self.btn_send.setText(_t("Add", "Dopisz")); self.btn_stop.setEnabled(True); self.btn_new.setEnabled(False)
             self.mode.setEnabled(False)
             self.worker.start()
 
@@ -2201,7 +2493,7 @@ def gui_main(siril):
                     self.agent.stop()
                 else:
                     self.agent.cancel.set()
-                self.status.setText("Zatrzymuję po bieżącym kroku… (komendy Siril w toku nie da się przerwać stąd)")
+                self.status.setText(_t("Stopping after the current step… (a running Siril command cannot be interrupted from here)", "Zatrzymuję po bieżącym kroku… (komendy Siril w toku nie da się przerwać stąd)"))
 
         def new_chat(self):
             if self.busy():
@@ -2214,7 +2506,7 @@ def gui_main(siril):
                 with open(store.errors_path, "a", encoding="utf-8"):
                     pass
             QDesktopServices.openUrl(QUrl.fromLocalFile(store.errors_path))
-            self.add_info(f"Log błędów: {store.errors_path}")
+            self.add_info(_t(f"Error log: {store.errors_path}", f"Log błędów: {store.errors_path}"))
 
         def learn_toggled(self, on):
             self.cfg["learn_mode"] = bool(on)
@@ -2226,11 +2518,11 @@ def gui_main(siril):
             self.cfg["backend"] = self.mode.currentData()
             store.save_config(self.cfg)
             if self.cfg["backend"] == "api" and not (self.cfg.get("api_key") or os.environ.get("ANTHROPIC_API_KEY")):
-                QMessageBox.information(self, "Klucz API", "Wpisz klucz API Anthropic w Ustawieniach.")
+                QMessageBox.information(self, _t("API key", "Klucz API"), "Wpisz klucz API Anthropic w Ustawieniach.")
                 self.settings()
             elif self.cfg["backend"] == "claude_code" and not find_claude_cli(self.cfg):
-                QMessageBox.warning(self, "Claude Code", "Nie znaleziono programu 'claude' (Claude Code). "
-                                    "Zainstaluj go i zaloguj się, albo wybierz klucz API.")
+                QMessageBox.warning(self, "Claude Code", _t("The 'claude' program (Claude Code) was not found. " "Install it and log in, or choose an API key.", "Nie znaleziono programu 'claude' (Claude Code). "
+                                    "Zainstaluj go i zaloguj się, albo wybierz klucz API."))
             self.render_history()
 
         def settings(self):
@@ -2239,7 +2531,12 @@ def gui_main(siril):
                 self.cfg.update(api_key=d.key.text().strip(), model=d.model.currentText().strip(),
                                 effort=d.effort.currentText(), confirm_commands=d.confirm.isChecked(),
                                 allow_python=d.py.isChecked(), backend=d.backend.currentData(),
-                                cc_model=d.cc_model.text().strip(), journal=d.journal.isChecked())
+                                cc_model=d.cc_model.text().strip(), journal=d.journal.isChecked(),
+                                cleanup=d.cleanup.isChecked())
+                if d.lang.currentData() != LANG:
+                    set_lang(d.lang.currentData())
+                    QMessageBox.information(self, "Nerd Astro", "Language saved. Reopen the window to apply it.\n"
+                                            "Język zapisany. Otwórz okno ponownie, żeby go zastosować.")
                 store.save_config(self.cfg)
                 self.mode.blockSignals(True)
                 self.mode.setCurrentIndex(max(0, self.mode.findData(self.cfg.get("backend", "auto"))))
@@ -2254,7 +2551,7 @@ def gui_main(siril):
             return self._confirm_ok
 
         def ask_confirm(self, what):
-            r = QMessageBox.question(self, "Claude chce wykonać", what[:3000])
+            r = QMessageBox.question(self, _t("Claude wants to run", "Claude chce wykonać"), what[:3000])
             self._confirm_ok = (r == QMessageBox.StandardButton.Yes)
             self._confirm_ev.set()
 
@@ -2289,7 +2586,7 @@ def main():
     try:
         siril.connect()
     except s.SirilConnectionError:
-        print("Claude Assistant: nie udało się połączyć z Siril.")
+        print(_t("Claude Assistant: could not connect to Siril.", "Claude Assistant: nie udało się połączyć z Siril."))
         return
     try:
         if siril.is_cli() and len(sys.argv) > 1:
