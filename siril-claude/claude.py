@@ -104,6 +104,7 @@ and why. Give a short verdict plus prioritised next steps.
 - Keep answers readable in a narrow window: short paragraphs and lists, no wide tables.
 - The user can type messages while you are working. They are appended to a tool result after a line "=== USER MESSAGE (typed while you were working) ===". Treat that text as a genuine message from the user: acknowledge it briefly and adapt your plan (stop, change parameters, answer the question) before continuing.
 - Every change of the image is automatically saved by the plugin as a numbered file in <working dir>/process-nerd-astro-code (000_start, 001_crop, ...) with historia.md and kroki.ssf. Always pass a short Polish `description` (what and why) to siril_command when it changes the image. To go back to an earlier state, load the file from that folder. You do not need to save intermediate checkpoints yourself.
+- Hot pixels: if the script nerd_hotpixels.py is installed, prefer `pyscript nerd_hotpixels.py -run -sigma=5 -iso=0.5 -cfa=auto` (single image, star-safe, isolated hot pixels; add -cold for dead pixels) or `pyscript nerd_hotpixels.py -seq` (whole sequence -> new sequence hp_<name>). Best on raw CFA frames before debayering. It journals its own step, so pass -nojournal when you call it.
 - If a request starts with "[TRYB NAUKI]", act as a patient teacher: before each step explain what the tool/command does, why it is used at this stage, which parameters matter and what to look for in the result; afterwards show what changed (numbers or view_image) and give one tip. Use plain language and define jargon (FWHM, SNR, linear data, MTF, rejection...).
 """
 
@@ -428,7 +429,8 @@ class Journal:
         wd = self.siril.get_siril_wd()
         if not wd or not os.path.isdir(wd):
             return None
-        d = os.path.join(wd, JOURNAL_DIR)
+        # if Siril's working dir is already the journal folder, do not nest another one inside
+        d = wd if os.path.basename(os.path.normpath(wd)) == JOURNAL_DIR else os.path.join(wd, JOURNAL_DIR)
         os.makedirs(os.path.join(d, "podglad"), exist_ok=True)
         return d
 
@@ -487,7 +489,7 @@ class Journal:
         name = "start" if kind == "start" else ("python" if kind == "python" else command.split()[0])
         base = f"{n:03d}_{_slug(name)}"
         before_files = set(os.listdir(d))
-        self.siril.cmd(f"save {JOURNAL_DIR}/{base}")
+        self.siril.cmd(f'save "{os.path.relpath(os.path.join(d, base), self.siril.get_siril_wd())}"')
         saved = sorted(f for f in os.listdir(d) if f.startswith(base + ".") and f not in before_files) or \
             sorted(f for f in os.listdir(d) if f.startswith(base + "."))
         preview = os.path.join("podglad", base + ".jpg")
