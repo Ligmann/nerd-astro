@@ -6,6 +6,11 @@ export const DEMO: Record<Lang, {
   chat: { who: 'you' | 'ai' | 'tool'; text: string }[];
   pixel: { scan: string; hot: string; star: string; fixed: string };
   you: string;
+  stretch: { raw: string; done: string; hint: string };
+  siril: {
+    label: string; title: string; text: string; note: string; file: string;
+    steps: Record<'background' | 'hotpixels' | 'cockpit' | 'clodeai', { log: string; extra?: string }>;
+  };
 }> = {
   en: {
     try: 'See it in action', example: 'Example session', you: 'You',
@@ -17,6 +22,18 @@ export const DEMO: Record<Lang, {
       { who: 'ai', text: 'Done: gradient 0.3 %. The step is saved in the history, you can undo it any time.' },
     ],
     pixel: { scan: 'scanning…', hot: 'hot pixel', star: 'star · untouched', fixed: 'replaced with the neighbour median' },
+    stretch: { raw: 'linear · raw stack', done: 'stretched', hint: 'Scroll: this is what a stretch does to a raw frame' },
+    siril: {
+      label: 'Inside Siril', title: 'Four plugins, one window.',
+      text: 'A short tour of what happens in Siril when the plugins get to work on a real stack. Pick a plugin below or let it play.',
+      note: 'Illustration based on the author’s own M42 stack.', file: 'result_9000s.fit',
+      steps: {
+        background: { log: 'nerd_background: gradient 42.3 % → 0.3 % (rbf, sub, 161 samples)' },
+        hotpixels: { log: 'nerd_hotpixels: 4 hot pixels replaced, 0 stars touched' },
+        cockpit: { log: 'cockpit: zoom 240 %, navigator → Horsehead' },
+        clodeai: { log: 'claude: evaluating stack…', extra: 'Background is flat now and the stars are round. Next: colour calibration with SPCC?' },
+      },
+    },
   },
   pl: {
     try: 'Zobacz w akcji', example: 'Przykładowa sesja', you: 'Ty',
@@ -28,6 +45,18 @@ export const DEMO: Record<Lang, {
       { who: 'ai', text: 'Gotowe: gradient 0,3 %. Krok jest zapisany w historii, w każdej chwili możesz go cofnąć.' },
     ],
     pixel: { scan: 'skanowanie…', hot: 'hot pixel', star: 'gwiazda · nietknięta', fixed: 'zastąpiony medianą sąsiadów' },
+    stretch: { raw: 'liniowy · surowy stack', done: 'rozciągnięty', hint: 'Przewiń: tak rozciąganie zmienia surową klatkę' },
+    siril: {
+      label: 'W środku Siril', title: 'Cztery pluginy, jedno okno.',
+      text: 'Krótka wycieczka po tym, co dzieje się w Siril, gdy pluginy biorą się za prawdziwy stack. Wybierz plugin poniżej albo po prostu patrz.',
+      note: 'Ilustracja na podstawie własnego stacka M42 autora.', file: 'result_9000s.fit',
+      steps: {
+        background: { log: 'nerd_background: gradient 42,3 % → 0,3 % (rbf, odejmowanie, 161 próbek)' },
+        hotpixels: { log: 'nerd_hotpixels: zastąpiono 4 hot pixele, gwiazdy nietknięte' },
+        cockpit: { log: 'cockpit: powiększenie 240 %, nawigator → Koński Łeb' },
+        clodeai: { log: 'claude: oceniam stack…', extra: 'Tło jest już płaskie, gwiazdy okrągłe. Dalej kalibracja koloru SPCC?' },
+      },
+    },
   },
   de: {
     try: 'In Aktion sehen', example: 'Beispielsitzung', you: 'Du',
@@ -39,5 +68,17 @@ export const DEMO: Record<Lang, {
       { who: 'ai', text: 'Fertig: Gradient 0,3 %. Der Schritt ist im Verlauf gespeichert und jederzeit rückgängig zu machen.' },
     ],
     pixel: { scan: 'Suche…', hot: 'Hotpixel', star: 'Stern · unberührt', fixed: 'durch Median der Nachbarn ersetzt' },
+    stretch: { raw: 'linear · Roh-Stack', done: 'gestreckt', hint: 'Scrollen: Das macht eine Streckung mit einem Rohbild' },
+    siril: {
+      label: 'In Siril', title: 'Vier Plugins, ein Fenster.',
+      text: 'Ein kurzer Rundgang durch das, was in Siril passiert, wenn die Plugins einen echten Stack bearbeiten. Wähle unten ein Plugin oder schau einfach zu.',
+      note: 'Illustration auf Basis des eigenen M42-Stacks des Autors.', file: 'result_9000s.fit',
+      steps: {
+        background: { log: 'nerd_background: Gradient 42,3 % → 0,3 % (RBF, Subtraktion, 161 Proben)' },
+        hotpixels: { log: 'nerd_hotpixels: 4 Hotpixel ersetzt, 0 Sterne berührt' },
+        cockpit: { log: 'cockpit: Zoom 240 %, Navigator → Pferdekopf' },
+        clodeai: { log: 'claude: bewerte den Stack…', extra: 'Der Hintergrund ist jetzt flach, die Sterne sind rund. Als Nächstes Farbkalibrierung mit SPCC?' },
+      },
+    },
   },
 };

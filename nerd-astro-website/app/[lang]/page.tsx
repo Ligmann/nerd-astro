@@ -7,7 +7,9 @@ import IdeaForm from '@/components/IdeaForm';
 import PluginIcon from '@/components/PluginIcon';
 import CopyButton from '@/components/CopyButton';
 import GradientMeter from '@/components/GradientMeter';
-import Constellation from '@/components/Constellation';
+import StretchBar from '@/components/StretchBar';
+import SirilDemo from '@/components/SirilDemo';
+import { DEMO } from '@/lib/demos';
 import { GitHubMark } from '@/components/Nav';
 import { dict } from '@/lib/i18n';
 import { PLUGINS } from '@/lib/plugins';
@@ -59,7 +61,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
         <p className="hero__caption">{t.hero.photo}</p>
       </section>
 
-      <Constellation items={t.hero.marquee} />
+      <StretchBar img={u('/img/gradient-after.jpg')} plugins={PLUGINS} lang={lang} labels={DEMO[lang].stretch} />
 
       {/* ---------- plugins ---------- */}
       <section className="section" id="plugins">
@@ -84,6 +86,20 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
                 </div>
               </article>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- Siril window demo ---------- */}
+      <section className="section section--alt">
+        <div className="wrap">
+          <div className="head head--center reveal">
+            <p className="label">{DEMO[lang].siril.label}</p>
+            <h2 className="h2">{DEMO[lang].siril.title}</h2>
+            <p className="lead">{DEMO[lang].siril.text}</p>
+          </div>
+          <div className="reveal">
+            <SirilDemo plugins={PLUGINS} before={u('/img/gradient-before.jpg')} after={u('/img/gradient-after.jpg')} t={DEMO[lang].siril} lang={lang} />
           </div>
         </div>
       </section>
