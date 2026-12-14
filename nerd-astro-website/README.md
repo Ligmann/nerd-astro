@@ -7,7 +7,8 @@ The Nerd Astro website: Next.js 15 (App Router), static export, English / Polish
   (opens a pre-filled GitHub issue form, no backend)
 - `/<lang>/plugins/<slug>/`: one page per plugin (clodeai, cockpit, hotpixels, background)
 - `/<lang>/launches/`: rocket launches. Next launch with a countdown and the schedule, `archive/` with a search over every
-  launch since Sputnik (1957), `agencies/` with the launch providers and their rockets
+  launch since Sputnik (1957), `agencies/` with the launch providers and their rockets, `trajectories/` with the solar system and the
+  paths of space probes (see below)
 - `/<lang>/orbit/`: live Earth orbit (see below)
 - downloads are served by the site itself: `scripts/prepare-downloads.mjs` copies the plugins from the repository
   into `public/downloads/` and builds `nerd-astro.zip` before every build
@@ -40,11 +41,25 @@ The rocket drawings are our own, made from the height and width in the data.
 npm install
 npm run dev          # local preview
 npm run launches     # update the launch archive (network)
+npm run trajectories # update the paths of space probes (network)
 npm run build        # static site in out/ (no base path)
 npm run build:ovh    # base path /nerd-astro for the OVH test server
 npm run deploy:ovh   # build:ovh + upload out/ to www/nerd-astro/ (lftp, credentials from ~/.netrc)
 ```
 Other hosting: set `BASE_PATH` (sub-folder) and `NEXT_PUBLIC_SITE_URL` (public address, used for the sitemap), then upload `out/`.
+
+## Solar system (`/<lang>/launches/trajectories/`)
+Every mission to the Moon, the planets, small bodies and the Sun since 1958, on a canvas without a library (`lib/trajectory/scene.ts`).
+The browser gets `public/data/trajectories/`: `index.json`, the planets, all paths simplified in one file, and the exact path of a mission
+when it is opened. Files are written by `npm run trajectories` (`scripts/fetch-trajectories.mjs`):
+- positions: NASA/JPL Horizons, one request at a time, answers kept in `.cache/trajectories/` (can be stopped and continued);
+  flights Horizons does not have: SPICE kernels of NAIF (`scripts/trajectories/spice.py`, needed only once)
+- flights without data get a curve calculated from the launch and arrival dates, always marked and dotted on the page
+- `-- --check` compares the written files with fresh Horizons positions at other times
+
+Run it about once a month and after every manoeuvre or launch worth showing: the files hold predictions, and the page shows the date they end.
+Missions, dates, results and states are kept by hand in `data/trajectory/catalog.mjs` (texts in `about.ts`); paths are listed in
+`scripts/trajectories/missions.mjs`. After checking the states of the missions, change `CHECKED` in `lib/trajectory/text.ts`.
 
 ## Live orbit (`/<lang>/orbit/`)
 3D globe (three.js) with about 31,000 tracked objects. Positions are computed in the browser with SGP4 (satellite.js) in a Web Worker.
@@ -60,6 +75,19 @@ Serve the directory with `Cache-Control: no-cache` (the page revalidates with ET
 
 Build variable: `NEXT_PUBLIC_ORBIT_DATA=/path/on/the/site/catalog.json.gz`. Without it, or when the file cannot be read, the page uses the dated copy
 `public/orbit/catalog-snapshot.json.gz`. Refresh that copy by replacing it with a newer `catalog.json.gz`.
+
+### Station and telescopes (`/<lang>/orbit/telescopes/`)
+A page without three.js. `?obj=hubble` opens one object (keys in `lib/orbit/telescopes.ts`). Code: `components/orbit/telescopes/`, interface texts in `lib/orbit/telescopes-text.ts`.
+
+- **Facts and status** are written by hand in `lib/orbit/telescopes.ts`, each with its source. After checking them again, change `CHECKED`.
+- **Positions** come from `telescopes.json.gz`, which `fetch-orbit-data.mjs` writes next to the catalogue: elements near the Earth every run, paths of distant telescopes
+  (NASA/JPL Horizons) once a week. The page finds it by the address in `NEXT_PUBLIC_ORBIT_DATA`; the fallback is `public/orbit/telescopes-snapshot.json.gz`.
+  First time on a server: copy the new script and run it once with `--telescopes` (no CelesTrak download). When a path ends, the page says so and draws nothing.
+- **"Now over"** uses `public/orbit/places-v1.json`, a half-degree grid of countries and seas made by `scripts/make-places.mjs` from Natural Earth.
+- **Crew and docked ships** come from Launch Library 2 (two requests in every run of the same script). A list older than 14 days is not shown.
+- **NASA streams**: the numbers in `components/orbit/telescopes/Video.tsx` change when NASA restarts a stream.
+
+The tabs above both pages are in `lib/orbit/views.ts`. The "Solar System" tab is hidden until `SOLAR_SYSTEM` there holds an address.
 
 Sources: CelesTrak (elements, satellite catalogue); NASA Blue Marble and Black Marble through NASA GIBS (public domain, credit NASA); star positions from the
 Bright Star Catalogue, 5th edition, precessed to 2026.95 (`stars-v1.bin`: right ascension, declination, magnitude, B-V as 16-bit numbers). When a picture changes, change the
