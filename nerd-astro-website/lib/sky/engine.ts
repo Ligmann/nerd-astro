@@ -292,7 +292,7 @@ export class SkyEngine {
   private drawTiles() {
     const c = norm(add(mulT(this.f.hor, this.centre), this.f.vel, -1)), reach = Math.atan(Math.hypot(this.w, this.h) / 2 / this.scale / 2) * 2;
     TIERS.forEach((t, k) => {
-      if (this.lim < t.lo - 0.3) return; const { c: cc, r } = this.centres[k], want: [number, number][] = [];
+      if (this.lim < t.lo + 0.35) return; const { c: cc, r } = this.centres[k], want: [number, number][] = [];
       cc.forEach((v, i) => { const d = angle(v, c); if (d < r + reach) want.push([d, i]); });
       want.sort((a, b) => a[0] - b[0]);
       for (const [, i] of want) { const l = this.tiles[k].get(String(i)); if (l) this.drawStars(l, this.f.hor, this.f.vel); else if (!this.asked.has(`${k}/${i}`) && this.pending < 8) { this.asked.add(`${k}/${i}`); this.pending++; loadTile(k, i).then((s) => { if (!this.dead) this.tiles[k].set(String(i), this.layer(s)); }).catch(() => { setTimeout(() => this.asked.delete(`${k}/${i}`), 8000); }).finally(() => { this.pending--; this.draw(); }); } }

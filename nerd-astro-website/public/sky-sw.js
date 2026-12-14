@@ -3,8 +3,8 @@ const C = 'sky-v1', BASE = self.location.pathname.replace(/sky-sw\.js$/, '');
 const KEEP = ['stars-v1.bin', 'core-v1.bin', 'dso-v1.bin', 'dso-all-v1.bin', 'small-v1.bin', 'star-info-v1.bin', 'zones-v1.bin', 'milkyway-v1.webp', 'moon-v1.webp', 'sun-v1.webp'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(C).then((c) => Promise.allSettled(KEEP.map((f) => c.add(`${BASE}sky/${f}`))))); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('sky-') && x !== C).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
-// the first page was opened before the worker: it names its own files
-self.addEventListener('message', (e) => { if (Array.isArray(e.data)) e.waitUntil(caches.open(C).then((c) => Promise.allSettled(e.data.filter((x) => typeof x === 'string' && x.startsWith(self.location.origin + BASE)).map(async (x) => { if (!(await c.match(x))) await c.add(x); })))); });
+// the first page was opened before the worker: it names its own files and the other two pages, whose files are read from their HTML
+self.addEventListener('message', (e) => { if (Array.isArray(e.data)) e.waitUntil(caches.open(C).then((c) => Promise.allSettled(e.data.filter((x) => typeof x === 'string' && x.startsWith(self.location.origin + BASE)).map(async (x) => { let r = await c.match(x); if (!r) { await c.add(x); r = await c.match(x); } if (/\/sky\/([a-z]+\/)?$/.test(x) && r) await Promise.allSettled([...new Set((await r.text()).match(/[^"'\\\s]*\/_next\/static\/[^"'\\\s]+\.(js|css|woff2)/g) || [])].map(async (f) => { if (!(await c.match(f))) await c.add(f); })); })))); });
 const put = async (q, r) => { if (r.ok && r.status === 200) { const c = await caches.open(C); await c.put(q, r.clone()); } return r; };
 self.addEventListener('fetch', (e) => {
   const q = e.request, x = new URL(q.url); if (q.method !== 'GET' || x.origin !== self.location.origin || !x.pathname.startsWith(BASE)) return; const p = x.pathname;

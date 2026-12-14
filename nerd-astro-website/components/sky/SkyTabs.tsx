@@ -14,7 +14,7 @@ export default function SkyTabs({ lang }: { lang: Lang }) {
   const t = SKY[lang], at = (usePathname() ?? '').replace(/\/?$/, '/'), place = usePlace(lang), [open, setOpen] = useState(false);
   useEffect(() => {                                                 // offline after the first visit; only these pages are under the worker
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return; const b = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
-    navigator.serviceWorker.register(`${b}/sky-sw.js`, { scope: `${b}/${lang}/sky/` }).then(() => navigator.serviceWorker.ready).then((r) => setTimeout(() => r.active?.postMessage([location.href.split('#')[0], ...performance.getEntriesByType('resource').map((x) => x.name).filter((x) => /_next\/static\/|\/sky\/|telescopes/.test(x)), ...SKY_PAGES.map(([p]) => `${location.origin}${b}/${lang}${p}`)]), 4000)).catch(() => { /* works without it, only not offline */ });
+    navigator.serviceWorker.register(`${b}/sky-sw.js`, { scope: `${b}/${lang}/sky/` }).then(() => navigator.serviceWorker.ready).then((r) => setTimeout(() => { void import('@/lib/sky/work').then((m) => m.workRts({ place: { lat: 0, lon: 0, alt: 0, name: '', tz: 'UTC' }, t: 0, list: [] })).catch(() => {}); r.active?.postMessage([location.href.split('#')[0], ...performance.getEntriesByType('resource').map((x) => x.name).filter((x) => /_next\/static\/|\/sky\/|telescopes/.test(x)), ...SKY_PAGES.map(([p]) => `${location.origin}${b}/${lang}${p}`)]); }, 4000)).catch(() => { /* works without it, only not offline */ });
   }, [lang]);
   return (
     <div className="sk-tabs">
