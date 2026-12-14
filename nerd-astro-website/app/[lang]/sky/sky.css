@@ -172,7 +172,7 @@ html[data-theme="dark"] .sk-dialog { --sea: #16202e; --land: #46566b; --fill: rg
 .sk-dialog .sk-btn:hover, .sk-dialog .sk-do:hover { background: var(--bg2); }
 .sk-dialog .sk-do--main:hover { background: #2ea043; }
 .sk-dialog .sk-note { color: #7a5600; } html[data-theme="dark"] .sk-dialog .sk-note { color: #f2cc60; } .sk-dialog .sk-err { color: #cf222e; } html[data-theme="dark"] .sk-dialog .sk-err { color: #ff9a92; }
-.sk-dialog__row { display: flex; gap: 10px; align-items: end; } .sk-dialog__row .sk-field { flex: 1; margin: 0; } .sk-dialog__row .sk-do { min-height: 42px; }
+.sk-dialog__row { display: flex; gap: 10px; align-items: flex-end; } .sk-dialog__row .sk-field { flex: 1; margin: 0; } .sk-dialog__row .sk-do { min-height: 42px; }
 .sk-dialog__l { margin: 14px 0 6px !important; font-weight: 600; }
 .sk-towns { margin: 8px 0 !important; } .sk-towns button { display: grid; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; text-align: left; } .sk-towns button:hover, .sk-towns button:focus-visible { background: var(--bg2); } .sk-towns small { color: var(--muted); }
 .sk-dialog__row + .sk-dim, .sk-dialog__row + .sk-err { margin-top: 8px; }

@@ -32,8 +32,9 @@ export function curve(p: Place, w: Where, t0: number, n = 97, step = DAY / 96): 
   return { t0, step, alt, sun, moon };
 }
 export type RTS = { rise: number | null; set: number | null; top: number; topAlt: number; topAz: number; up: 'always' | 'never' | 'some' };
+/** The Sun is counted from midnight to midnight, everything else over one night. */
 export function riseSet(p: Place, w: Where, t: number): RTS {
-  const sun = w.kind === 'solar' && w.name === 'Sun', start = sun ? noonBefore(t + DAY / 2, p.lon) - DAY / 2 : noonBefore(t, p.lon), alt = (x: number) => { const f = frame(x, p); return altaz(f, dirAt(f, w), false).alt; };                       // the Sun: from midnight to midnight, everything else: one night let rise: number | null = null, set: number | null = null, up = 0;
+  const sun = w.kind === 'solar' && w.name === 'Sun', start = sun ? noonBefore(t + DAY / 2, p.lon) - DAY / 2 : noonBefore(t, p.lon), alt = (x: number) => { const f = frame(x, p); return altaz(f, dirAt(f, w), false).alt; }; let rise: number | null = null, set: number | null = null, up = 0;
   const N = 72, s = DAY / N, v = Array.from({ length: N + 1 }, (_, i) => alt(start + i * s)), lim = -34 / 60;
   const root = (a: number, b: number) => { const u = alt(b) > lim; for (let i = 0; i < 16; i++) { const m = (a + b) / 2; if (alt(m) > lim === u) b = m; else a = m; } return (a + b) / 2; };
   let k = 0; for (let i = 0; i <= N; i++) { if (v[i] > lim) up++; if (v[i] > v[k]) k = i; if (i && v[i - 1] <= lim && v[i] > lim && rise === null) rise = root(start + (i - 1) * s, start + i * s); if (i && v[i - 1] > lim && v[i] <= lim && set === null) set = root(start + (i - 1) * s, start + i * s); }
