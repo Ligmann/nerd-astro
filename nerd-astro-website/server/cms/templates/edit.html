@@ -26,13 +26,12 @@
     </div>
   </div>
   <div>
-    <p class="hint" hidden>Dotknij mapy, żeby przesunąć miejscówkę.</p>
+    <p class="hint" hidden>Dotknij mapy, żeby przesunąć miejscówkę. Przybliż, żeby trafić dokładnie.</p>
     {{ map(spot, edit=true) }}
     <div class="two">
       <div><label for="lat">Szerokość</label><input id="lat" name="lat" inputmode="decimal" maxlength="12" value="{{ form.lat }}"></div>
       <div><label for="lng">Długość</label><input id="lng" name="lng" inputmode="decimal" maxlength="12" value="{{ form.lng }}"></div>
     </div>
-    <p class="muted">Pozycja zapisuje się w zaokrągleniu do około 100 m.</p>
     <div class="actions"><button class="btn main">Zapisz</button><a class="btn" href="{{ url_for('show', spot_id=spot.id) }}">Anuluj</a></div>
   </div>
 </form>

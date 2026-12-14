@@ -22,7 +22,7 @@ header('Cache-Control: no-store');
 
 const MAX_SPOTS = 3000;
 const MAX_WAITING = 300;     // spots waiting for approval
-const PLACES = 3;            // decimals of a position: about 100 m, the exact point is never stored
+const PLACES = 6;            // decimals of a position, about 10 cm: only cuts meaningless digits
 const PUBLIC_FIELDS = ['id', 'lat', 'lng', 'name', 'place', 'bortle', 'sqm', 'zone', 'note', 'target', 'created', 'photo', 'thumb', 'w', 'h'];
 const MAX_UPLOAD = 12 * 1024 * 1024;
 const MAX_PIXELS = 17e6;     // GD needs 4 bytes per pixel and the container has 256 MB; the site sends max. 4 MP
@@ -58,7 +58,7 @@ function moderation(string $f): array {
   if (!is_array($a['items']) || !is_array($a['history'])) { error_log("spots: cannot read $f"); out(500, ['error' => 'data']); }
   return $a;
 }
-/** What everyone may see: known fields only, position rounded. */
+/** What everyone may see: known fields only. */
 function published(array $spots): array {
   $r = [];
   foreach ($spots as $s) {

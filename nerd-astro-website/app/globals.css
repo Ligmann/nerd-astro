@@ -1262,6 +1262,8 @@ html[data-night] .redlight { opacity: 1; }
 .sp__img:hover img { transform: scale(1.04); }
 .sp__place { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
 .sp__pos { font: 11px var(--mono); color: var(--muted); }
+.sp__pos, .spots__coords b { user-select: all; }
+.spots__coords b { font-weight: 500; color: var(--text); }
 .sp__sky { margin-top: 4px; font-size: 13px; }
 .sp__note { padding-top: 8px; margin-top: 4px; border-top: 1px solid var(--line); font-size: 13.5px; color: #d6d0c3; }
 .spot-popup a.leaflet-popup-close-button { z-index: 2; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(8, 8, 11, .7); color: var(--text); font: 16px/22px var(--body); }
