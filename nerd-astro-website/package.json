@@ -7,6 +7,7 @@
     "prepare-downloads": "node scripts/prepare-downloads.mjs",
     "launches": "node scripts/fetch-launches.mjs",
     "trajectories": "node scripts/fetch-trajectories.mjs",
+    "smallbodies": "node scripts/fetch-smallbodies.mjs",
     "dev": "node scripts/prepare-downloads.mjs && next dev",
     "build": "node scripts/prepare-downloads.mjs && next build && node scripts/postbuild.mjs",
     "typecheck": "tsc --noEmit",
@@ -18,6 +19,7 @@
     "node": ">=20"
   },
   "dependencies": {
+    "astronomy-engine": "2.1.19",
     "leaflet": "1.9.4",
     "next": "15.5.29",
     "react": "19.1.1",
