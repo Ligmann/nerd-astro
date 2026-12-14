@@ -24,7 +24,7 @@ ErrorDocument 404 ${base}/404.html
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set X-Frame-Options "SAMEORIGIN"
-  <FilesMatch "\\.(js|css|woff2|jpg|png|svg)$">
+  <FilesMatch "\\.(js|css|woff2|jpg|png|svg|webp|bin)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
   <FilesMatch "\\.(html|txt|xml|py|zip|json)$">

@@ -39,8 +39,8 @@ export function fromApi(r) {
     .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
     .map((v) => ({ yt: youtubeId(v.url), url: https(v.url), kind: VIDEO[v.type?.name] ?? 'other', lang: v.language?.code ?? '', by: clean(v.publisher), live: !!v.live }))
     .filter((v) => { const k = v.yt || v.url; return !seen.has(k) && seen.add(k); })
-    // the full official broadcast first, short summaries last; the order given by the API decides the rest
-    .map((v, i) => ({ v, k: { official: 0, other: 100, recap: 200 }[v.kind] + i }))
+    // broadcasts that play on our page first (official ones before others), then links to other sites, short summaries last
+    .map((v, i) => ({ v, k: v.kind === 'recap' ? 400 : (v.yt ? 0 : 200) + (v.kind === 'official' ? 0 : 100) + i }))
     .sort((a, b) => a.k - b.k).map((x) => x.v).slice(0, 6);
   const links = [...(m.info_urls ?? []), ...(r.info_urls ?? [])].filter((x) => https(x.url)).sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
     .map((x) => https(x.url)).filter((x, i, all) => all.indexOf(x) === i).slice(0, 3);

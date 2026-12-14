@@ -165,7 +165,7 @@ const ORBITS: Record<string, [string, string]> = {
   Suborbital: ['Lot suborbitalny', 'Suborbital'], 'Polar Orbit': ['Orbita polarna', 'Polarer Orbit'], 'Medium Earth Orbit': ['Średnia orbita okołoziemska', 'Mittlere Erdumlaufbahn'], 'Geostationary Orbit': ['Orbita geostacjonarna', 'Geostationärer Orbit'],
   'Heliocentric N/A': ['Orbita wokół Słońca', 'Sonnenumlaufbahn'], 'Lunar Orbit': ['Orbita Księżyca', 'Mondorbit'], 'Elliptical Orbit': ['Orbita eliptyczna', 'Elliptischer Orbit'], 'Geosynchronous Orbit': ['Orbita geosynchroniczna', 'Geosynchroner Orbit'],
   'Geosynchronous Transfer Orbit': ['Orbita transferowa do geosynchronicznej', 'Geosynchroner Transferorbit'], 'Sun-Earth L2': ['Punkt L2 Słońce–Ziemia', 'Sonne-Erde-L2'], 'Sun-Earth L1': ['Punkt L1 Słońce–Ziemia', 'Sonne-Erde-L1'], 'High Earth Orbit': ['Wysoka orbita okołoziemska', 'Hohe Erdumlaufbahn'],
-  'Trans Lunar Injection': ['Trajektoria ku Księżycowi', 'Transferbahn zum Mond'], 'Mars Orbit': ['Orbita Marsa', 'Marsorbit'], 'Lunar flyby': ['Przelot obok Księżyca', 'Mondvorbeiflug'], 'Heliocentric Orbit': ['Orbita wokół Słońca', 'Sonnenumlaufbahn'],
+  'Trans Lunar Injection': ['Trajektoria ku Księżycowi', 'Transferbahn zum Mond'], 'Mars Orbit': ['Orbita Marsa', 'Marsorbit'], 'Venus Orbit': ['Orbita Wenus', 'Venusorbit'], 'Lunar flyby': ['Przelot obok Księżyca', 'Mondvorbeiflug'], 'Heliocentric Orbit': ['Orbita wokół Słońca', 'Sonnenumlaufbahn'],
   Asteroid: ['Planetoida', 'Asteroid'], 'Heliocentric L1': ['Punkt L1 Słońce–Ziemia', 'Sonne-Erde-L1'], 'Supersynchronous Transfer Orbit': ['Orbita transferowa supersynchroniczna', 'Supersynchroner Transferorbit'],
   Unknown: ['Nieznana', 'Unbekannt'],
 };

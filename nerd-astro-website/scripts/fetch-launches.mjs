@@ -62,13 +62,15 @@ async function download(state) {
   for (;;) {
     // A cursor on the launch date, not an offset: it survives launches being added or moved between runs.
     const q = new URLSearchParams({ mode: 'detailed', limit: '100', ordering: 'net', net__gte: state.cursor });
+    if (state.offset) q.set('offset', String(state.offset));
     if (state.since) q.set('last_updated__gte', state.since);
     const d = await get(`${API}/launches/?${q}`);
     const last = d.results.at(-1)?.net;
     writeFileSync(new URL(`page-${state.started.replace(/\D/g, '')}-${String(state.page++).padStart(3, '0')}.json.gz`, cache), gzipSync(JSON.stringify(d)));
     log(`${d.results.length} launches up to ${last ?? '-'} (${d.count} from the cursor on)`);
     if (!d.next) break;
-    if (last === state.cursor) throw new Error('100 launches share one date, the cursor cannot advance');
+    // far plans share one placeholder date (31 December): there an offset is needed as well
+    state.offset = last === state.cursor ? (state.offset ?? 0) + d.results.length : 0;
     state.cursor = last;
     save(state);
   }
