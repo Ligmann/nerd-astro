@@ -340,3 +340,4 @@ details.mn-ecl.is-off summary { opacity: .65; }
 }
 .mn-nowrap { white-space: nowrap; }
 @media (max-width: 600px) { .mn-year--pick { width: 100%; } .mn-year--pick label { flex: 1; min-width: 0; } .mn-year--pick select { width: 100%; } }
+@media (max-width: 600px) { .mn-year--pick select { padding: 0 6px; font-size: 17px; } }
