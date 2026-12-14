@@ -94,3 +94,4 @@ html[data-night="1"] .so-page { --so-fire: #ffb0b0; --so-fall: #c07878; --so-pla
 @media (max-width: 999px) { .so--meteors .so-stages { flex: none; } .so--meteors .so-stages .tj-stage { flex: none; height: clamp(300px, 52svh, 620px); } .tj:fullscreen .so-stages .tj-stage { height: auto; flex: 1; } }
 .so-page :focus-visible { outline: 2px solid var(--lx-link); outline-offset: 2px; } .so-page .orb-tabs a:focus-visible { outline-offset: -3px; }
 @media (max-width: 480px) { .so .tj-bar .tj-seg { min-width: 0; } .so .tj-bar .tj-seg button { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: 13.5px; } }
+@media (max-width: 359px) { .so .tj-btns button:not(.tj-play) { width: 34px; } }
