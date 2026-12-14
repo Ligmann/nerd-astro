@@ -38,7 +38,14 @@ export async function bitmap(url: string, signal?: AbortSignal): Promise<ImageBi
   const b = await r.blob(), o: ImageBitmapOptions = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' };
   if (!/relief|\/r-/.test(url)) return [await createImageBitmap(b, o)];
   const all = await createImageBitmap(b, o), w = all.width, h = all.height / 2;
-  const two = await Promise.all([createImageBitmap(all, 0, 0, w, h, o), createImageBitmap(all, 0, h, w, h, o)]);
+  // Firefox cannot send a cropped bitmap to the graphics card, so there each half goes through a canvas
+  const half = (y: number) => {
+    if (typeof navigator === 'undefined' || !/Firefox/.test(navigator.userAgent)) return createImageBitmap(all, 0, y, w, h, o);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d', { alpha: false })!.drawImage(all, 0, -y);
+    return createImageBitmap(c, o);
+  };
+  const two = await Promise.all([half(0), half(h)]);
   all.close();
   return two;
 }
