@@ -10,10 +10,14 @@ export default function Crew({ t, lang, d }: { t: TelescopesText; lang: Lang; d?
   const day = (ms: number, year = false) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', ...(year ? { year: 'numeric' } : {}) }).format(ms);
   return (
     <div className="tel-crew">
-      <h3>{t.crew.title}: {d.crew.length}</h3>
-      <ul>{d.crew.map(([name, agency]) => <li key={name}><b>{name}</b><span>{agency === 'RFSA' ? 'Roscosmos' : agency}</span></li>)}</ul>
-      <h3>{t.crew.docked}: {d.docked.length}</h3>
-      <ul>{d.docked.map(([ship, since]) => <li key={ship}><b>{ship.replace(/ \(.*\)/, '')}</b><span>{t.crew.since} {day(since)}</span></li>)}</ul>
+      <section>
+        <h3>{t.crew.title}: {d.crew.length}</h3>
+        <ul>{d.crew.map(([name, agency]) => <li key={name}><b>{name}</b><span>{agency === 'RFSA' ? 'Roscosmos' : agency}</span></li>)}</ul>
+      </section>
+      <section>
+        <h3>{t.crew.docked}: {d.docked.length}</h3>
+        <ul>{d.docked.map(([ship, since]) => <li key={ship}><b>{ship.replace(/ \(.*\)/, '')}</b><span>{t.crew.since} {day(since)}</span></li>)}</ul>
+      </section>
       <p className="tel-note">{t.crew.asOf} {day(d.at, true)}. {t.facts2.src}: Launch Library 2</p>
     </div>
   );

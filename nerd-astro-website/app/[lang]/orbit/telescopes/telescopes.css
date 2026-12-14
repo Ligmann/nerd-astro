@@ -135,12 +135,13 @@ html[data-night] .tel :is(.is-main, [aria-pressed="true"]), html[data-night] .te
 .tel__facts div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .tel__facts dt { color: var(--muted); }
 .tel__facts dd { margin: 0; overflow-wrap: anywhere; }
-.tel-crew { margin-top: 20px; }
+.tel-crew { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 36px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.tel-crew h3 { font-size: 14px; font-weight: 600; }
+.tel-crew .tel-note { grid-column: 1 / -1; margin: 0; }
 .tel-crew ul { margin-top: 6px; }
 .tel-crew li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
 .tel-crew li b { font-weight: 500; }
 .tel-crew li span { flex: none; color: var(--muted); text-align: right; }
-.tel-crew h3:not(:first-child) { margin-top: 16px; }
 
 /* stream */
 .tel-video { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
@@ -206,7 +207,8 @@ html[data-night] .tel :is(.is-main, [aria-pressed="true"]), html[data-night] .te
   .tel__tiles div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .tel__tiles dd { font-size: 19px; }
   .tel__acts .is-main { flex: 1 1 100%; }
-  .tel__acts > * { flex: 1; }
+  .tel .tel__acts > * { flex: 1 auto; padding: 0 10px; white-space: nowrap; }
+  .tel-crew { grid-template-columns: minmax(0, 1fr); }
   .tel-far__time { grid-template-columns: minmax(0, 1fr) auto; }
   .tel-far__time label { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); gap: 0; }
   .tel .tel-far__time button { min-height: 44px; }

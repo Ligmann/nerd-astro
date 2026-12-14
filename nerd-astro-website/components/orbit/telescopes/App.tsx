@@ -186,6 +186,7 @@ export default function TelescopesApp({ lang, t, items, checked }: Props) {
               </div>
               {!it.eye && it.group !== 'ended' && <p className="tel-note">{t.eye[it.group as 'low' | 'high' | 'far']}</p>}
               {key === 'iss' && <Video t={t} lang={lang} />}
+              {key === 'iss' && <Crew t={t} lang={lang} d={data?.iss} />}
             </div>
 
             <aside className="tel__side">
@@ -195,7 +196,6 @@ export default function TelescopesApp({ lang, t, items, checked }: Props) {
               <dl className="tel__facts">
                 {([[t.facts2.band, it.band], [t.facts2.mirror, it.mirror], [t.facts2.size, it.size], [t.facts2.launched, day(Date.parse(it.date), true)], [t.facts2.rocket, it.rocket], [t.facts2.who, it.who]] as [string, string | undefined][]).map(([a, b]) => b && <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}
               </dl>
-              {key === 'iss' && <Crew t={t} lang={lang} d={data?.iss} />}
             </aside>
           </div>
         </div>
