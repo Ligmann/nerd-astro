@@ -7,7 +7,8 @@ The Nerd Astro website: Next.js 15 (App Router), static export, English / Polish
   (opens a pre-filled GitHub issue form, no backend)
 - `/<lang>/plugins/<slug>/`: one page per plugin (clodeai, cockpit, hotpixels, background)
 - `/<lang>/launches/`: rocket launches. Next launch with a countdown and the schedule, `archive/` with a search over every
-  launch since 2020, `agencies/` with the launch providers and their rockets
+  launch since 2020, `agencies/` with the launch providers and their rockets, `trajectories/` with the solar system and the
+  paths of space probes (see below)
 - `/<lang>/orbit/`: live Earth orbit (see below)
 - downloads are served by the site itself: `scripts/prepare-downloads.mjs` copies the plugins from the repository
   into `public/downloads/` and builds `nerd-astro.zip` before every build
@@ -34,11 +35,25 @@ The rocket drawings are our own, made from the height and width in the data.
 npm install
 npm run dev          # local preview
 npm run launches     # update the launch archive (network)
+npm run trajectories # update the paths of space probes (network)
 npm run build        # static site in out/ (no base path)
 npm run build:ovh    # base path /nerd-astro for the OVH test server
 npm run deploy:ovh   # build:ovh + upload out/ to www/nerd-astro/ (lftp, credentials from ~/.netrc)
 ```
 Other hosting: set `BASE_PATH` (sub-folder) and `NEXT_PUBLIC_SITE_URL` (public address, used for the sitemap), then upload `out/`.
+
+## Solar system (`/<lang>/launches/trajectories/`)
+Every mission to the Moon, the planets, small bodies and the Sun since 1958, on a canvas without a library (`lib/trajectory/scene.ts`).
+The browser gets `public/data/trajectories/`: `index.json`, the planets, all paths simplified in one file, and the exact path of a mission
+when it is opened. Files are written by `npm run trajectories` (`scripts/fetch-trajectories.mjs`):
+- positions: NASA/JPL Horizons, one request at a time, answers kept in `.cache/trajectories/` (can be stopped and continued);
+  flights Horizons does not have: SPICE kernels of NAIF (`scripts/trajectories/spice.py`, needed only once)
+- flights without data get a curve calculated from the launch and arrival dates, always marked and dotted on the page
+- `-- --check` compares the written files with fresh Horizons positions at other times
+
+Run it about once a month and after every manoeuvre or launch worth showing: the files hold predictions, and the page shows the date they end.
+Missions, dates, results and states are kept by hand in `data/trajectory/catalog.mjs` (texts in `about.ts`); paths are listed in
+`scripts/trajectories/missions.mjs`. After checking the states of the missions, change `CHECKED` in `lib/trajectory/text.ts`.
 
 ## Live orbit (`/<lang>/orbit/`)
 3D globe (three.js) with about 31,000 tracked objects. Positions are computed in the browser with SGP4 (satellite.js) in a Web Worker.
