@@ -17,7 +17,7 @@ export interface PassInfo { des: string; id: string; t: number; km: number; kms:
 /** Anything that can be chosen on the page: an entry of our list, one of the crowd or of the news of the day. */
 export interface Thing {
   id: string; name: string; kind: Kind; els: El[]; span: [number, number]; found?: number; major?: boolean; body?: Body; near?: Near[]; crowd?: { layer: Layer; i: number };
-  H?: number; km?: number; kmErr?: number; M1?: number; K1?: number; pha?: boolean; u: number | null; cls: string; ca: number[][]; exact?: boolean; search: string;
+  H?: number; km?: number; kmErr?: number; kmBy?: string; M1?: number; K1?: number; pha?: boolean; u: number | null; cls: string; ca: number[][]; exact?: boolean; search: string;
 }
 export interface Near { des: string; name: string; t: number; d: number; lo: number; hi: number; v: number; dt: string; h: number | null; km?: number; kms?: number | null }
 export interface Risk { des: string; name: string; years: string; n: number; ip: number; ps: number; ts: number | null; km: number | null; h: number | null; last: string }
@@ -33,6 +33,12 @@ const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'O
 export const dateOf = (s?: string | null): number | undefined => { const m = s ? /^(\d{4})-(\w{2,3})-(\d\d|\?\?)/.exec(s) : null; if (!m) return undefined; const k = MONTH.indexOf(m[2]), mon = k >= 0 ? k : Number(m[2]) - 1; return Number.isFinite(mon) ? Date.UTC(Number(m[1]), mon, Number(m[3]) || 1) : undefined; };
 export const toDay = (ms: number) => (ms - D0) / DAY;
 export const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ'`]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** Sizes measured outside of the database of JPL: km, uncertainty, source. Mean diameter. */
+const MEASURED: Record<string, [number, number, string]> = {
+  '134340': [2376.6, 1.6, 'Stern et al. 2018'], '136199': [2326, 12, 'Sicardy et al. 2011'], '136108': [1544, 40, 'Proudfoot et al. 2026'], '136472': [1430, 14, 'Brown 2013'], '225088': [1230, 50, 'Kiss et al. 2019'], '50000': [1116, 10, 'Margoti et al. 2026'], '90377': [900, 320, 'Lellouch et al. 2013'],
+  '90482': [910, 50, 'Brown and Butler 2018'], '120347': [838, 44, 'Kiss et al. 2025'], '307261': [796, 24, 'Rommel et al. 2023'], '174567': [740, 14, 'Souami et al. 2020'], '55565': [802, 80, 'Arimatsu et al. 2026'], '229762': [634, 10, 'Proudfoot et al. 2026'], '28978': [697, 11, 'Kilic et al. 2026'],
+  '38628': [406, 16, 'Thirouin et al. 2014'], '55637': [660, 38, 'Brown and Butler 2017'], '20000': [654, 154, 'Lellouch et al. 2017'], '10199': [250, 6, 'Morgado et al. 2021'], '2014-un271': [119, 15, 'Hui et al. 2022'],
+};
 const MAJOR = new Set('1 134340 136199 136108 136472 90377 486958 2060 4 2 433 99942 101955 162173 65803 16 3i 1p 67p 2014-un271 624'.split(' '));
 
 let world: Promise<World> | null = null;
@@ -40,7 +46,7 @@ export const loadWorld = () => (world ??= (async () => {
   const [a, b, c] = await Promise.all([fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/data/smallbodies/bodies.json?v=${V}`).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }), load('/data/smallbodies/rough.bin.gz', V), load('/data/smallbodies/passes.bin.gz', V)]);
   const r = new Reader(b), things: Thing[] = (a.bodies as Body[]).map((x) => {
     const t = dateOf(x.disc?.t) ?? dateOf(x.first);
-    return { id: x.id, name: x.name, kind: x.g, els: readElements(r), span: x.span, found: x.id === '1p' || t === undefined ? undefined : toDay(t), major: MAJOR.has(x.id), body: x, H: x.H, km: x.d, kmErr: x.ds, M1: x.M1, K1: x.K1, pha: !!x.pha, u: x.U, cls: x.cls, ca: x.ca ?? [], search: plain(`${x.full} ${x.name} ${x.des}`) };
+    return { id: x.id, name: x.name, kind: x.g, els: readElements(r), span: x.span, found: x.id === '1p' || t === undefined ? undefined : toDay(t), major: MAJOR.has(x.id), body: x, H: x.H, km: x.d ?? MEASURED[x.id]?.[0], kmErr: x.d ? x.ds : MEASURED[x.id]?.[1], kmBy: x.d ? undefined : MEASURED[x.id]?.[2], M1: x.M1, K1: x.K1, pha: !!x.pha, u: x.U, cls: x.cls, ca: x.ca ?? [], search: plain(`${x.full} ${x.name} ${x.des}`) };
   }), pr = new Reader(c), passes = (a.passes as PassInfo[]).map((p) => ({ ...p, hit: p.hit, path: readPath(pr, UNIT.earth) }));
   return { ...a, things, by: new Map(things.map((t) => [t.id, t])), passes } as World;
 })().catch((e) => { world = null; throw e; }));
@@ -100,7 +106,10 @@ export function nowAt(t: Thing, min: number, earth: Vec): Now {
   return { sun: r, earth: d, kms: Math.hypot(...v) * AU / 86400, mag, inside: day >= t.span[0] - 1 && day <= t.span[1] + 1 };
 }
 /** The next or last time nearest to the Sun. */
-export function perihelion(t: Thing, day: number): number { const e = t.els.reduce((a, b) => (Math.abs(b.t - day) < Math.abs(a.t - day) ? b : a)); if (e.e >= 1) return e.tp; const P = (e.q / (1 - e.e)) ** 1.5 * 365.25690; return e.tp + Math.ceil((day - e.tp) / P) * P; }
+export function perihelion(t: Thing, day: number): number {
+  let best = 0, from = day; for (let k = 0; k < 3; k++) { const e = t.els.reduce((a, b) => (Math.abs(b.t - from) < Math.abs(a.t - from) ? b : a)); if (e.e >= 1) return e.tp; const P = (e.q / (1 - e.e)) ** 1.5 * 365.2569; best = e.tp + Math.ceil((day - 2 - e.tp) / P) * P; from = best; }   // again with the orbit of that time
+  return best;
+}
 export const period = (e: El) => (e.e < 1 ? (e.q / (1 - e.e)) ** 1.5 : Infinity);
 export const msOf = (day: number) => utc(day * 1440);
 export const dotOf = (t: Thing): Dot => t;

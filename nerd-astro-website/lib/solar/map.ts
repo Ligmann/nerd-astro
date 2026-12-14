@@ -47,7 +47,7 @@ export class SolarMap extends Space<MapState> {
     if (d) {
       const el = shape(d.els, day), p = lap(el, 60, 60), Q = el.e < 1 ? el.q / (1 - el.e) * (1 + el.e) : 99; along(d.els, day, u); const r = Math.hypot(u[0], u[1], u[2]), max = Math.max(1.3, Math.min(Q, Math.max(r * 1.15, 6)));
       for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i], p[i + 1], p[i + 2]) <= max) add(this.au(p[i], p[i + 1], p[i + 2], [0, 0, 0]));
-      if (r < 120) add(this.au(u[0], u[1], u[2], [0, 0, 0])); this.circle(add, Math.pow(1.05, this.gTo)); return;
+      if (r < 120) { const v = this.au(u[0], u[1], u[2], [0, 0, 0]); add(v, 0.14 * Math.hypot(v[0], v[1], v[2])); } this.circle(add, Math.pow(1.05, this.gTo)); return;
     }
     if (sight) { let far = 1.05; for (const b of sight.to) { const p = bodyAt(this.wide, b, tdb(t), 'sun'); far = Math.max(far, Math.hypot(p[0], p[1], p[2]) / AU); } this.circle(add, Math.pow(far * 1.05, this.gTo)); return; }
     this.circle(add, Math.pow(this.s.squeezed ? 31 : 5.6, this.gTo));
@@ -70,9 +70,10 @@ export class SolarMap extends Space<MapState> {
   private trace(p: Float64Array) { const c = this.x, u: Vec = [0, 0, 0]; c.beginPath(); for (let i = 0; i < p.length; i += 3) { this.au(p[i], p[i + 1], p[i + 2], u); const q = this.screen(u[0], u[1], u[2]); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); } }
   private people(day: number) {
     const c = this.x, u: Vec = [0, 0, 0], cam = this.cam, cs = Math.cos(cam.yaw), sn = Math.sin(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch), { w, h } = this, now = (day - D1800) / HALF;
-    for (const layer of this.s.layers) {
+    for (const layer of ['neo', 'tno', 'trojans', 'belt', 'comets'] as const) {
+      if (!this.s.layers.includes(layer)) continue;
       const k = this.crowds.get(layer); if (!k) continue; if (this.atDay.get(layer) !== day) { move(k, day); this.atDay.set(layer, day); }
-      const at = k.at, size = this.w < 560 ? 1.3 : 1.6, seen = { layer, i: [] as number[], x: [] as number[], y: [] as number[] }; c.fillStyle = this.ink[layer]; c.globalAlpha = layer === 'comets' ? 0.75 : 0.6;
+      const at = k.at, size = this.w < 560 ? 1.3 : 1.6, seen = { layer, i: [] as number[], x: [] as number[], y: [] as number[] }; c.fillStyle = this.ink[layer]; c.globalAlpha = (layer === 'neo' ? 0.4 : layer === 'comets' ? 0.75 : 0.7) * (this.s.sel && !this.s.film ? 0.6 : 1);
       const fresh: number[] = [];
       for (let i = 0, b = 0; i < k.n; i++, b += 3) {
         if (this.s.film && k.found[i] > now) continue;
@@ -100,7 +101,8 @@ export class SolarMap extends Space<MapState> {
       if (d.kind === 'comet' && r < 4) this.tail(x, y, sx, sy, r, d === main);
       here.push({ d, x, y, r });
     }
-    for (const a of here) { const on = a.d === main; if (on) { c.strokeStyle = ink.sel; c.globalAlpha = 0.5; c.lineWidth = 1.5; c.beginPath(); c.arc(a.x, a.y, 11, 0, 7); c.stroke(); c.globalAlpha = 1; } this.dot({ kind: 'body2', id: a.d.id }, a.x, a.y, on ? ink.sel : ink[COLOR[a.d.kind]], on ? 5 : hover === `body2:${a.d.id}` ? 4.5 : a.d.major ? 3 : 2.3); }
+    here.sort((a, b) => Number(a.d === main) - Number(b.d === main) || Number(!!a.d.major) - Number(!!b.d.major));
+    for (const a of here) { const on = a.d === main, top = on || !!a.d.major || hover === `body2:${a.d.id}`; if (!top) { c.fillStyle = ink[COLOR[a.d.kind]]; c.globalAlpha = main ? 0.55 : 0.95; c.beginPath(); c.arc(a.x, a.y, this.w < 560 ? 1.6 : 2, 0, 7); c.fill(); c.globalAlpha = 1; this.hits.push({ x: a.x, y: a.y, r: 2, pick: { kind: 'body2', id: a.d.id } }); continue; } if (on) { c.strokeStyle = ink.sel; c.globalAlpha = 0.5; c.lineWidth = 1.5; c.beginPath(); c.arc(a.x, a.y, 11, 0, 7); c.stroke(); c.globalAlpha = 1; } this.dot({ kind: 'body2', id: a.d.id }, a.x, a.y, on ? ink.sel : ink[COLOR[a.d.kind]], on ? 5 : hover === `body2:${a.d.id}` ? 4.5 : a.d.major ? 3 : 2.3); }
     for (const a of here) if (a.d === main || hover === `body2:${a.d.id}`) this.label(a.d.name, a.x, a.y, { bold: true, size: 13, gap: 12, must: true });
     const aim = this.s.sight?.to ?? [];
     for (const b of names.sort((a, b) => Number(aim.includes(b.k)) - Number(aim.includes(a.k)))) if (b.k !== 'pluto' || this.w > 560) this.label(this.s.name(b.k), b.x, b.y, { gap: b.r + (b.k === 'saturn' ? 9 : 5), bold: aim.includes(b.k), must: hover === `body:${b.k}` || aim.includes(b.k) });

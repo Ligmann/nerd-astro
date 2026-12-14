@@ -52,3 +52,43 @@ html[data-theme="dark"] .so-when input[type="date"] { color-scheme: dark; }
   .so-count button { min-height: 34px; }
 }
 @media (max-width: 559px) { .so-when > label { flex: 1; min-width: 0; } .so-when :is(select, input) { width: 100% !important; } }
+
+/* asteroids and comets */
+.so-layers { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; } .so-layers::-webkit-scrollbar { display: none; }
+.so-layers button { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; flex: none; } .so-layers i { width: 8px; height: 8px; border-radius: 50%; flex: none; } .so-layers button:disabled { opacity: .5; }
+.tj-list .so-find { margin-top: 8px; }
+.so-wide { grid-column: 1 / -1; }
+/* lines between the cells also when one of them is wide */
+.so .tj-nums { gap: 1px; background: var(--line); } .so .tj-nums div { border: 0; background: var(--bg); } .so .tj-nums div:last-child:nth-child(odd):not(.so-wide) { grid-column: auto; box-shadow: 1px 0 0 var(--line); }
+.so .tj-nums dt::first-letter { text-transform: uppercase; }
+.so-try { margin: 0 -8px; padding: 0; list-style: none; } .so-try button { display: grid; grid-template-columns: 12px 1fr; gap: 0 10px; align-items: center; width: 100%; min-height: 46px; padding: 5px 8px; text-align: left; border-radius: 8px; } .so-try button:hover { background: var(--bg2); }
+.so-try i { width: 9px; height: 9px; border-radius: 50%; } .so-try b { font-size: 14.5px; font-weight: 600; line-height: 1.3; } .so-try span { grid-column: 2; font-size: 13px; color: var(--muted); line-height: 1.3; }
+.so-year { font-size: 44px; font-weight: 600; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 4px 0 14px; } .tj-panel .so-first { margin-top: 14px; }
+.so-known { margin: 0; } .so-known div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; } .so-known dt { display: flex; align-items: center; gap: 8px; } .so-known i { width: 8px; height: 8px; border-radius: 50%; } .so-known dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; } .so-known small { font-weight: 400; color: var(--muted); }
+.tj-panel h4 { font-size: 13px; font-weight: 500; color: var(--muted); margin: 10px 0 2px; }
+.so-passes small { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.so-visits { margin: 0; padding: 0; list-style: none; } .so-visits li { padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.4; } .so-visits li:first-child { border-top: 0; } .so-visits a, .tj-panel .so-small a, .so-risk a { color: var(--lx-link); text-decoration: underline; text-underline-offset: 3px; } .so-visits span { display: block; font-size: 13px; color: var(--muted); }
+.tj-facts dd small { display: block; color: var(--muted); font-size: 12.5px; }
+.tj .so-up { flex-direction: column; gap: 0; height: auto; min-height: 44px; padding-block: 6px; white-space: normal; text-align: center; } .so-up small { font-weight: 400; color: var(--muted); }
+.so-intro { margin: 10px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.so-check { display: flex; align-items: center; gap: 8px; min-height: 34px; margin-top: 6px; font-size: 14px; cursor: pointer; } .so-check input { width: 17px; height: 17px; accent-color: var(--lx-link); }
+.tj .so-near { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; } .so-near em { font-style: normal; font-size: 13px; font-variant-numeric: tabular-nums; } .so-near small { grid-column: 1 / -1; } .so-near i { background: var(--muted); } .so-near i.is-close { background: var(--so-neo); } .tj-list li.is-past { opacity: .72; }
+.so-risk { overflow-y: auto; flex: 1; min-height: 0; padding-bottom: 16px !important; font-size: 14px; line-height: 1.5; } .so-risk p { margin: 12px 0 0; }
+.so-risk ol { margin: 14px 0 0; padding: 0; list-style: none; } .tj-list .so-risk li { display: block; content-visibility: visible; border-radius: 0; } .tj-list .so-risk li:hover { background: none; } .so-risk li { padding: 10px 0; border-top: 1px solid var(--line); } .so-risk li > button, .so-risk li > b { font-weight: 600; text-align: left; } .so-risk li > button { color: var(--lx-link); min-height: 28px; }
+.so-risk dl { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin: 4px 0 0; font-size: 13px; } .so-risk dl div { display: flex; justify-content: space-between; gap: 8px; } .so-risk dt { color: var(--muted); } .so-risk dd { margin: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 999px) { .so-risk { max-height: 60svh; } .so-check { min-height: 44px; } .so-layers button { min-height: 40px; } }
+
+/* meteors */
+.so-page { --so-fire: #ff9a3c; --so-fall: #7fd0ff; --so-place: #ffd166; }
+html[data-night="1"] .so-page { --so-fire: #ffb0b0; --so-fall: #c07878; --so-place: #ffe2e2; }
+.so-stages > [hidden] { display: none; }
+.so--meteors .so-world { background: #060c18; }
+.so-world .tj-tools { display: flex; } .so-world .tj-tools button + button { border-top: 0; border-left: 1px solid var(--line); }
+.so-legend { margin: 0; font-size: 13.5px; color: var(--muted); }
+.so-moon { width: 18px; height: 18px; flex: none; } .tj .so-moon { fill: none; stroke: none; } .so-moon circle { fill: var(--bg2); stroke: var(--muted); stroke-width: 1; } .so-moon path { fill: var(--text); }
+.tj .so-shower { padding-left: 36px; position: relative; } .so-shower .so-moon { position: absolute; left: 8px; top: 12px; } .so-shower em { font-style: normal; color: var(--lx-good); font-weight: 500; }
+.so-moonrow { display: flex; align-items: center; gap: 14px; } .so-moonrow .so-moon { width: 38px; height: 38px; } .so .tj-nums .so-moonrow > div { padding: 0; }
+.so-one { grid-template-columns: 1fr; } .so-near i.is-fire { background: var(--so-fire); }
+.so-facts { margin-top: 16px; } .so-facts a { color: var(--lx-link); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.so-years { margin: 0 -8px; padding: 0; list-style: none; } .so-years button { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: center; width: 100%; min-height: 40px; padding: 4px 8px; border-radius: 8px; text-align: left; font-size: 14px; } .so-years button:hover, .so-years button[aria-pressed="true"] { background: var(--bg2); } .so-years b { font-weight: 500; } .so-years span { color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 999px) { .so--meteors .so-stages { flex: none; } .so--meteors .so-stages .tj-stage { flex: none; height: clamp(300px, 52svh, 620px); } .tj:fullscreen .so-stages .tj-stage { height: auto; flex: 1; } }
