@@ -6,7 +6,10 @@ import { name, row } from './names';
 
 const nf = (lang: Lang, x: number, d: number) => x.toLocaleString(LOCALE[lang], { minimumFractionDigits: d, maximumFractionDigits: d });
 /** 0.0988° -> 5.9′, 1.52° -> 1.5° */
-export const angle = (lang: Lang, deg: number) => (deg < 0.015 ? `${nf(lang, deg * 3600, 0)}″` : deg < 1 ? `${nf(lang, deg * 60, deg * 60 < 10 ? 1 : 0)}′` : `${nf(lang, deg, deg < 10 ? 1 : 0)}°`);
+/** Whole minutes of arc: the library is exact to about a third of one. */
+export const angle = (lang: Lang, deg: number) => (deg < 0.015 ? `< 1′` : deg < 1 ? `${nf(lang, deg * 60, 0)}′` : `${nf(lang, deg, deg < 10 ? 1 : 0)}°`);
+/** Size of a planet in the sky. */
+export const tiny = (lang: Lang, deg: number) => `${nf(lang, deg * 3600, deg * 3600 < 10 ? 1 : 0)}″`;
 export const mkm = (lang: Lang, au: number) => `${nf(lang, au * 149.5978707, au * 149.6 < 100 ? 1 : 0)} ${{ en: 'million km', pl: 'mln km', de: 'Mio. km' }[lang]}`;
 export const auText = (lang: Lang, au: number) => `${nf(lang, au, au < 10 ? 3 : 2)} ${lang === 'de' ? 'AE' : 'au'}`;
 const span = (lang: Lang, min: number) => { const h = Math.floor(min / 60), m = Math.round(min % 60); return lang === 'de' ? `${h} Std. ${m} Min.` : lang === 'pl' ? `${h} godz. ${m} min` : `${h} h ${m} min`; };

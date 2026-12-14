@@ -68,23 +68,30 @@ export class SolarMap extends Space<MapState> {
   /* ---------- around the Sun ---------- */
   private line(d: Dot, day: number) { const el = shape(d.els, day), key = `${el.t}`; let l = this.lines.get(d.id); if (l?.key !== key) { l = { key, p: lap(el, d.kind === 'tno' || d.kind === 'dwarf' ? 2000 : 120, 360) }; this.lines.set(d.id, l); if (this.lines.size > 60) this.lines.delete(this.lines.keys().next().value!); } return l.p; }
   private trace(p: Float64Array) { const c = this.x, u: Vec = [0, 0, 0]; c.beginPath(); for (let i = 0; i < p.length; i += 3) { this.au(p[i], p[i + 1], p[i + 2], u); const q = this.screen(u[0], u[1], u[2]); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); } }
+  /** Thousands of dots go straight into the pixels of a picture of their own: much faster than one drawing command each. */
+  private crowdPic: { c: HTMLCanvasElement; x: CanvasRenderingContext2D; d: ImageData; px: Uint32Array } | null = null; private rgba = new Map<string, number>();
+  private pixel(hex: string, alpha: number) { const k = `${hex}${alpha}`; let v = this.rgba.get(k); if (v === undefined) { const n = parseInt(hex.slice(1, 7), 16) || 0; v = ((Math.round(alpha * 255) << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0; this.rgba.set(k, v); } return v; }
   private people(day: number) {
-    const c = this.x, u: Vec = [0, 0, 0], cam = this.cam, cs = Math.cos(cam.yaw), sn = Math.sin(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch), { w, h } = this, now = (day - D1800) / HALF;
+    if (!this.s.layers.length) return;
+    const cam = this.cam, cs = Math.cos(cam.yaw), sn = Math.sin(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch), now = (day - D1800) / HALF, k1 = this.dpr, W = Math.round(this.w * k1), H = Math.round(this.h * k1), g = (this.g - 1) / 2, film = !!this.s.film;
+    let pic = this.crowdPic; if (!pic || pic.c.width !== W || pic.c.height !== H) { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d')!, d = x.createImageData(W, H); pic = this.crowdPic = { c, x, d, px: new Uint32Array(d.data.buffer) }; }
+    const px = pic.px, size = Math.max(1, Math.round((this.w < 560 ? 1.2 : 1.6) * k1)), big = Math.round(3 * k1), hot = this.pixel(this.ink.sel, 1), dim = this.s.sel && !film ? 0.6 : 1; px.fill(0);
+    const put = (x: number, y: number, n: number, v: number) => { const a = Math.max(0, x), b = Math.min(W, x + n), e = Math.min(H, y + n); for (let j = Math.max(0, y); j < e; j++) for (let i = a, o = j * W + a; i < b; i++, o++) px[o] = v; };
     for (const layer of ['neo', 'tno', 'trojans', 'belt', 'comets'] as const) {
       if (!this.s.layers.includes(layer)) continue;
       const k = this.crowds.get(layer); if (!k) continue; if (this.atDay.get(layer) !== day) { move(k, day); this.atDay.set(layer, day); }
-      const at = k.at, size = this.w < 560 ? 1.3 : 1.6, seen = { layer, i: [] as number[], x: [] as number[], y: [] as number[] }; c.fillStyle = this.ink[layer]; c.globalAlpha = (layer === 'neo' ? 0.4 : layer === 'comets' ? 0.75 : 0.7) * (this.s.sel && !this.s.film ? 0.6 : 1);
-      const fresh: number[] = [];
+      const at = k.at, seen = { layer, i: [] as number[], x: [] as number[], y: [] as number[] }, v = this.pixel(this.ink[layer], (layer === 'neo' ? 0.45 : 0.8) * dim), comet = layer === 'comets', keep = !film && !this.speed, new0 = now - 24;
       for (let i = 0, b = 0; i < k.n; i++, b += 3) {
-        if (this.s.film && k.found[i] > now) continue;
-        if (layer === 'comets' && at[b] * at[b] + at[b + 1] * at[b + 1] + at[b + 2] * at[b + 2] > 900) continue;
-        this.au(at[b], at[b + 1], at[b + 2], u); const x = (u[0] * cs - u[1] * sn - cam.x) * cam.z + w / 2, y = (-((u[0] * sn + u[1] * cs) * sp + u[2] * cp) - cam.y) * cam.z + h / 2;
-        if (x < 0 || y < 0 || x > w || y > h) continue; c.fillRect(x - size / 2, y - size / 2, size, size); seen.i.push(i); seen.x.push(x); seen.y.push(y); if (this.s.film && now - k.found[i] < 24) fresh.push(x, y);
+        const f = k.found[i]; if (film && f > now) continue;
+        const X = at[b], Y = at[b + 1], Z = at[b + 2], r2 = X * X + Y * Y + Z * Z; if (comet && r2 > 900) continue;
+        const s = Math.pow(r2, g), ux = X * s, uy = Y * s, x = (ux * cs - uy * sn - cam.x) * cam.z + this.w / 2, y = (-((ux * sn + uy * cs) * sp + Z * s * cp) - cam.y) * cam.z + this.h / 2;
+        if (x < 0 || y < 0 || x > this.w || y > this.h) continue;
+        if (film && f > new0) put(Math.round(x * k1 - big / 2), Math.round(y * k1 - big / 2), big, hot); else put(Math.round(x * k1 - size / 2), Math.round(y * k1 - size / 2), size, v);
+        if (keep) { seen.i.push(i); seen.x.push(x); seen.y.push(y); }
       }
-      c.globalAlpha = 1; c.fillStyle = this.ink.sel; for (let i = 0; i < fresh.length; i += 2) c.fillRect(fresh[i] - 1.5, fresh[i + 1] - 1.5, 3, 3);
       this.seen.push(seen);
     }
-    c.globalAlpha = 1;
+    pic.x.putImageData(pic.d, 0, 0); this.x.drawImage(pic.c, 0, 0, this.w, this.h);
   }
   private paintSun() {
     const c = this.x, { t, sel, hover, film } = this.s, min = tdb(t), day = min / 1440, u: Vec = [0, 0, 0], ink = this.ink;

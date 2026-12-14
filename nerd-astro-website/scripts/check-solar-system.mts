@@ -13,7 +13,7 @@ import { moonsOf } from '@/lib/solar/moons';
 import { AU, between, seek, type Vec } from '@/lib/trajectory/path.mjs';
 import { bodyAt } from '@/lib/trajectory/sky';
 
-process.env.NEXT_PUBLIC_BASE_PATH = ''; globalThis.fetch = (async (u: string) => new Response(readFileSync(`public${String(u).split('?')[0]}`))) as never;   // the files of the site from the disk
+process.env.NEXT_PUBLIC_BASE_PATH = ''; const net = globalThis.fetch; globalThis.fetch = (async (u: string, o?: RequestInit) => (String(u).startsWith('/') ? new Response(readFileSync(`public${String(u).split('?')[0]}`)) : net(u, o))) as never;   // the files of the site from the disk
 const J = 2433282.5, R = Math.PI / 180, C = { EPHEM_TYPE: "'VECTORS'", VEC_TABLE: "'2'", OUT_UNITS: "'KM-S'" };
 let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, deg = (a: number[], b: number[]) => { const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; return Math.atan2(Math.hypot(...c), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / R; }, dist = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const list = async (cmd: string, center: string, days: number[], corr = 'NONE') => { const r = await horizons({ ...C, COMMAND: cmd, CENTER: `'${center}'`, VEC_CORR: `'${corr}'`, TLIST: days.map((d) => `'${(d + J).toFixed(6)}'`).join(' '), TLIST_TYPE: "'JD'" }); if (r.error) throw new Error(r.error.slice(-250)); return r.map((c: string[]) => c.slice(2, 5).map(Number)) as number[][]; };
@@ -27,7 +27,7 @@ for (const [b, id] of [['sun', 10], ['moon', 301], ['mercury', 199], ['venus', 2
   console.log(b.padEnd(8), 'direction, arcseconds:', stat(e), '| distance, millionths:', stat(k));
 }
 console.log('--- moons, 1950 to 2050');
-const md = Array.from({ length: 25 }, () => D(1951) + rnd() * 35000);
+const md = Array.from({ length: 25 }, () => D(1951) + rnd() * 35000).sort((a, b) => a - b);
 for (const [p, id, ids] of [['jupiter', 599, { io: 501, europa: 502, ganymede: 503, callisto: 504 }], ['saturn', 699, { titan: 606 }]] as const) for (const m of await moonsOf(p)) { const c = (ids as Record<string, number>)[m.id]; if (!c) continue; const h = await list(`'${c}'`, `500@${id}`, md); console.log(m.id.padEnd(9), 'km:', stat(md.map((d, i) => dist(m.at(d * 1440, u), h[i]))), 'of', Math.round(Math.hypot(...h[0]))); }
 
 console.log('--- small bodies of the list');
@@ -41,11 +41,11 @@ console.log('rough orbits, error / distance from the Sun:', stat(all[0])); conso
 
 console.log('--- the small dots: one orbit without the pull of the planets');
 const years = [0, 5, 20, 50], err: Record<string, number[][]> = {};
-for (const l of ['neo', 'belt', 'tno', 'comets'] as const) { const c = await loadCrowd(l); err[l] = years.map(() => []); for (let k = 0; k < 8; k++) { const i = Math.floor(rnd() * c.n), n = c.names[i], des = /^\d+ /.test(n) ? `'${n.split(' ')[0]};'` : l === 'comets' ? `'DES=${/^\d+P/.exec(n)?.[0] ?? n.replace(/^[A-Z]\//, '').replace(/ \(.*/, '')};CAP;NOFRAG;'` : `'DES=${n};'`, t = fromCrowd(w, c, i), now = (Date.UTC(2026, 11, 14) - D0) / DAY; try { const h = await list(des, '500@10', years.map((y) => now + y * 365.25)); years.forEach((_, j) => err[l][j].push(dist(along(t.els, now + years[j] * 365.25, u), h[j].map((x) => x / AU)) / Math.hypot(...h[j]) * AU / R)); } catch (e) { console.log('  no answer for', n, String(e).slice(0, 80)); } } console.log(l.padEnd(7), years.map((y, j) => `+${y} years: ${stat(err[l][j])} degrees`).join(' | ')); }
+for (const l of ['neo', 'belt', 'tno', 'comets'] as const) { const c = await loadCrowd(l); err[l] = years.map(() => []); for (let k = 0; k < 8; k++) { const i = Math.floor(rnd() * c.n), n = c.names[i], des = /^\d+ /.test(n) && !/^\d{4} [A-Z]{2}\d*$/.test(n) ? `'${n.split(' ')[0]};'` : l === 'comets' ? `'DES=${/^\d+P/.exec(n)?.[0] ?? n.replace(/^[A-Z]\//, '').replace(/ \(.*/, '')};CAP;NOFRAG;'` : `'DES=${n};'`, t = fromCrowd(w, c, i), now = (Date.UTC(2026, 11, 14) - D0) / DAY; try { const h = await list(des, '500@10', years.map((y) => now + y * 365.25)); years.forEach((_, j) => err[l][j].push(dist(along(t.els, now + years[j] * 365.25, u), h[j].map((x) => x / AU)) / Math.hypot(...h[j]) * AU / R)); } catch (e) { console.log('  no answer for', n, String(e).slice(0, 80)); } } console.log(l.padEnd(7), years.map((y, j) => `+${y} years: ${stat(err[l][j])} degrees`).join(' | ')); }
 
 console.log('--- passes in the close-up');
-const pe: number[] = []; for (const id of ['99942', '367943', '2024-yr4', '2023-bu', '153814', '4179', '2008-tc3', '1983-h1']) for (const p of w.passes.filter((q) => q.id === id)) { const n = p.path.t.length, ts = Array.from({ length: 8 }, () => p.path.t[0] + rnd() * (p.path.t[n - 1] - p.path.t[0])).sort((a, b) => a - b), h = await list(cmd(w.by.get(id)!), '500@399', ts.map((t) => t / 1440)); ts.forEach((t, i) => { const j = Math.min(n - 2, seek(p.path.t, t)); between(p.path, j, j + 1, t, u); pe.push(dist(u, h[i])); }); }
-console.log('km:', stat(pe));
+const pe: number[] = [], pr: number[] = []; for (const id of ['99942', '367943', '2024-yr4', '2023-bu', '153814', '4179', '2008-tc3', '1983-h1']) for (const p of w.passes.filter((q) => q.id === id)) { const n = p.path.t.length, ts = Array.from({ length: 8 }, () => p.path.t[0] + rnd() * (p.path.t[n - 1] - p.path.t[0])).sort((a, b) => a - b), h = await list(cmd(w.by.get(id)!), '500@399', ts.map((t) => t / 1440)); ts.forEach((t, i) => { const j = Math.min(n - 2, seek(p.path.t, t)); between(p.path, j, j + 1, t, u); pe.push(dist(u, h[i])); pr.push(dist(u, h[i]) / Math.hypot(...h[i]) * 100); }); }
+console.log('km:', stat(pe), '| percent of the distance:', stat(pr));
 
 console.log('--- events');
 const ID: Record<string, number> = { mercury: 199, venus: 299, mars: 4, jupiter: 5, saturn: 6, uranus: 7, neptune: 8, sun: 10 }, ev = await loadEvents(), wrap = (x: number) => ((x + 180) % 360 + 360) % 360 - 180, lon = (v: number[]) => Math.atan2(v[1], v[0]) / R;
@@ -56,7 +56,7 @@ const out = new Map<string, { m: number[]; v: number[] }>();
 for (const e of [...special, ...pickE('meeting', 6), ...pickE('opposition', 6), ...pickE('conjunction', 4), ...pickE('inferior', 3), ...pickE('east', 3), ...pickE('west', 3), ...pickE('perihelion', 4), ...pickE('closest', 4)]) {
   const d = (e.t - D0) / DAY + 69 / 86400, big = e.kind === 'perihelion' ? (['mercury', 'venus'].includes(e.b[0]) ? 1 : e.b[0] === 'earth' || e.b[0] === 'mars' ? 3 : 40) : e.kind === 'east' || e.kind === 'west' ? 1 : e.kind === 'meeting' || e.kind === 'transit' ? 0.12 : 0.5, ts = [-3, -2, -1, 0, 1, 2, 3].map((k) => d + k / 3 * big);
   let t = NaN, v = NaN; const p = e.b.filter((x) => x !== 'earth' || e.kind === 'perihelion');
-  if (e.kind === 'perihelion') { const h = await list(`'${p[0] === 'earth' ? 3 : ID[p[0]]}'`, '500@10', ts); [t, v] = fitMin(ts, h.map((x) => Math.hypot(...x) / AU)); }
+  if (e.kind === 'perihelion') { const h = await list(`'${p[0] === 'earth' ? 399 : ID[p[0]]}'`, '500@10', ts); [t, v] = fitMin(ts, h.map((x) => Math.hypot(...x) / AU)); }
   else { const a = await list(`'${ID[p[0]]}'`, '500@399', ts, 'LT+S'), b = await list(`'${p[1] ? ID[p[1]] : 10}'`, '500@399', ts, 'LT+S');
     if (e.kind === 'opposition' || e.kind === 'conjunction' || e.kind === 'inferior') { const y = ts.map((_, i) => wrap(lon(a[i]) - lon(b[i]) - (e.kind === 'opposition' ? 180 : 0))), k = y.findIndex((x, i) => i && x * y[i - 1] <= 0); t = k > 0 ? ts[k - 1] + (ts[k] - ts[k - 1]) * y[k - 1] / (y[k - 1] - y[k]) : NaN; v = Math.hypot(...a[3]) / AU; }
     else if (e.kind === 'closest') { const g = await list(`'${ID[p[0]]}'`, '500@399', ts); [t, v] = fitMin(ts, g.map((x) => Math.hypot(...x) / AU)); }

@@ -11,11 +11,11 @@ interface Options { map: RefObject<Space<never> | null>; range: [number, number]
 export function useClock({ map, range, limits, marks, speed: s0, root }: Options): Clock {
   const [t, setT] = useState(0), [live, setLive] = useState(true), [dir, setDir] = useState<-1 | 0 | 1>(0), [speed, setSpeed0] = useState(s0), ref = useRef({ range, limits, marks, speed, dir }); ref.current = { range, limits, marks, speed, dir };
   const m = () => map.current as unknown as Space<SpaceState> | null;
-  const stop = useCallback(() => { setDir(0); const s = m(); if (s) s.speed = 0; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const stop = useCallback(() => { setDir(0); const s = m(); if (s) { s.speed = 0; s.refresh(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const goTo = useCallback((v: number, refit = false) => { const [a, b] = ref.current.limits, x = Math.max(a, Math.min(b, v)); setLive(false); setT(x); const s = m(); if (s) { s.live = false; s.set({ t: x }, refit); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const seek = useCallback((v: number) => { stop(); const [a, b] = ref.current.range; goTo(Math.max(a, Math.min(b, v))); }, [goTo, stop]);
   const play = useCallback((d: -1 | 0 | 1) => {
-    const s = m(); if (!s) return; setDir(d); if (!d) { s.speed = 0; return; } const [a, b] = ref.current.range; let from = s.s.t; if (d > 0 && from >= b - 1) from = a; if (d < 0 && from <= a + 1) from = b;
+    const s = m(); if (!s) return; setDir(d); if (!d) { s.speed = 0; s.refresh(); return; } const [a, b] = ref.current.range; let from = s.s.t; if (d > 0 && from >= b - 1) from = a; if (d < 0 && from <= a + 1) from = b;
     setLive(false); s.live = false; s.range = [a, b]; s.set({ t: from }, false); s.speed = d * ref.current.speed; setT(from);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const toNow = useCallback(() => { stop(); const n = Date.now(); setLive(true); setT(n); const s = m(); if (s) { s.live = true; s.set({ t: n }, false); } }, [stop]); // eslint-disable-line react-hooks/exhaustive-deps

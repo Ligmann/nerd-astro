@@ -7,7 +7,7 @@ import { CATEGORIES, CATEGORY, download, ics, loadEvents, look, nearest, visible
 import { SolarMap } from '@/lib/solar/map';
 import { MOON_FROM, MOON_TO, WITH_MOONS, moonsOf, saturnPole } from '@/lib/solar/moons';
 import { name } from '@/lib/solar/names';
-import { angle, auText, explain, mkm, planetsText, storyOf, title } from '@/lib/solar/planets-text';
+import { angle, auText, explain, mkm, planetsText, storyOf, tiny, title } from '@/lib/solar/planets-text';
 import { FROM, TO, astro, wideSky } from '@/lib/solar/sky';
 import { SkyMap, constellationOf, seen, type Wanderer } from '@/lib/solar/skymap';
 import { follow, useClock } from '@/lib/solar/useClock';
@@ -148,7 +148,7 @@ const AE: Record<string, Body> = { mercury: Body.Mercury, venus: Body.Venus, mar
 function Planets({ lang, t, planet, events, pick, open, close, moons, inMoons }: { lang: Lang; t: number; planet: string; events: PlanetEvent[] | null; pick: (p: string) => void; open: (e: PlanetEvent) => void; close: () => void; moons: (p: string) => void; inMoons: string }) {
   const x = planetsText(lang), P = x.planet, T = text(lang), slow = Math.round(t / 36e5);
   const rows = useMemo(() => { const at = astro(tdb(t)), n = (v: number, d: number) => v.toLocaleString(LOCALE[lang], { minimumFractionDigits: d, maximumFractionDigits: d });
-    return PLANETS.filter((p) => p !== 'earth').map((p) => { const s = seen(p as Wanderer, at), i = Illumination(AE[p], at), r = Math.asin(RADIUS[p] / AU / s.au) * 2 * 180 / Math.PI; return { p, au: s.au, sun: i.helio_dist, mag: n(i.mag, 1), lit: `${Math.round(i.phase_fraction * 100)}%`, size: angle(lang, r), sign: name(lang, constellationOf(s.v)) }; }); }, [slow, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+    return PLANETS.filter((p) => p !== 'earth').map((p) => { const s = seen(p as Wanderer, at), i = Illumination(AE[p], at), r = Math.asin(RADIUS[p] / AU / s.au) * 2 * 180 / Math.PI; return { p, au: s.au, sun: i.helio_dist, mag: n(i.mag, 1), lit: `${Math.round(i.phase_fraction * 100)}%`, size: tiny(lang, r), sign: name(lang, constellationOf(s.v)) }; }); }, [slow, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const r = rows.find((y) => y.p === planet), next = useMemo(() => (events ? events.slice(nearest(events, t), nearest(events, t) + 600).filter((e) => (planet && planet !== 'sun' ? e.b.includes(planet as Planet) : !['sun', 'orbit'].includes(CATEGORY[e.kind]))).slice(0, 5) : []), [events, slow, planet]); // eslint-disable-line react-hooks/exhaustive-deps
   const coming = next.length > 0 && <section><h3>{P.next}</h3><ul className="tj-news">{next.map((e) => <li key={e.id}><button type="button" onClick={() => open(e)}><span>{day(lang, e.t, true)}</span><b>{title(lang, e)}</b></button></li>)}</ul></section>;
   const withMoons = (WITH_MOONS as readonly string[]).includes(planet);
