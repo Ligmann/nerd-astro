@@ -3,6 +3,7 @@
 {% block title %}{{ names[state] }}{% endblock %}
 {% block main %}
 {% include '_tabs.html' %}
+{% if one_step %}<p class="notice">Drugi krok logowania (kod z maila) jest wyłączony, bo poczta nie jest jeszcze ustawiona. Teraz wystarcza samo hasło.</p>{% endif %}
 {% if state == 'bin' and spots %}<p class="muted">Wpisy z kosza znikają na zawsze po {{ bin_days }} dniach.</p>{% endif %}
 <ul class="list">
 {% for s in spots %}

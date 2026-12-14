@@ -62,3 +62,6 @@ input:not([type=hidden]), textarea, select { width: 100%; min-height: 48px; padd
 .history { margin-top: 8px; }
 .changes li { padding: 2px 0; border: 0; font-size: 15px; }
 .changes del { color: var(--bad); } .changes ins { color: #a8e6b5; text-decoration: none; }
+.code { font-size: 1.5rem !important; letter-spacing: .25em; text-align: center; }
+.away { position: absolute; left: -9999px; width: 1px !important; min-height: 0 !important; height: 1px; padding: 0 !important; }
+.notice { padding: 10px 14px; border: 1px solid #6b5a2a; border-radius: 8px; background: #241f10; color: #f3e2b0; }
