@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from '_map.html' import sky with context %}
 {% block title %}{{ names[state] }}{% endblock %}
 {% block main %}
 {% include '_tabs.html' %}
@@ -6,7 +7,7 @@
 <ul class="list">
 {% for s in spots %}
   <li><a href="{{ url_for('show', spot_id=s.id) }}">
-    {% if s.thumb %}<img src="{{ url_for('photo', spot_id=s.id, size='miniatura') }}" alt="" loading="lazy" width="72" height="72">{% else %}<span class="noimg">bez<br>zdjęcia</span>{% endif %}
+    {% if s.thumb %}<img src="{{ url_for('photo', spot_id=s.id, size='miniatura') }}" alt="" loading="lazy" width="72" height="72">{% else %}<span class="noimg">{{ sky(s.id) }}<small>brak zdjęcia</small></span>{% endif %}
     <span class="text"><b>{{ title(s) }}</b><span>{{ s.name }}{% if s.bortle %} · Bortle {{ s.bortle }}{% endif %}</span><small>{{ s.created|when }}</small></span>
   </a></li>
 {% else %}

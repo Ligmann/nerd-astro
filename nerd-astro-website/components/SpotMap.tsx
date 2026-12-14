@@ -5,6 +5,7 @@ import type * as Leaflet from 'leaflet';
 import type { Lang } from '@/lib/site';
 import { LP_ATTRIB, LP_TILES, ZONES, bortleColor, zoneAt, type Zone } from '@/lib/lightpollution';
 import { reversePlace, type Place } from '@/lib/geocode';
+import { starSky } from '@/lib/starsky';
 import PlaceSearch from './PlaceSearch';
 
 type Spot = {
@@ -37,7 +38,7 @@ const T = {
     home: 'After approval the exact point is public, so others can find the spot. Do not add your own home, or private land without the owner’s permission.',
     pub: 'We check every spot before it is published. After approval, everything you send here is public. Please add only places that are legal to visit.',
     bortleNames: ['', 'excellent dark sky', 'truly dark', 'rural', 'rural/suburban', 'suburban', 'bright suburban', 'suburban/urban', 'city', 'inner city'],
-    by: 'by', shot: 'Shot',
+    by: 'by', shot: 'Shot', noPhoto: 'no photo', drawing: 'Drawing of a starry sky',
   },
   pl: {
     hud: { cursor: 'Kursor', zoom: 'Zoom', sky: 'Niebo tutaj', hint: 'kliknij, żeby wybrać · przeciągnij pinezkę, żeby poprawić' },
@@ -59,7 +60,7 @@ const T = {
     home: 'Po zatwierdzeniu dokładny punkt będzie publiczny, żeby inni mogli tam trafić. Nie dodawaj własnego domu ani prywatnego terenu bez zgody właściciela.',
     pub: 'Każdą miejscówkę sprawdzamy przed publikacją. Po zatwierdzeniu wszystko, co tu wyślesz, jest publiczne. Dodawaj tylko miejsca, do których można legalnie wejść.',
     bortleNames: ['', 'idealnie ciemne niebo', 'naprawdę ciemne', 'wiejskie', 'wieś/przedmieścia', 'przedmieścia', 'jasne przedmieścia', 'przedmieścia/miasto', 'miasto', 'centrum miasta'],
-    by: 'dodał(a)', shot: 'Na zdjęciu',
+    by: 'dodał(a)', shot: 'Na zdjęciu', noPhoto: 'brak zdjęcia', drawing: 'Rysunek gwiaździstego nieba',
   },
   de: {
     hud: { cursor: 'Cursor', zoom: 'Zoom', sky: 'Himmel hier', hint: 'klicken zum Wählen · Pin ziehen zum Korrigieren' },
@@ -80,7 +81,7 @@ const T = {
     home: 'Nach der Freigabe ist der genaue Punkt öffentlich, damit andere den Platz finden. Trage nicht dein Zuhause ein und kein Privatgelände ohne Erlaubnis des Eigentümers.',
     pub: 'Wir prüfen jeden Platz vor der Veröffentlichung. Nach der Freigabe ist alles, was du hier sendest, öffentlich. Bitte nur Orte eintragen, die man legal betreten darf.',
     bortleNames: ['', 'perfekt dunkel', 'wirklich dunkel', 'ländlich', 'ländlich/Vorort', 'Vorort', 'heller Vorort', 'Vorort/Stadt', 'Stadt', 'Innenstadt'],
-    by: 'von', shot: 'Motiv',
+    by: 'von', shot: 'Motiv', noPhoto: 'kein Foto', drawing: 'Zeichnung eines Sternenhimmels',
   },
 } as const;
 
@@ -251,6 +252,11 @@ export default function SpotMap({ lang }: { lang: Lang }) {
       const a = document.createElement('a'); a.href = fileUrl(s.photo); a.target = '_blank'; a.rel = 'noopener'; a.className = 'sp__img';
       const im = document.createElement('img'); im.src = fileUrl(s.thumb || s.photo); im.alt = s.target || s.place || s.name;
       a.appendChild(im); root.appendChild(a);
+    } else {
+      const d = document.createElement('div'); d.className = 'sp__img sp__img--none';
+      const im = document.createElement('img'); im.src = starSky(s.id); im.alt = t.drawing;
+      const l = document.createElement('span'); l.textContent = t.noPhoto;
+      d.append(im, l); root.appendChild(d);
     }
     const add = (tag: string, cls: string, text: string) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; root.appendChild(e); return e; };
     add('b', 'sp__place', s.place || `${s.lat.toFixed(3)}, ${s.lng.toFixed(3)}`);
@@ -450,8 +456,8 @@ export default function SpotMap({ lang }: { lang: Lang }) {
                       map.current?.flyTo([s.lat, s.lng], Math.max(map.current.getZoom(), 10), { duration: 0.8 });
                       setTimeout(() => markers.current.get(s.id)?.openPopup(), 850);
                     }}>
-                      {s.thumb ? <img src={fileUrl(s.thumb)} alt="" loading="lazy" /> : <span className="spots__dot" style={{ ['--c' as string]: bortleColor(s.bortle) }} />}
-                      <span><b>{s.place || `${s.lat.toFixed(2)}, ${s.lng.toFixed(2)}`}</b><small>{s.name}{s.bortle ? ` · Bortle ${s.bortle}` : ''}</small></span>
+                      <img src={s.thumb ? fileUrl(s.thumb) : starSky(s.id)} alt="" loading="lazy" />
+                      <span><b>{s.place || `${s.lat.toFixed(2)}, ${s.lng.toFixed(2)}`}</b><small>{s.name}{s.bortle ? ` · Bortle ${s.bortle}` : ''}{s.thumb ? '' : ` · ${t.noPhoto}`}</small></span>
                     </button>
                   </li>
                 ))}

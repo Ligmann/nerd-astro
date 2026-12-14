@@ -13,6 +13,7 @@ import hmac
 import logging
 import math
 import os
+import random
 from datetime import datetime
 from functools import wraps
 from urllib.parse import urlsplit
@@ -156,6 +157,15 @@ def static_map(spot, zoom=13, width=720, height=400):
              for i in range(int(left // 256), int((left + width) // 256) + 1)
              for j in range(int(top // 256), int((top + height) // 256) + 1)]
     return {'tiles': tiles, 'w': width, 'h': height, 'lat': lat, 'lng': lng, 'zoom': zoom}
+
+
+@app.template_global()
+def star_sky(spot_id: str) -> dict:
+    """Numbers for a drawn sky of a spot without a photo: the same id gives the same stars."""
+    rnd = random.Random(str(spot_id))
+    a, b = rnd.randrange(130, 155), rnd.randrange(135, 160)
+    return {'stars': [(rnd.randrange(320), rnd.randrange(150), rnd.randrange(5, 14) / 10) for _ in range(46)],
+            'hill': f'M0 {a}Q80 {a - 28} 160 {b}T320 {a}V180H0z'}
 
 
 @app.context_processor
