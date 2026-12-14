@@ -21,7 +21,8 @@ const COMET = new Set(['comet', 'interstellar']);
 const ALIAS = { '133P': "'7968;'", '1I': "'DES=2017 U1;'" };
 const command = (b) => ALIAS[b.des] ?? (/^\d+$/.test(b.des) ? `'${b.des};'` : `'DES=${b.des};${COMET.has(b.group) ? 'CAP;NOFRAG;' : ''}'`);
 /** What is left of the name: "99942 Apophis (2004 MN4)" -> Apophis, "(2015 TB145)" -> 2015 TB145, "C/1995 O1 (Hale-Bopp)" stays. */
-const nameOf = (o, b) => { const f = o.fullname.trim(); if (COMET.has(b.group)) return f.replace(/^(\d+[PDI])\/(.*?)( \([^)]*\))?$/, '$1/$2').replace(/-A (?=\()/, ' '); return o.name || f.replace(/^\d+ /, '').replace(/[()]/g, ''); };
+const NAMES = { '133P': '133P/Elst-Pizarro', '1I': "1I/'Oumuamua", '2I': '2I/Borisov', '3I': '3I/ATLAS' };
+const nameOf = (o, b) => { const f = o.fullname.trim(); if (NAMES[b.des]) return NAMES[b.des]; if (COMET.has(b.group)) return f.replace(/^(\d+[PDI])\/(.*?)( \([^)]*\))?$/, '$1/$2').replace(/-A (?=\()/, ' '); return /^\d+ ([^(]+) \(/.exec(f)?.[1] ?? f.replace(/^\d+ /, '').replace(/[()]/g, ''); };
 
 async function body(b) {
   const d = await get(api('sbdb', { [COMET.has(b.group) ? 'des' : 'sstr']: b.des, 'full-prec': 'true', 'phys-par': 'true', discovery: 'true', 'ca-data': 'true', 'ca-body': 'Earth', 'ca-time': 'both' }), { days: 60, ok: [200, 300] });

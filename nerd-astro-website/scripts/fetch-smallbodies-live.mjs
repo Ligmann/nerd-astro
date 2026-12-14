@@ -11,7 +11,7 @@
  *   comets   comets within a year after or two years before their closest point to the Sun
  *   fireballs  all reported by US government sensors since 1988
  * Run it once a day. It is separate from fetch-orbit-data.mjs and never touches the files of that script. Rules it keeps (https://ssd-api.jpl.nasa.gov):
- * - one request at a time with a pause, about 15 small requests per run; after two failures the rest of the run is skipped
+ * - one request at a time with a pause, about 20 small requests per run; after two failures the rest of the run is skipped
  * - exits without any request when the existing file is less than 12 hours old (--force skips this)
  * - every part has its own date; a part that could not be refreshed keeps its old data and date, the exit code is then 1
  * The file is replaced atomically (write, then rename).
@@ -52,8 +52,8 @@ async function near() {
   const rows = await api('cad', { 'date-min': new Date(NOW - 30 * 864e5).toISOString().slice(0, 10), 'date-max': new Date(NOW + 365 * 864e5).toISOString().slice(0, 10), 'dist-max': '0.05', fullname: 'true', diameter: 'true' }, 20);
   const list = rows.map((r) => ({ des: r.des, name: r.fullname.trim().replace(/^\((.*)\)$/, '$1'), t: fix(num(r.jd) - JD0, 5), d: sig(num(r.dist), 6), lo: sig(num(r.dist_min), 5), hi: sig(num(r.dist_max), 5), v: fix(num(r.v_rel), 2), dt: r.t_sigma_f.trim(), h: num(r.h), ...(r.diameter ? { km: num(r.diameter), kms: num(r.diameter_sigma) } : {}) }));
   const orbits = {}, names = [...new Set(list.map((x) => x.des))];
-  // an orbit for each of them, 60 objects per question
-  for (let i = 0; i < names.length; i += 60) for (const r of await api('sbdb_query', { fields: ELEMENTS, 'full-prec': 'true', 'sb-cdata': JSON.stringify({ OR: names.slice(i, i + 60).map((d) => `pdes|EQ|${d}`) }) }, 0)) orbits[r.pdes] = [...orbit(r), r.class, r.pha === 'Y' ? 1 : 0, num(r.condition_code)];
+  // an orbit for each of them, 40 objects per question; a list without some of the orbits is still a good list
+  try { for (let i = 0; i < names.length; i += 40) for (const r of await api('sbdb_query', { fields: ELEMENTS, 'full-prec': 'true', 'sb-cdata': JSON.stringify({ OR: names.slice(i, i + 40).map((d) => `pdes|RE|^${d.replace(/[^A-Za-z0-9-]/g, '.')}$`) }) }, 0)) orbits[r.pdes] = [...orbit(r), r.class, r.pha === 'Y' ? 1 : 0, num(r.condition_code)]; } catch (e) { log(`orbits: ${e.message}`); for (const d of names) orbits[d] ??= old?.near?.orbits?.[d]; }
   return { list, orbits };
 }
 async function passes(list) {
