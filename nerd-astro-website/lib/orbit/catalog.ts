@@ -8,7 +8,7 @@ export const CAT_COLOR: Record<Cat, string> = {
   science: '#ff8ac4', active: '#f0f6fc', inactive: '#e3b341', rocket: '#d9822b', debris: '#8b98a8',
 };
 
-type Raw = {
+export type Raw = {
   v: number; generated: string; satcat: string; source: string; cats: string[]; owners: string[]; name: string; intl: string;
   id: number[]; cat: number[]; own: number[]; launch: (number | null)[]; rcs: number[];
   epoch: number[]; mm: number[]; ecc: number[]; inc: number[]; raan: number[]; argp: number[]; ma: number[]; bstar: number[];
@@ -29,12 +29,15 @@ const Y2000 = Date.UTC(2000, 0, 1);
 export const epochMs = (c: Catalog, i: number) => Y2000 + c.epoch[i] / 1000;
 
 /** Works for a gzip file and for a server that already unpacked it on the way (Content-Encoding). */
-export async function unpack(buf: ArrayBuffer): Promise<Catalog> {
+export async function gunzip(buf: ArrayBuffer): Promise<string> {
   const b = new Uint8Array(buf);
-  const text = b[0] === 0x1f && b[1] === 0x8b
-    ? await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+  return b[0] === 0x1f && b[1] === 0x8b
+    ? new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
     : new TextDecoder().decode(b);
-  const d = JSON.parse(text) as Raw;
+}
+export const unpack = async (buf: ArrayBuffer): Promise<Catalog> => decode(JSON.parse(await gunzip(buf)) as Raw);
+
+export function decode(d: Raw): Catalog {
   if (d.v !== 1 || !Array.isArray(d.id) || d.id.length < 1) throw new Error('unknown catalogue format');
   const n = d.id.length;
   const scaled = (a: number[], k: number) => Float64Array.from(a, (x) => x / k);

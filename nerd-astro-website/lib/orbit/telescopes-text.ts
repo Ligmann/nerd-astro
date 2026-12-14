@@ -1,0 +1,122 @@
+// Interface texts of /orbit/telescopes/. Facts about the objects are in telescopes.ts.
+import type { Lang } from '../site';
+
+const en = {
+  meta: { title: 'Space station and telescopes, live', description: 'Where the International Space Station, Tiangong, Hubble, Webb, Roman and other space telescopes are right now, what they observe, how big they are and when you can see them.' },
+  kicker: 'Positions computed for this moment', title: 'The station and telescopes in space',
+  lead: 'Where they are right now, what they observe and how big they are next to a person. The Space Station flies just above us, Webb is four times farther away than the Moon.',
+  facts: { count: 'Working telescopes here', status: 'Status checked', age: 'Orbit data from' },
+  list: 'Choose a station or telescope', loading: 'Loading positions…',
+  groups: { station: 'Space stations', low: 'Low orbit, above our heads', high: 'High orbits', far: 'Far away, near L1 and L2', ended: 'Finished' },
+  state: { on: 'Working', setup: 'Being tested', part: 'Works in part', off: 'Finished', gone: 'Burned up' },
+  live: { over: 'Now over', height: 'Height', speed: 'Speed', rel: 'Speed relative to Earth', relSun: 'Speed around the Sun', place: 'Position', dist: 'Distance from Earth', light: 'Its signal takes', moons: 'Compared with the Moon', timesMoon: 'times farther', toL1: 'Distance from point L1', toL2: 'Distance from point L2', toSun: 'Distance from the Sun', sun: 'In sunlight', shadow: 'In the Earth’s shadow', every: 'One orbit takes' },
+  unit: { mln: 'million km', s: 's', min: 'min', h: 'h', d: 'days', kmh: 'km/h' },
+  facts2: { what: 'What it does', status: 'Status', who: 'Agency', launched: 'Launched', rocket: 'Rocket', size: 'Size', mirror: 'Mirror', band: 'Light it sees', src: 'Source', checked: 'checked' },
+  act: { follow: 'Follow in the 3D view', passes: 'When can I see it?', share: 'Copy link', copied: 'Link copied' },
+  eye: { low: 'Too faint to see with the naked eye.', high: 'Too far and too faint for the naked eye.', far: 'You cannot see it from the ground: it is too far and too faint.' },
+  fig: { title: 'Size next to a person', note: 'Simplified drawing, to scale. The person is 1.75 m tall.', label: 'Drawing to scale next to a person' },
+  none: { srg: 'No public position. Neither CelesTrak nor NASA publishes its path, so we do not draw it. It circles the point L2, about 1.5 million km from Earth.', gone: 'It no longer exists, so there is nothing to show on a map.' },
+  ended: 'The position data for this object ends on', endedNote: 'We do not guess beyond that date.', lost: 'This position cannot be computed right now.', fail: 'The positions could not be loaded. Check your connection and try again.', retry: 'Try again', old: 'The orbit data is old, so the position may be well off.',
+  untracked: 'Predicted path. Nobody tracks it any more, so it can be off by a lot.',
+  map: {
+    l2: 'Earth, the Moon and the points L1 and L2', moon: 'Earth and the orbit of the Moon', sun: 'Around the Sun', ground: 'Ground track: one orbit back and one ahead',
+    top: 'From above', side: 'From the side', sunward: 'To the Sun', moonOrbit: 'Moon’s orbit', earth: 'Earth', moonName: 'Moon', sunName: 'Sun', past: 'past', next: 'ahead',
+    note: { l2: 'Distances are to scale, the dots are not. The picture turns with the Earth, so the Sun is always on the left.', moon: 'Seen from above the north side of the Earth’s orbit. Distances are to scale and look shorter for tilted orbits.', sun: 'Seen from above the north side of the Earth’s orbit. Distances are to scale, the dots are not.' },
+    shift: 'Move in time', now: 'Now', days: 'days', noData: 'no data for this day',
+  },
+  crew: { title: 'Aboard now', docked: 'Docked ships', asOf: 'As of', since: 'since' },
+  video: { title: 'Live from the station', hd: 'Views of the Earth', inside: 'Station cameras and radio', note: 'Official NASA stream on YouTube. Nothing loads from YouTube before you press play.', dark: 'A black picture means the station is over the night side or has no link.', more: 'All NASA streams' },
+  pass: { pick: 'Object', hubble: 'Hubble flies close to the equator. From Poland and Germany it does not rise above the horizon or stays very low.' },
+  mirrors: { title: 'Mirrors to scale', lead: 'A bigger mirror gathers more light and shows finer detail. X-ray telescopes are missing here, because their mirrors are nested tubes, not discs.', person: 'Person', still: 'finished' },
+  over: { title: 'Famous missions that have ended', lead: 'Some burned up in the atmosphere. Others still drift around the Sun, silent.', show: 'Show where it is' },
+  about: {
+    title: 'Where these numbers come from',
+    items: [
+      ['Near the Earth', 'Orbits come from CelesTrak and are refreshed several times a day. The position is computed in your browser and is usually good to a few kilometres.'],
+      ['Far from the Earth', 'Webb, Roman, Euclid, SOHO, Aditya-L1 and TESS come from NASA/JPL Horizons, based on what the mission teams publish. We download the paths in advance, with a forecast of up to two years. The forecast can change after each course correction.'],
+      ['What L1 and L2 are', 'Two points on the line from the Sun through the Earth, 1.5 million km from us. There a spacecraft keeps pace with the Earth. Telescopes do not sit in the point, they circle it.'],
+    ] as [string, string][],
+    credits: 'Data', c: { gp: 'Orbits near the Earth', far: 'Paths of distant telescopes, the Sun, L1 and L2', map: 'Countries and seas', earth: 'Picture of the Earth', crew: 'Crew and docked ships', draw: 'Drawings: our own, simplified, to scale.', status: 'The source of each status is linked next to the object.', pathsAt: 'paths downloaded on' },
+  },
+};
+export type TelescopesText = typeof en;
+
+const pl: TelescopesText = {
+  meta: { title: 'Stacja kosmiczna i teleskopy na żywo', description: 'Gdzie są teraz Międzynarodowa Stacja Kosmiczna, Tiangong, Hubble, Webb, Roman i inne teleskopy kosmiczne, co obserwują, jakie są duże i kiedy je zobaczysz.' },
+  kicker: 'Pozycje policzone na tę chwilę', title: 'Stacja i teleskopy w kosmosie',
+  lead: 'Gdzie są w tej chwili, co obserwują i jak wyglądają przy człowieku. Stacja kosmiczna lata tuż nad nami, a Webb jest cztery razy dalej niż Księżyc.',
+  facts: { count: 'Działające teleskopy', status: 'Stan sprawdzony', age: 'Dane orbit z' },
+  list: 'Wybierz stację lub teleskop', loading: 'Wczytuję pozycje…',
+  groups: { station: 'Stacje kosmiczne', low: 'Niska orbita, nad naszymi głowami', high: 'Wysokie orbity', far: 'Daleko, przy punktach L1 i L2', ended: 'Zakończone' },
+  state: { on: 'Działa', setup: 'Trwają testy', part: 'Działa częściowo', off: 'Misja zakończona', gone: 'Już nie istnieje' },
+  live: { over: 'Teraz nad', height: 'Wysokość', speed: 'Prędkość', rel: 'Prędkość względem Ziemi', relSun: 'Prędkość wokół Słońca', place: 'Pozycja', dist: 'Odległość od Ziemi', light: 'Jego sygnał leci', moons: 'W porównaniu z Księżycem', timesMoon: 'razy dalej', toL1: 'Odległość od punktu L1', toL2: 'Odległość od punktu L2', toSun: 'Odległość od Słońca', sun: 'W słońcu', shadow: 'W cieniu Ziemi', every: 'Jedno okrążenie trwa' },
+  unit: { mln: 'mln km', s: 's', min: 'min', h: 'h', d: 'dni', kmh: 'km/h' },
+  facts2: { what: 'Co robi', status: 'Stan', who: 'Agencja', launched: 'Start', rocket: 'Rakieta', size: 'Rozmiar', mirror: 'Zwierciadło', band: 'Co widzi', src: 'Źródło', checked: 'sprawdzono' },
+  act: { follow: 'Śledź w widoku 3D', passes: 'Kiedy to zobaczę?', share: 'Kopiuj link', copied: 'Link skopiowany' },
+  eye: { low: 'Gołym okiem go nie widać, świeci zbyt słabo.', high: 'Gołym okiem go nie widać, jest za daleko i świeci zbyt słabo.', far: 'Z Ziemi go nie zobaczysz, jest za daleko i świeci zbyt słabo.' },
+  fig: { title: 'Rozmiar przy człowieku', note: 'Uproszczony rysunek w skali. Człowiek ma 1,75 m wzrostu.', label: 'Rysunek w skali obok człowieka' },
+  none: { srg: 'Brak publicznej pozycji. Ani CelesTrak, ani NASA nie podają jego toru, więc go nie rysujemy. Krąży wokół punktu L2, około 1,5 mln km od Ziemi.', gone: 'Już nie istnieje, więc nie ma czego pokazać na mapie.' },
+  ended: 'Dane o pozycji tego obiektu kończą się', endedNote: 'Dalej nie zgadujemy.', lost: 'Nie da się teraz policzyć tej pozycji.', fail: 'Nie udało się wczytać pozycji. Sprawdź połączenie i spróbuj ponownie.', retry: 'Spróbuj ponownie', old: 'Dane orbity są stare, więc pozycja może być mocno niedokładna.',
+  untracked: 'To tor przewidywany. Nikt go już nie śledzi, więc błąd może być duży.',
+  map: {
+    l2: 'Ziemia, Księżyc oraz punkty L1 i L2', moon: 'Ziemia i orbita Księżyca', sun: 'Wokół Słońca', ground: 'Ślad na Ziemi: jedno okrążenie wstecz i jedno naprzód',
+    top: 'Z góry', side: 'Z boku', sunward: 'Do Słońca', moonOrbit: 'orbita Księżyca', earth: 'Ziemia', moonName: 'Księżyc', sunName: 'Słońce', past: 'za nim', next: 'przed nim',
+    note: { l2: 'Odległości są w skali, kropki nie. Obraz obraca się razem z Ziemią, więc Słońce jest zawsze po lewej.', moon: 'Widok znad północnej strony orbity Ziemi. Odległości są w skali, ale przy nachylonych orbitach wydają się krótsze.', sun: 'Widok znad północnej strony orbity Ziemi. Odległości są w skali, kropki nie.' },
+    shift: 'Przesuń w czasie', now: 'Teraz', days: 'dni', noData: 'brak danych na ten dzień',
+  },
+  crew: { title: 'Teraz na pokładzie', docked: 'Zacumowane statki', asOf: 'Stan na', since: 'od' },
+  video: { title: 'Na żywo ze stacji', hd: 'Widok na Ziemię', inside: 'Kamery stacji i łączność', note: 'Oficjalna transmisja NASA na YouTube. Dopóki nie klikniesz, nic nie wczytuje się z YouTube.', dark: 'Czarny obraz znaczy, że stacja jest po nocnej stronie Ziemi albo nie ma łączności.', more: 'Wszystkie transmisje NASA' },
+  pass: { pick: 'Obiekt', hubble: 'Hubble lata blisko równika. W Polsce i Niemczech nie wychodzi nad horyzont albo jest bardzo nisko.' },
+  mirrors: { title: 'Zwierciadła w jednej skali', lead: 'Większe zwierciadło zbiera więcej światła i pokazuje drobniejsze szczegóły. Nie ma tu teleskopów rentgenowskich, bo ich zwierciadła to rury włożone jedna w drugą, a nie tarcze.', person: 'Człowiek', still: 'zakończony' },
+  over: { title: 'Słynne misje, które się skończyły', lead: 'Część spłonęła w atmosferze. Inne wciąż krążą wokół Słońca, już bez łączności.', show: 'Pokaż, gdzie jest' },
+  about: {
+    title: 'Skąd są te liczby',
+    items: [
+      ['Blisko Ziemi', 'Orbity pochodzą z CelesTrak i są odświeżane kilka razy dziennie. Pozycję liczy Twoja przeglądarka, zwykle z błędem kilku kilometrów.'],
+      ['Daleko od Ziemi', 'Pozycje Webba, Romana, Euclida, SOHO, Aditya-L1 i TESS pochodzą z NASA/JPL Horizons, z danych zespołów tych misji. Pobieramy je z wyprzedzeniem, z prognozą nawet na dwa lata. Po każdej korekcie kursu prognoza może się zmienić.'],
+      ['Czym są L1 i L2', 'To dwa punkty na linii Słońce–Ziemia, 1,5 mln km od nas. Statek kosmiczny dotrzymuje tam kroku Ziemi. Teleskopy nie stoją w samym punkcie, tylko krążą wokół niego.'],
+    ],
+    credits: 'Dane', c: { gp: 'Orbity blisko Ziemi', far: 'Tory dalekich teleskopów, Słońce, L1 i L2', map: 'Kraje i morza', earth: 'Obraz Ziemi', crew: 'Załoga i zacumowane statki', draw: 'Rysunki: własne, uproszczone, w skali.', status: 'Źródło informacji o stanie jest podane przy każdym obiekcie.', pathsAt: 'tory pobrane' },
+  },
+};
+
+const de: TelescopesText = {
+  meta: { title: 'Raumstation und Teleskope live', description: 'Wo die Internationale Raumstation, Tiangong, Hubble, Webb, Roman und andere Weltraumteleskope gerade sind, was sie beobachten, wie groß sie sind und wann du sie sehen kannst.' },
+  kicker: 'Positionen für genau jetzt berechnet', title: 'Station und Teleskope im All',
+  lead: 'Wo sie gerade sind, was sie beobachten und wie groß sie neben einem Menschen wirken. Die Raumstation fliegt dicht über uns, Webb ist viermal so weit weg wie der Mond.',
+  facts: { count: 'Aktive Teleskope hier', status: 'Status geprüft', age: 'Bahndaten von' },
+  list: 'Station oder Teleskop wählen', loading: 'Positionen werden geladen…',
+  groups: { station: 'Raumstationen', low: 'Niedrige Bahn, direkt über uns', high: 'Hohe Bahnen', far: 'Weit weg, bei L1 und L2', ended: 'Beendet' },
+  state: { on: 'In Betrieb', setup: 'Wird getestet', part: 'Teilweise in Betrieb', off: 'Beendet', gone: 'Verglüht' },
+  live: { over: 'Gerade über', height: 'Höhe', speed: 'Tempo', rel: 'Tempo relativ zur Erde', relSun: 'Tempo um die Sonne', place: 'Position', dist: 'Entfernung zur Erde', light: 'Signal unterwegs', moons: 'Verglichen mit dem Mond', timesMoon: 'mal so weit', toL1: 'Abstand zum Punkt L1', toL2: 'Abstand zum Punkt L2', toSun: 'Abstand zur Sonne', sun: 'In der Sonne', shadow: 'Im Erdschatten', every: 'Ein Umlauf dauert' },
+  unit: { mln: 'Mio. km', s: 's', min: 'min', h: 'h', d: 'Tage', kmh: 'km/h' },
+  facts2: { what: 'Aufgabe', status: 'Status', who: 'Agentur', launched: 'Start', rocket: 'Rakete', size: 'Größe', mirror: 'Spiegel', band: 'Was es sieht', src: 'Quelle', checked: 'geprüft' },
+  act: { follow: 'In 3D verfolgen', passes: 'Wann sehe ich es?', share: 'Link kopieren', copied: 'Link kopiert' },
+  eye: { low: 'Mit bloßem Auge nicht zu sehen, es ist zu schwach.', high: 'Mit bloßem Auge nicht zu sehen, es ist zu weit weg und zu schwach.', far: 'Vom Boden aus nicht zu sehen, es ist zu weit weg und zu schwach.' },
+  fig: { title: 'Größe neben einem Menschen', note: 'Vereinfachte Zeichnung, maßstäblich. Der Mensch ist 1,75 m groß.', label: 'Maßstäbliche Zeichnung neben einem Menschen' },
+  none: { srg: 'Keine öffentliche Position. Weder CelesTrak noch die NASA veröffentlichen die Bahn, deshalb zeichnen wir sie nicht. Es kreist um den Punkt L2, rund 1,5 Mio. km von der Erde entfernt.', gone: 'Es existiert nicht mehr, auf einer Karte gibt es nichts zu zeigen.' },
+  ended: 'Die Positionsdaten für dieses Objekt enden am', endedNote: 'Darüber hinaus raten wir nicht.', lost: 'Diese Position lässt sich gerade nicht berechnen.', fail: 'Die Positionen konnten nicht geladen werden. Prüfe deine Verbindung und versuch es noch mal.', retry: 'Noch mal versuchen', old: 'Die Bahndaten sind alt, die Position kann deutlich abweichen.',
+  untracked: 'Vorhergesagte Bahn. Niemand verfolgt es mehr, die Abweichung kann groß sein.',
+  map: {
+    l2: 'Erde, Mond und die Punkte L1 und L2', moon: 'Erde und Mondbahn', sun: 'Um die Sonne', ground: 'Bodenspur: ein Umlauf zurück, einer voraus',
+    top: 'Von oben', side: 'Von der Seite', sunward: 'Zur Sonne', moonOrbit: 'Mondbahn', earth: 'Erde', moonName: 'Mond', sunName: 'Sonne', past: 'zurück', next: 'voraus',
+    note: { l2: 'Abstände sind maßstäblich, die Punkte nicht. Das Bild dreht sich mit der Erde, die Sonne ist daher immer links.', moon: 'Blick von der Nordseite der Erdbahn. Abstände sind maßstäblich, bei geneigten Bahnen wirken sie kürzer.', sun: 'Blick von der Nordseite der Erdbahn. Abstände sind maßstäblich, die Punkte nicht.' },
+    shift: 'Zeit verschieben', now: 'Jetzt', days: 'Tage', noData: 'keine Daten für diesen Tag',
+  },
+  crew: { title: 'Gerade an Bord', docked: 'Angedockte Schiffe', asOf: 'Stand', since: 'seit' },
+  video: { title: 'Live von der Station', hd: 'Blick auf die Erde', inside: 'Kameras und Funk der Station', note: 'Offizieller NASA-Stream auf YouTube. Vor deinem Klick wird nichts von YouTube geladen.', dark: 'Ein schwarzes Bild heißt: Die Station ist auf der Nachtseite oder hat keine Verbindung.', more: 'Alle NASA-Streams' },
+  pass: { pick: 'Objekt', hubble: 'Hubble fliegt nahe am Äquator. In Deutschland und Polen steigt es nicht oder nur sehr knapp über den Horizont.' },
+  mirrors: { title: 'Spiegel im gleichen Maßstab', lead: 'Ein größerer Spiegel sammelt mehr Licht und zeigt feinere Details. Röntgenteleskope fehlen hier, denn ihre Spiegel sind ineinandergesteckte Röhren und keine Scheiben.', person: 'Mensch', still: 'beendet' },
+  over: { title: 'Berühmte Missionen, die zu Ende sind', lead: 'Einige sind in der Atmosphäre verglüht. Andere ziehen stumm um die Sonne.', show: 'Zeigen, wo es ist' },
+  about: {
+    title: 'Woher die Zahlen kommen',
+    items: [
+      ['Nahe der Erde', 'Die Bahnen stammen von CelesTrak und werden mehrmals am Tag aktualisiert. Die Position rechnet dein Browser, meist auf wenige Kilometer genau.'],
+      ['Weit weg von der Erde', 'Webb, Roman, Euclid, SOHO, Aditya-L1 und TESS stammen aus NASA/JPL Horizons und damit von den Missionsteams. Wir laden die Bahnen im Voraus, mit einer Vorhersage von bis zu zwei Jahren. Nach jeder Kurskorrektur kann sie sich ändern.'],
+      ['Was L1 und L2 sind', 'Zwei Punkte auf der Linie von der Sonne durch die Erde, 1,5 Mio. km von uns entfernt. Dort hält eine Sonde mit der Erde Schritt. Teleskope stehen nicht im Punkt selbst, sie kreisen um ihn.'],
+    ],
+    credits: 'Daten', c: { gp: 'Bahnen nahe der Erde', far: 'Bahnen ferner Teleskope, Sonne, L1 und L2', map: 'Länder und Meere', earth: 'Bild der Erde', crew: 'Crew und angedockte Schiffe', draw: 'Zeichnungen: eigene, vereinfacht, maßstäblich.', status: 'Die Quelle zum Status steht bei jedem Objekt.', pathsAt: 'Bahnen geladen am' },
+  },
+};
+
+export const TELESCOPES_TEXT: Record<Lang, TelescopesText> = { en, pl, de };
