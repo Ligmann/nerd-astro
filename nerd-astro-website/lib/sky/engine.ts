@@ -228,17 +228,25 @@ export class SkyEngine {
   private tick = (t: number) => {
     this.raf = 0; if (this.dead || document.hidden) return;
     const gap = t - this.last, dt = Math.min(50, gap); this.last = t; let more = false;
-    if (this.busy && gap < 250) { this.slow = this.slow * 0.94 + gap * 0.06; if (this.slow > 30 && this.px > 1 && ++this.slowN > 25) { this.slowN = 0; this.slow = 16; this.px = Math.max(1, this.px * 0.7); this.maxPx = this.px; this.resize(this.w, this.h, this.px); } }
     if (Math.hypot(this.spin.x, this.spin.y) > 0.02) { const s = this.spin; this.setMatrix(); this.shift(this.ray(this.w / 2, this.h / 2), this.ray(this.w / 2 + s.x * dt, this.h / 2 + s.y * dt)); const k = Math.exp(-dt / 260); s.x *= k; s.y *= k; more = this.dirty = true; }
     if (this.fly) more = this.dirty = true;
     if (this.rate !== 0 || this.live) {                              // the sky moves: redraw as often as a movement of a third of a pixel needs
       const speed = Math.abs(this.live ? 1 : this.rate) * 15 / 3600 * RAD * this.scale * this.px, wait = clamp(330 / Math.max(speed, 1e-6), 0, 1000);
       if (wait < 17) { more = this.dirty = true; } else { clearTimeout(this.timer); this.timer = setTimeout(() => this.draw(), wait); }
     }
-    if (this.dirty) { this.dirty = false; const a = performance.now(); this.render(); this.stats.ms = this.stats.ms * 0.9 + (performance.now() - a) * 0.1; this.stats.frames++; }
-    this.busy = more; if (more) this.kick();
+    if (this.dirty) { this.dirty = false; const a = performance.now(); this.render(); this.stats.ms = this.stats.ms * 0.9 + (performance.now() - a) * 0.1; this.stats.frames++; this.gauge(a); }
+    if (more) this.kick();
   };
-  private busy = false; private slow = 16; private slowN = 0; private maxPx = 9;          // a weak graphics chip gets a coarser picture instead of a jerky one
+  private slow = 16; private slowN = 0; private maxPx = 9; private fence: WebGLSync | null = null;
+  /** Measures when the graphics chip has finished a picture. A weak one gets a coarser picture instead of a jerky one. */
+  private gauge(from: number) {
+    if (this.fence || this.px <= 1) return; const gl = this.gl, f = (this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); if (!f) return; gl.flush();
+    const look = () => {
+      if (this.dead) return; const ms = performance.now() - from; if (gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED && ms < 1000) { setTimeout(look, 4); return; }
+      gl.deleteSync(f); this.fence = null; this.slow = this.slow * 0.8 + Math.min(ms, 250) * 0.2; this.slowN = this.slow > 40 ? this.slowN + 1 : 0;
+      if (this.slowN > 8) { this.slowN = 0; this.slow = 16; this.maxPx = Math.max(1, this.px * 0.7); this.resize(this.w, this.h, this.maxPx); }
+    }; setTimeout(look, 4);
+  }
   private timer: ReturnType<typeof setTimeout> | undefined;
   wake = () => { if (!document.hidden) this.draw(); };
 
