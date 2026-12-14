@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% from '_map.html' import changes with context %}
+{% block title %}Historia{% endblock %}
+{% block main %}
+{% set state = 'history' %}
+{% include '_tabs.html' %}
+<ul class="history">
+{% for h in rows %}
+  <li><b>{{ actions.get(h.action, h.action) }}</b> <small>{{ h.when|when }}</small><br>
+  {% if h.id in known %}<a href="{{ url_for('show', spot_id=h.id) }}">{{ h.label or 'Bez nazwy' }}</a>{% else %}<span class="muted">wpis usunięty na zawsze</span>{% endif %}
+  {{ changes(h) }}</li>
+{% else %}<li class="empty">Jeszcze nic się nie wydarzyło.</li>
+{% endfor %}
+</ul>
+{% endblock %}

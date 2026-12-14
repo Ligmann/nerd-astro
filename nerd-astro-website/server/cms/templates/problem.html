@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Problem{% endblock %}
+{% block main %}
+<section class="box">
+  <h1>Nie udało się</h1>
+  <p class="warn" role="alert">{{ text }}</p>
+  <p><a href="{{ url_for('listing') }}">Wróć do listy</a></p>
+</section>
+{% endblock %}
