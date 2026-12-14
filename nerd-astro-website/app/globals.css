@@ -1855,3 +1855,9 @@ html[data-theme="dark"] .hframe { box-shadow: 0 40px 90px -40px rgba(0, 0, 0, .9
 html[data-theme="dark"] { --ink: #f0f6fc; --ink-line: #30363d; --ink-bg: #0d1117; }
 .sdemo .stabs, .sdemo .sdemo__note { --text: var(--ink); --line: var(--ink-line); --bg: var(--ink-bg); color: var(--ink); }
 .sdemo .stab__txt b { color: var(--ink); }
+
+/* nav with more entries: keep it on one line between the phone menu and full width */
+.nav__links > a, .dd__top { white-space: nowrap; }
+@media (min-width: 941px) and (max-width: 1320px) { .nav__links { gap: 16px; } .nav__links > .pill { display: none; } .night__txt { display: none; } }
+@media (min-width: 941px) and (max-width: 1060px) { .nav__links { gap: 12px; } .nav__links a { font-size: 13.5px !important; } .langs a { padding: 5px 7px; } .night { padding-inline: 8px; } }
+@media (min-width: 1321px) { .nav__links { gap: 18px; } }
