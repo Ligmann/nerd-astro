@@ -4,6 +4,7 @@ import type { Launch } from '@/lib/launches/data.mjs';
 import { orbitName, tx, typeName } from '@/lib/launches/i18n';
 import { clockText, countryName, dateText, hasClock, shownStatus, zoneText } from '@/lib/launches/format';
 import { u, type Lang } from '@/lib/site';
+import TrajectoryLink from '../trajectory/TrajectoryLink';
 import Player from './Player';
 import { StatusBadge, num } from './ui';
 
@@ -58,6 +59,7 @@ export default function LaunchDialog({ l, lang, now, close }: { l: Launch | null
           <h2 id="lx-dlg-t">{l.mission || l.name}</h2>
           <p className="lx-dlg__sub">{l.rocket.name} · {l.agency.name}</p>
           {l.loaded === false ? <p className="lx-novid">{t.loading}</p> : <Player key={l.id} l={l} lang={lang} now={now} />}
+          <TrajectoryLink l={l} lang={lang} now={now} />
           {l.fail && <div className="lx-fail"><b>{t.f.reason}</b><p lang="en">{l.fail}</p></div>}
           <section>
             <h3>{t.about}{t.original && l.desc && <small>{t.original}</small>}</h3>
