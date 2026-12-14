@@ -62,10 +62,11 @@ export type EvKind = Ev['k'];
 export const STARS: [string, number, number][] = [['Pleiades', 56.75, 24.12], ['Aldebaran', 68.98, 16.509], ['Pollux', 116.329, 28.026], ['Beehive', 130.1, 19.62], ['Regulus', 152.093, 11.967], ['Spica', 201.298, -11.161], ['Antares', 247.352, -26.432]];
 const PL: SolarName[] = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
 
-/** Nearest moment to t (within 14 h) with a dark enough sky and the object at least 5 degrees up. */
+/** A good moment to look near t (within 14 h): dark enough, as close to t as possible, but rather later than just above the horizon. */
 export function seenFrom(p: Place, t: number, w: Where, w2?: Where, dark = -6, span = 14): Seen {
-  for (let i = 0; i <= span * 4; i++) for (const s of i ? [-1, 1] : [1]) { const x = t + s * i * 15 * 6e4, f = frame(x, p); if (altaz(f, solar(f, 'Sun', false).dir, false).alt > dark) continue; const d = dirAt(f, w), h = altaz(f, d); if (h.alt < 5) continue; if (!w2) return { t: x, alt: h.alt, az: h.az }; const d2 = dirAt(f, w2); if (altaz(f, d2).alt < 4) continue; return { t: x, alt: h.alt, az: h.az, sep: angle(d, d2) / RAD }; }
-  return null;
+  let best: Seen = null, cost = 1e9;
+  for (let i = 0; i <= span * 4 && i / 4 < cost; i++) for (const s of i ? [-1, 1] : [1]) { const x = t + s * i * 15 * 6e4, f = frame(x, p); if (altaz(f, solar(f, 'Sun', false).dir, false).alt > dark) continue; const d = dirAt(f, w), h = altaz(f, d); if (h.alt < 5) continue; const d2 = w2 && dirAt(f, w2); if (d2 && altaz(f, d2).alt < 4) continue; const c = i / 4 + Math.max(0, 20 - h.alt) * 0.3; if (c < cost) { cost = c; best = { t: x, alt: h.alt, az: h.az, ...(d2 ? { sep: angle(d, d2) / RAD } : {}) }; } }
+  return best;
 }
 const min1 = (f: (t: number) => number, a: number, b: number) => { const g = 0.381966; for (let i = 0; i < 44 && b - a > 500; i++) { const m1 = a + g * (b - a), m2 = b - g * (b - a); if (f(m1) < f(m2)) b = m2; else a = m1; } return (a + b) / 2; };
 const geo = (b: SolarName, t: number): V => { const x = new Date(t); return norm(vecOf(b === 'Moon' ? A.GeoMoon(x) : A.GeoVector(body(b), x, true))); };
@@ -126,6 +127,6 @@ export { refract };
 export type PlanetNight = { name: SolarName; t: number; alt: number; az: number; mag: number; from: number; to: number; rise: number | null; set: number | null };
 export function planetsOf(p: Place, t: number): PlanetNight[] {
   const N = night(p, t), w = N.civil; if (!w) return []; const n = Math.max(2, Math.ceil((w[1] - w[0]) / 9e5)), F = Array.from({ length: n + 1 }, (_, i) => frame(w[0] + (w[1] - w[0]) * i / n, p)), out: PlanetNight[] = [];
-  for (const name of PL) { let a = 0, b = 0, top = -90, tt = 0, az = 0; for (const f of F) { const h = altaz(f, solar(f, name, false).dir); if (h.alt < 4) continue; if (!a) a = f.ms; b = f.ms; if (h.alt > top) { top = h.alt; tt = f.ms; az = h.az; } } if (!a) continue; const mag = solar(frame(tt, p), name, false).mag; if (name === 'Mercury' && top < 6) continue; const r = riseSet(p, { kind: 'solar', name }, t); out.push({ name, t: tt, alt: top, az, mag, from: a, to: b, rise: r.rise, set: r.set }); }
+  for (const name of PL) { let a = 0, b = 0, top = -90, tt = 0, az = 0; for (const f of F) { const h = altaz(f, solar(f, name, false).dir); if (h.alt < 4) continue; if (!a) a = f.ms; b = f.ms; if (h.alt > top) { top = h.alt; tt = f.ms; az = h.az; } } if (!a) continue; const mag = solar(frame(tt, p), name).mag; if (name === 'Mercury' && top < 6) continue; const r = riseSet(p, { kind: 'solar', name }, t); out.push({ name, t: tt, alt: top, az, mag, from: a, to: b, rise: r.rise, set: r.set }); }
   return out;
 }

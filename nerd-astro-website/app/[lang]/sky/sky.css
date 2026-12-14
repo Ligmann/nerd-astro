@@ -159,7 +159,7 @@ html.sk-lock, html.sk-lock body { overflow: hidden; }
   .sk-acts .sk-do { flex: 1 1 auto; padding: 0 9px; }
 }
 @media (max-width: 860px) { .sk-ribbon i:nth-of-type(odd) { display: none; } }
-@media (max-width: 400px) { .sk-tabs nav a { padding: 0 8px; font-size: 14px; } .sk-tabs nav a:first-child { margin-left: -8px; } .sk-place > span:not(.sr-only) { max-width: 9ch; } .sk-tabs__in { gap: 6px; } }
+@media (max-width: 420px) { .sk-place > span:not(.sr-only) { display: none; } .sk-tabs nav a { padding: 0 8px; font-size: 14px; } .sk-tabs nav a:first-child { margin-left: -8px; } .sk-place > span:not(.sr-only) { max-width: 9ch; } .sk-tabs__in { gap: 6px; } }
 @media (max-height: 560px) and (orientation: landscape) { .sk { min-height: 300px; } }
 @media (prefers-reduced-motion: reduce) { .sk-load i { animation-duration: 4s; } .sk-tools { transition: none; } }
 

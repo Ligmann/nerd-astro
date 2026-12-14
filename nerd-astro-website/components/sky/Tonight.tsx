@@ -37,7 +37,7 @@ export default function Tonight({ lang }: { lang: Lang }) {
   const T = (x: number | null) => (x ? time(x, tz, lang) : '–'), span = (s: [number, number] | null) => (s ? `${T(s[0])} – ${T(s[1])}` : '–'), isNow = now > noon && now < noon + D, pc = (x: number) => `${((x - noon) / D * 100).toFixed(2)}%`;
   const label = (() => { const a = day(noon + D / 4, tz, lang, { day: 'numeric', month: 'long' }), b = day(noon + D * 0.75, tz, lang, { day: 'numeric', month: 'long' }); return `${a} / ${b}`; })(), near = isNow || !hd;
   const moonSpans: [number, number][] = []; { let a: number | null = C.moon[0] > 0 ? noon : null; C.moon.forEach((m, i) => { const x = noon + i * C.step; if (m > 0 && a === null) a = x; if (m <= 0 && a !== null) { moonSpans.push([a, x]); a = null; } }); if (a !== null) moonSpans.push([a, noon + D]); }
-  const hours = Array.from({ length: 9 }, (_, i) => noon + i * 3 * 36e5).slice(1, 8);
+  const hours: number[] = []; for (let q = Math.ceil(noon / 36e5) * 36e5; q < noon + D; q += 36e5) if (Number(time(q, tz, 'en').slice(0, 2)) % 3 === 0 && q > noon + 36e5 && q < noon + D - 36e5) hours.push(q);
   return (
     <div className="sk-plan"><div className="sk-plan__in">
       <header className="sk-top"><div><h1>{near ? n_.title : n_.of(label)}</h1><p>{place.name}{near ? `, ${label}` : ''}</p>{place.guess && <p className="sk-note">{t.place.guessNote}</p>}</div>

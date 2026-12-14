@@ -55,6 +55,21 @@ Run it about once a month and after every manoeuvre or launch worth showing: the
 Missions, dates, results and states are kept by hand in `data/trajectory/catalog.mjs` (texts in `about.ts`); paths are listed in
 `scripts/trajectories/missions.mjs`. After checking the states of the missions, change `CHECKED` in `lib/trajectory/text.ts`.
 
+## SkyNightStar (`/<lang>/sky/`, `tonight/`, `calendar/`)
+Planetarium, plan of the night and calendar of events. Analysis and decisions: `docs/skynightstar-analysis.md` (Polish).
+Code: `components/sky/`, `lib/sky/` (texts in `lib/sky/text.ts`), styles in `app/[lang]/sky/sky.css`.
+- **Map**: `lib/sky/engine.ts` is a WebGL 2 engine without React and without three.js; `shaders.ts` holds its programs. `#debug` in the address puts it on `window.sky`.
+- **Calculations**: `ephem.ts` (astronomy-engine, two-body orbits for comets and asteroids, fitted ellipses for moons), `plan.ts` (nights, rise and set, events, best objects; runs in `sky.worker.ts`).
+- **Private data**: place, lists and equipment are only in localStorage (`na-sky`). Shared links hold the object, time and field after `#`, never the place.
+- **Outside requests**: none by default. Two buttons say what they send before use: the light pollution atlas (one map tile) and the cloud forecast (Open-Meteo, coordinates rounded to 0.1 degree).
+- **Data** in `public/sky/` (names carry a version: a changed file needs a new number, the old one is cached for a year). Made by `scripts/sky/make-sky-data.mjs`, `make-sky-places.mjs`, `make-sky-media.mjs`, `fit-moons.mjs`.
+  Orbital elements of comets and asteroids (`small-v1.bin`) should be refreshed about twice a year, the meteor shower table (`lib/sky/meteors.ts`) once a year.
+- **Sources and licences**: list `SOURCES` in `lib/sky/text.ts`, shown on the page. HYG/AT-HYG and OpenNGC are CC BY-SA 4.0, so the files made from them are too.
+- **Offline**: `public/sky-sw.js`, scope `/<lang>/sky/` only. Change the cache name `C` when its rules change.
+
+## Main menu
+The "Space" group is one list in `lib/space-menu.ts`. A page that is not published yet has `ready: false`; change it when the page is merged.
+
 ## Live orbit (`/<lang>/orbit/`)
 3D globe (three.js) with about 31,000 tracked objects. Positions are computed in the browser with SGP4 (satellite.js) in a Web Worker.
 Code: `components/orbit/`, `lib/orbit/` (texts in `lib/orbit/text.ts`), styles in `app/[lang]/orbit/orbit.css`.
