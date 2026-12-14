@@ -22,7 +22,7 @@ export class WorldMap extends Space<WorldState> {
     const c = this.x, { marks, sel, hover } = this.s, z = this.cam.z, a = this.screen(-18, 9, 0), x0 = a[0], y0 = a[1];
     if (this.img) { c.imageSmoothingQuality = 'high'; c.drawImage(this.img, x0, y0, 36 * z, 18 * z); c.fillStyle = 'rgba(6,12,24,.42)'; c.fillRect(x0, y0, 36 * z, 18 * z); } else { c.fillStyle = '#0c1a2c'; c.fillRect(x0, y0, 36 * z, 18 * z); }
     c.strokeStyle = 'rgba(255,255,255,.09)'; c.lineWidth = 1; c.beginPath(); for (let i = -15; i < 18; i += 3) { const q = this.screen(i, 0, 0)[0]; c.moveTo(q, y0); c.lineTo(q, y0 + 18 * z); } for (let i = -6; i < 9; i += 3) { const q = this.screen(0, i, 0)[1]; c.moveTo(x0, q); c.lineTo(x0 + 36 * z, q); } c.stroke();
-    let on = null as { m: Mark; x: number; y: number } | null; const named: { m: Mark; x: number; y: number }[] = [], grow = Math.min(1.6, Math.max(1, z / 40));
+    let on = null as { m: Mark; x: number; y: number } | null; const named: { m: Mark; x: number; y: number }[] = [], grow = Math.min(1.6, Math.max(this.w < 620 ? 0.55 : 1, z / 40));
     for (const m of marks) {
       const q = this.screen(m.lon / U, m.lat / U, 0), x = q[0], y = q[1], r = m.r * grow; if (x < -r || y < -r || x > this.w + r || y > this.h + r) continue;
       if (m.id === sel) on = { m, x, y };

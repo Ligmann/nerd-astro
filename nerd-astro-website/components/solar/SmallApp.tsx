@@ -72,7 +72,7 @@ export default function SmallApp({ lang, visits }: { lang: Lang; visits: Visit[]
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let off = false; setError(false);
-    loadWorld().then((v) => { if (off) return; setW(v); const m = map.current; if (m) { m.dots = dotsOf(v); m.refresh(); }
+    loadWorld().then((v) => { if (off) return; const pl = v.by.get('134340'); if (pl) { pl.name = bodyName(lang, 'pluto'); pl.search += ' pluton'; } setW(v); const m = map.current; if (m) { m.dots = dotsOf(v); m.refresh(); }
       // the near-Earth dots come with the page, the others when asked for; all after the first picture
       setTimeout(() => { if (!off) { toggle('neo', true); toggle('belt', true); } }, 60);
       loadLive().then((l) => { if (off) return; if (!v.by.has('--')) { addNews(v, l); v.by.set('--', v.things[0]); } setLive(l); if (m) { m.dots = dotsOf(v, m.dots.find((d) => d.id === m.s.sel) as Thing | undefined); m.refresh(); } }).catch(() => { /* the page works without the news */ }).finally(() => !off && address(v));

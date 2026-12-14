@@ -59,7 +59,7 @@ html[data-theme="dark"] .so-when input[type="date"] { color-scheme: dark; }
 .tj-list .so-find { margin-top: 8px; }
 .so-wide { grid-column: 1 / -1; }
 /* lines between the cells also when one of them is wide */
-.so .tj-nums { gap: 1px; background: var(--line); } .so .tj-nums div { border: 0; background: var(--bg); } .so .tj-nums div:last-child:nth-child(odd):not(.so-wide) { grid-column: auto; box-shadow: 1px 0 0 var(--line); }
+.so .tj-nums { display: flex; flex-wrap: wrap; gap: 1px; background: var(--line); } .so .tj-nums div { flex: 1 1 calc(50% - 1px); border: 0; background: var(--bg); } .so .tj-nums .so-wide { flex-basis: 100%; }
 .so .tj-nums dt::first-letter { text-transform: uppercase; }
 .so-try { margin: 0 -8px; padding: 0; list-style: none; } .so-try button { display: grid; grid-template-columns: 12px 1fr; gap: 0 10px; align-items: center; width: 100%; min-height: 46px; padding: 5px 8px; text-align: left; border-radius: 8px; } .so-try button:hover { background: var(--bg2); }
 .so-try i { width: 9px; height: 9px; border-radius: 50%; } .so-try b { font-size: 14.5px; font-weight: 600; line-height: 1.3; } .so-try span { grid-column: 2; font-size: 13px; color: var(--muted); line-height: 1.3; }
