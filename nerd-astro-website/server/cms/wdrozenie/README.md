@@ -129,11 +129,21 @@ Adres: `https://nerdlife.pl/sirilapp/nerd-astro-cms/`. Kod CMS wdraża się z te
 
 1. Kopia: `sudo vps-backup`.
 2. `./deploy.sh --tags docker,apps,caddy,backup,deploy`. CMS jeszcze nie startuje, bo nie ma kodu. Nie publikuj wtedy innych zmian nerd-astro: nowy `vps-deploy` wymaga katalogu `server/cms`.
-3. Push tego repo na `main`. Od tej chwili nowe wpisy czekają, a 5 obecnych jest na mapie z zaokrągloną pozycją.
+3. Push tego repo na `main`. Od tej chwili nowe wpisy czekają, a opublikowane zostają na mapie.
 4. `./deploy.sh --tags apps`: startuje CMS. Nikt się jeszcze nie zaloguje.
-5. Zaokrąglenie pozycji w pliku (robi kopię, drugi raz nic nie zmienia): `sudo docker exec nerd-astro-cms python migracja.py`. Oczekiwany wynik: `Zaokrąglono pozycje: 5`.
-6. Sprawdź, że lista publiczna ma nadal 5 wpisów, i usuń kopię z dokładnymi pozycjami: `sudo docker exec nerd-astro-cms python migracja.py usun-kopie`. W kopiach serwera znikną one po okresie ich przechowywania.
-7. Właściciel ustawia hasło: `./klucz-cms.sh`.
+5. Właściciel ustawia hasło: `./klucz-cms.sh`.
+
+## Dokładne pozycje
+
+Mapa zapisuje i pokazuje dokładny punkt (do 6 miejsc po przecinku). 14.12.2026 pozycje 5 pierwszych wpisów zaokrąglono do około 100 m, a kopia sprzed zmiany leży w `data/spots-przed-zaokragleniem-*.json`.
+
+Przywrócenie, raz, po wdrożeniu tej wersji:
+
+```bash
+sudo docker exec nerd-astro-cms python migracja.py przywroc
+```
+
+Zmienia tylko pozycje, które nadal są równe zaokrąglonym, także we wpisach czekających, odrzuconych i w koszu. Pozycji poprawionych w CMS nie rusza, a drugie uruchomienie nic nie zmienia. Kopia zostaje. Gdy nie będzie już potrzebna: `migracja.py usun-kopie`.
 
 ## Gdy coś się zepsuje
 
