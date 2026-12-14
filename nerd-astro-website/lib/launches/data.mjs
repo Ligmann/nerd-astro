@@ -49,7 +49,8 @@ export function fromApi(r) {
     name: clean(r.name),
     mission: clean(m.name) || clean(r.name?.split('|')[1]),
     net: Math.round(Date.parse(r.net) / 1000),
-    prec: r.net_precision ? PREC[r.net_precision.id] ?? 'year' : 'minute',
+    // older records have no precision, and noon or midnight sharp where only the day is known
+    prec: r.net_precision ? PREC[r.net_precision.id] ?? 'year' : /T(00|12):00:00/.test(r.net) ? 'day' : 'minute',
     status: STATUS[r.status?.id] ?? 'tbd',
     type: clean(m.type) || 'Unknown',
     orbit: clean(m.orbit?.name),

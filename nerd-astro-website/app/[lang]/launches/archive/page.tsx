@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Archive from '@/components/launches/Archive';
 import { tx } from '@/lib/launches/i18n';
-import { covered, launchMeta, meta, milestones, synced, years } from '@/lib/launches/server';
+import { covered, filmed, launchMeta, meta, milestones, synced, years } from '@/lib/launches/server';
 import { LANGS, isLang } from '@/lib/site';
 
 export const dynamicParams = false;
@@ -19,7 +19,7 @@ export default async function ArchivePage({ params }: { params: Promise<{ lang: 
   return (
     <>
       <header className="lx-head"><div className="wrap"><h1>{t.title}</h1><p>{t.lead}</p></div></header>
-      <Archive lang={lang} version={meta().version} synced={synced()} covered={covered()} miles={milestones(lang)}
+      <Archive lang={lang} version={meta().version} synced={synced()} covered={covered()} miles={milestones(lang)} films={filmed()}
         years={years().map(({ year, total, failed }) => ({ year, total, failed }))} />
     </>
   );

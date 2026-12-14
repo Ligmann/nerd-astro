@@ -85,6 +85,7 @@ export function LaunchRow({ l: given, lang, now, open, found, version }: { l: La
   const v = mainVideo(l, now || l.net);
   const live = !!v?.live;
   const has = v || (l.videoCount ?? 0) > 0;
+  const badge = live ? t.watch.live : !has ? t.watch.film : l.net > (now || l.net) ? t.watch.stream : t.watch.has;
   return (
     <li className="lx-row" ref={row}>
       <When l={l} lang={lang} local={now > 0} />
@@ -102,7 +103,7 @@ export function LaunchRow({ l: given, lang, now, open, found, version }: { l: La
       <div className="lx-row__side">
         <StatusBadge status={shownStatus(l, now || l.net)} lang={lang} live={live} />
         {l.type !== 'Unknown' && <span className="lx-type">{typeName(lang, l.type)}</span>}
-        {has && <span className={`lx-has${live ? ' is-live' : ''}`}><PlayIcon />{live ? t.watch.live : l.net > (now || l.net) ? t.watch.stream : t.watch.has}</span>}
+        {(has || l.film) && <span className={`lx-has${live ? ' is-live' : ''}`}><PlayIcon />{badge}</span>}
       </div>
     </li>
   );

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Metadata } from 'next';
 import { LANGS, type Lang } from '../site';
 import { expand, yearOf, type Launch, type PackedList, type Rocket } from './data.mjs';
+import type { Film } from './films';
 import { tx } from './i18n';
 import { MILESTONES } from './milestones';
 
@@ -20,6 +21,9 @@ export const agencyInfo = () => read<AgencyInfo[]>('data/launches/agencies.json'
 let all: Launch[] | null = null;
 /** Every launch without descriptions. */
 export const launches = () => (all ??= expand(read<PackedList>('public/data/launches/list.json')));
+
+/** Ids of launches with a checked archive film (public/data/launches/films.json, kept by hand). */
+export const filmed = () => [...new Set(read<{ films: Film[] }>('public/data/launches/films.json').films.map((f) => f.launch))];
 
 export const FIRST = 1957;
 export type YearRow = { year: number; total: number; failed: number; weeks: number[] };

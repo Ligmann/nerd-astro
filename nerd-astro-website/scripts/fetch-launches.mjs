@@ -112,7 +112,11 @@ if (state.since || state.older) {
   for (const l of expand(read('list.json', out))) launches.set(l.id, detail(l, year(yearOf(l))));
   for (const a of read('agencies.json', own)) agencies.set(a.id, a);
 }
+// Before 2020 the source also lists flights of SpaceShipTwo without its rocket engine: glides (GF), engine off (CF), never released (CC).
+// Those are not launches. The two from 2020 stay, their links have been shared.
+const unpowered = (r) => r.net < RECENT && /\b(GF|CF|CC)\d+$/.test(r.name) && r.name.startsWith('SpaceShipTwo');
 for (const r of raw) {
+  if (unpowered(r)) continue;
   const l = fromApi(r);
   launches.set(l.id, l);
   const a = r.launch_service_provider;

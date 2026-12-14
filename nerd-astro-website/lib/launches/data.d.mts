@@ -15,6 +15,7 @@ export type Launch = {
   payloads: { name: string; amount: number; by: string }[]; reused: boolean;
   /** archive only: number of videos known before the details are loaded; loaded is false until then */
   videoCount?: number; loaded?: boolean;
+  /** archive only: films.json has a film about this launch */ film?: boolean;
 };
 export type PackedList = {
   ids: string; missions: string[]; net: number[]; prec: string; status: string; videos: string; type: number[]; orbit: number[]; agency: number[]; rocket: number[]; pad: number[];

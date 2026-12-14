@@ -18,13 +18,19 @@ Texts: `lib/i18n.ts` (interface) and `lib/plugins.ts` (plugin pages). Images: `p
 Data: [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs, free, 15 requests per hour per address, credited on every
 page of the section. The build never uses the network: it reads files committed to the repository, written by
 `npm run launches` (`scripts/fetch-launches.mjs`):
-- `public/data/launches/index.json` and `text.json`: the archive, loaded by the browser on the archive page only
+- `public/data/launches/list.json`: every launch without its description, loaded by the archive page
+- `public/data/launches/words.json`: which word is in which description, loaded with the first search
+- `public/data/launches/y/<year>.json`: descriptions, videos and crews, loaded for the launches on the screen
 - `data/launches/`: the saved schedule, agencies and the date of the data, built into the pages
+
+Archive films about old launches are in `public/data/launches/films.json`, a list written by hand with the title, source and rights
+of every film. `npm run launches` never changes it. After an edit run `npm run films` (with `-- --web` it also checks that every film
+still opens). We only link to the films or show the player of the site that has them.
 
 The browser adds newer launches itself (`lib/launches/feed.ts`): answers are kept in localStorage for 15 minutes (5 around a launch),
 and when the API is down or the limit is used up the saved data is shown with its date. Because the browser asks only for the 60 latest
 launches since the last update, run `npm run launches` and commit the result about once a month. It asks only for records changed since the last run;
-`-- --full` downloads everything again (over an hour because of the limit; it can be stopped and continued).
+`-- --full` downloads everything again (five to six hours because of the limit; it can be stopped and continued).
 
 Descriptions are in English, as the source gives them. Photos from the source are not used: most have no clear licence.
 The rocket drawings are our own, made from the height and width in the data.

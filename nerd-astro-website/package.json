@@ -6,6 +6,7 @@
   "scripts": {
     "prepare-downloads": "node scripts/prepare-downloads.mjs",
     "launches": "node scripts/fetch-launches.mjs",
+    "films": "node scripts/check-films.mjs",
     "dev": "node scripts/prepare-downloads.mjs && next dev",
     "build": "node scripts/prepare-downloads.mjs && next build && node scripts/postbuild.mjs",
     "typecheck": "tsc --noEmit",

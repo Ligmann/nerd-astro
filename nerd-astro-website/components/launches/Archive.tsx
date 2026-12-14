@@ -34,7 +34,7 @@ const inYear = (l: Launch, f: string) => { const y = yearOf(l); return f.endsWit
 const NO_MARKS = new Map<string, string>();
 
 /** The archive: files are loaded when the page opens, search and filters run in the browser and live in the address. */
-export default function Archive({ lang, version, synced, covered, years, miles }: { lang: Lang; version: string; synced: number; covered: number; years: YearSum[]; miles: Milestone[] }) {
+export default function Archive({ lang, version, synced, covered, years, miles, films }: { lang: Lang; version: string; synced: number; covered: number; years: YearSum[]; miles: Milestone[]; films: string[] }) {
   const t = tx(lang), s = t.search;
   const [f, setF] = useState<Filters>(EMPTY);
   const [ready, setReady] = useState(false);
@@ -74,7 +74,7 @@ export default function Archive({ lang, version, synced, covered, years, miles }
     return () => { dead = true; };
   }, [asked, text, version, attempt]);
 
-  const base = useMemo(() => (index ? expand(index) : NOTHING), [index]);
+  const base = useMemo(() => { if (!index) return NOTHING; const has = new Set(films); return expand(index).map((l) => ({ ...l, film: has.has(l.id) })); }, [index, films]);
   const { list, source, hole } = useFeed(base, synced, covered);
   const marks = useMemo(() => (miles.length ? new Map(miles.map((m) => [m.id, m.title])) : NO_MARKS), [miles]);
   const ix = useMemo(() => (asked ? buildIndex(list, base, text, marks) : null), [asked, list, base, text, marks]);
@@ -92,7 +92,7 @@ export default function Archive({ lang, version, synced, covered, years, miles }
       rocket: (l) => !f.rocket || l.rocket.name === f.rocket,
       type: (l) => !f.type || l.type === f.type,
       outcome: (l) => !f.outcome || l.status === f.outcome,
-      video: (l) => !f.video || l.videos.length > 0 || (l.videoCount ?? 0) > 0,
+      video: (l) => !f.video || l.videos.length > 0 || (l.videoCount ?? 0) > 0 || !!l.film,
       when: (l) => f.when === 'all' || (f.when === 'past') === (FINAL.includes(l.status) || l.net <= limit),
     };
     const keys = Object.keys(test);
