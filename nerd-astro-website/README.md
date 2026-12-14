@@ -70,6 +70,19 @@ Serve the directory with `Cache-Control: no-cache` (the page revalidates with ET
 Build variable: `NEXT_PUBLIC_ORBIT_DATA=/path/on/the/site/catalog.json.gz`. Without it, or when the file cannot be read, the page uses the dated copy
 `public/orbit/catalog-snapshot.json.gz`. Refresh that copy by replacing it with a newer `catalog.json.gz`.
 
+### Station and telescopes (`/<lang>/orbit/telescopes/`)
+A page without three.js. `?obj=hubble` opens one object (keys in `lib/orbit/telescopes.ts`). Code: `components/orbit/telescopes/`, interface texts in `lib/orbit/telescopes-text.ts`.
+
+- **Facts and status** are written by hand in `lib/orbit/telescopes.ts`, each with its source. After checking them again, change `CHECKED`.
+- **Positions** come from `telescopes.json.gz`, which `fetch-orbit-data.mjs` writes next to the catalogue: elements near the Earth every run, paths of distant telescopes
+  (NASA/JPL Horizons) once a week. The page finds it by the address in `NEXT_PUBLIC_ORBIT_DATA`; the fallback is `public/orbit/telescopes-snapshot.json.gz`.
+  First time on a server: copy the new script and run it once with `--telescopes` (no CelesTrak download). When a path ends, the page says so and draws nothing.
+- **"Now over"** uses `public/orbit/places-v1.json`, a half-degree grid of countries and seas made by `scripts/make-places.mjs` from Natural Earth.
+- **Crew and docked ships** come from Launch Library 2 (two requests in every run of the same script). A list older than 14 days is not shown.
+- **NASA streams**: the numbers in `components/orbit/telescopes/Video.tsx` change when NASA restarts a stream.
+
+The tabs above both pages are in `lib/orbit/views.ts`. The "Solar System" tab is hidden until `SOLAR_SYSTEM` there holds an address.
+
 Sources: CelesTrak (elements, satellite catalogue); NASA Blue Marble and Black Marble through NASA GIBS (public domain, credit NASA); star positions from the
 Bright Star Catalogue, 5th edition, precessed to 2026.95 (`stars-v1.bin`: right ascension, declination, magnitude, B-V as 16-bit numbers). When a picture changes, change the
 version in its file name: pictures are cached for a year.

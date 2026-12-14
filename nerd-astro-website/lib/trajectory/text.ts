@@ -62,7 +62,6 @@ export function moment(lang: Lang, m: Moment, e: Entry): string {
 const en = {
   meta: { title: 'Solar system: where are the space probes now', description: 'A live map of the solar system with real flight paths of space probes from NASA/JPL Horizons: Voyager, Parker, Webb, the Mars orbiters and every mission to the Moon and planets since 1958.' },
   tab: 'Trajectories', h1: 'Where the probes are', lead: 'Real flight paths of missions to the Moon, the planets and beyond. See where every probe is now, or play the whole history since 1958.',
-  orbitTabs: { label: 'Views of space', earth: 'Around Earth', station: 'Station and telescopes', solar: 'Solar System' },
   loading: 'Loading flight paths…', failed: 'The flight paths could not be loaded.', retry: 'Try again', noPath: 'The path of this mission could not be loaded. The simplified one is shown.',
   views: { label: 'View', sun: 'Solar system', earth: 'Earth and Moon', back: 'Back to the map' },
   scale: { label: 'Distances', squeezed: 'Squeezed', real: 'True scale', squeezedNote: 'Outer distances are squeezed so that everything fits.', realNote: 'Distances are true. Planets are drawn larger than they are.' },
@@ -104,7 +103,6 @@ export type Text = typeof en;
 const pl: Text = {
   meta: { title: 'Układ Słoneczny: gdzie są teraz sondy kosmiczne', description: 'Mapa Układu Słonecznego na żywo z prawdziwymi torami lotu sond z systemu NASA/JPL Horizons: Voyager, Parker, Webb, orbitery Marsa i wszystkie misje do Księżyca i planet od 1958 roku.' },
   tab: 'Trajektorie', h1: 'Gdzie są sondy', lead: 'Prawdziwe tory lotu misji do Księżyca, planet i dalej. Zobacz, gdzie teraz jest każda sonda, albo odtwórz całą historię od 1958 roku.',
-  orbitTabs: { label: 'Widoki kosmosu', earth: 'Wokół Ziemi', station: 'Stacja i teleskopy', solar: 'Układ Słoneczny' },
   loading: 'Wczytywanie torów lotu…', failed: 'Nie udało się wczytać torów lotu.', retry: 'Spróbuj ponownie', noPath: 'Nie udało się wczytać toru tej misji. Widać wersję uproszczoną.',
   views: { label: 'Widok', sun: 'Układ Słoneczny', earth: 'Ziemia i Księżyc', back: 'Wróć do mapy' },
   scale: { label: 'Odległości', squeezed: 'Ściśnięte', real: 'Prawdziwa skala', squeezedNote: 'Dalsze odległości są ściśnięte, żeby wszystko się zmieściło.', realNote: 'Odległości są prawdziwe. Planety są narysowane większe, niż są.' },
@@ -145,7 +143,6 @@ const pl: Text = {
 const de: Text = {
   meta: { title: 'Sonnensystem: Wo sind die Raumsonden jetzt', description: 'Live-Karte des Sonnensystems mit echten Flugbahnen von Raumsonden aus NASA/JPL Horizons: Voyager, Parker, Webb, die Mars-Orbiter und alle Missionen zu Mond und Planeten seit 1958.' },
   tab: 'Flugbahnen', h1: 'Wo die Sonden sind', lead: 'Echte Flugbahnen der Missionen zum Mond, zu den Planeten und darüber hinaus. Sieh, wo jede Sonde gerade ist, oder spiele die ganze Geschichte seit 1958 ab.',
-  orbitTabs: { label: 'Ansichten des Alls', earth: 'Um die Erde', station: 'Station und Teleskope', solar: 'Sonnensystem' },
   loading: 'Flugbahnen werden geladen…', failed: 'Die Flugbahnen konnten nicht geladen werden.', retry: 'Erneut versuchen', noPath: 'Die Bahn dieser Mission konnte nicht geladen werden. Zu sehen ist die vereinfachte.',
   views: { label: 'Ansicht', sun: 'Sonnensystem', earth: 'Erde und Mond', back: 'Zurück zur Karte' },
   scale: { label: 'Abstände', squeezed: 'Gestaucht', real: 'Echter Maßstab', squeezedNote: 'Große Abstände sind gestaucht, damit alles hineinpasst.', realNote: 'Die Abstände sind echt. Die Planeten sind größer gezeichnet, als sie sind.' },

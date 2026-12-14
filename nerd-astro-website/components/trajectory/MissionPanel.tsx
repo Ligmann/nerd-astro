@@ -18,7 +18,9 @@ export function place(w: World, m: Mission, t: number, lang: Lang, x: Text): str
   if (!p) { const at = [...m.moments].reverse().find((e) => e.kind === 'point' && e.t <= t); return at ? cap1(x.where.at(body(lang, at.body!, 1))) : x.where.unknown; }
   if (p.how === 'path' && m.f.view === 'earth') { const at = [...m.moments].reverse().find((e) => e.kind === 'point' && e.t <= t); if (at) return cap1(x.where.at(body(lang, at.body!, 1))); }
   const n = numbers(w, m, t)!, f = far(lang, x, n.earth);
-  return `${x.num.earth}: ${n.earth > 2e6 ? f[2] : `${f[0]} ${f[1]}`}`;
+  // simplified paths are good to about 1%: fewer digits until the exact one is loaded
+  const r = w.fine.has(m.id) || n.earth > 2e6 ? f : far(lang, x, Number(n.earth.toPrecision(2)));
+  return `${x.num.earth}: ${n.earth > 2e6 ? f[2] : `${r[0]} ${r[1]}`}`;
 }
 
 const Close = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>;

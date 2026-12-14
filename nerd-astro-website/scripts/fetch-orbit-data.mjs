@@ -6,6 +6,8 @@
  *
  * Downloads current orbital elements (GP data, OMM as CSV) from CelesTrak once and writes into <output-dir>:
  *   catalog.json.gz   everything the /orbit/ page needs, one compact file (about 1 MB)
+ *   telescopes.json.gz  the /orbit/telescopes/ page: the same elements for stations and telescopes only, plus the paths of the
+ *                     distant telescopes (Webb, Roman, Euclid, ...) from NASA/JPL Horizons, refreshed once a week (about 60 KB)
  *   status.json       small summary for monitoring: time of the download, counts per category
  *
  * Run it every 6 hours. Rules it keeps (https://celestrak.org/usage-policy.php):
@@ -16,6 +18,10 @@
  * Files are replaced atomically (write, then rename). On any failure the old file stays and the exit code is 1.
  *
  * CSV instead of TLE on purpose: catalogue numbers above 99999 (in use since July 2026) do not fit the TLE format.
+ * Distant telescopes have no public elements. Their positions and predictions come from https://ssd.jpl.nasa.gov/api/horizons.api:
+ * about 15 small requests, one after another, once a week. Trouble there never affects catalog.json.gz: the old paths stay.
+ * Crew and docked ships of the Space Station: two requests to Launch Library 2 in every run; on trouble the old list stays.
+ * --telescopes writes only telescopes.json.gz from the catalogue that is already in <output-dir> (--force also refreshes the paths).
  * --raw <dir> reads previously saved CSV files instead of the network (used to build the committed snapshot and in tests).
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -27,6 +33,7 @@ const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(n); if (i < 0) return false; args.splice(i, 1); return true; };
 const opt = (n) => { const i = args.indexOf(n); return i < 0 ? '' : args.splice(i, 2)[1] ?? ''; };
 const FORCE = flag('--force');
+const ONLY_TELESCOPES = flag('--telescopes');
 const RAW = opt('--raw');
 const OUT = args[0];
 if (!OUT) { console.error('usage: fetch-orbit-data.mjs <output-dir> [--force] [--raw <dir>]'); process.exit(2); }
@@ -36,6 +43,7 @@ const AGENT = 'orbit-data-mirror/1.0';
 const MIN_AGE = 2 * 3600e3;       // CelesTrak publishes new elements every 2 hours
 const SATCAT_AGE = 23 * 3600e3;
 const FILE = join(OUT, 'catalog.json.gz');
+const FILE2 = join(OUT, 'telescopes.json.gz');
 
 const gp = (q) => `${HOST}/NORAD/elements/gp.php?${q}&FORMAT=csv`;
 /** Orbital elements. `min`: fewer rows than this means a broken answer. */
@@ -201,4 +209,99 @@ async function main() {
   log(`${d.id.length} objects, ${(gz.length / 1024).toFixed(0)} KB ->`, FILE);
 }
 
-main().catch((e) => { log(`failed, ${existsSync(FILE) ? 'the old file stays' : 'no file written'}: ${e.message}`); process.exit(1); });
+/* ---------- stations and telescopes ---------- */
+
+/** Catalogue numbers of the page /orbit/telescopes/ (lib/orbit/telescopes.ts). */
+const SELECTED = [20580, 25544, 25867, 25989, 27540, 33053, 36395, 38358, 40930, 42758, 44874, 48274, 49954, 57800, 58694, 58753, 60089, 63182, 67395];
+const DAY = 864e5, PATHS_AGE = 7 * DAY - 3600e3, HORIZONS = process.env.HORIZONS_SOURCE || 'https://ssd.jpl.nasa.gov/api/horizons.api', LL2 = process.env.LL2_SOURCE || 'https://ll.thespacedevs.com/2.3.0';
+/** Horizons numbers. step in hours, back and ahead in days; from = first day with data when that is recent. */
+const PATHS = {
+  sun: { id: 10, step: 96, back: 192, ahead: 732 }, l1: { id: 31, step: 96, back: 192, ahead: 732 }, l2: { id: 32, step: 96, back: 192, ahead: 732 },
+  webb: { id: -170, step: 96, back: 192, ahead: 732 }, roman: { id: -211, step: 96, back: 192, ahead: 732, from: '2026-09-02' }, euclid: { id: -680, step: 96, back: 192, ahead: 732 },
+  soho: { id: -21, step: 96, back: 192, ahead: 732 }, aditya: { id: -156, step: 96, back: 192, ahead: 732 },
+  tess: { id: -95, step: 8, back: 14, ahead: 366 },
+  gaia: { id: -139479, step: 240, back: 370, ahead: 740 }, herschel: { id: -486, step: 240, back: 370, ahead: 740 }, planck: { id: -489, step: 240, back: 370, ahead: 740 },
+  kepler: { id: -227, step: 240, back: 370, ahead: 740 }, spitzer: { id: -79, step: 240, back: 370, ahead: 740 },
+};
+
+/** Positions and velocities seen from the centre of the Earth, ecliptic and equinox J2000, geometric (no light time). */
+async function path({ id, step, back, ahead, from }, now) {
+  const h = 3600e3, grid = step * h, first = Math.ceil(Math.max(now - back * DAY, from ? Date.parse(from) : 0) / grid) * grid;
+  let last = Math.floor((now + ahead * DAY) / grid) * grid;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const at = (ms) => `'${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')}'`;
+    const q = { format: 'text', COMMAND: `'${id}'`, OBJ_DATA: 'NO', MAKE_EPHEM: 'YES', EPHEM_TYPE: 'VECTORS', CENTER: "'500@399'", START_TIME: at(first), STOP_TIME: at(last + 60e3), STEP_SIZE: `'${step} h'`,
+      OUT_UNITS: 'KM-S', REF_PLANE: 'ECLIPTIC', REF_SYSTEM: 'ICRF', VEC_TABLE: '2', VEC_CORR: 'NONE', CSV_FORMAT: 'YES', TIME_TYPE: 'UT' };
+    const r = await fetch(`${HORIZONS}?${new URLSearchParams(q)}`, { headers: { 'User-Agent': AGENT }, signal: AbortSignal.timeout(120000) });
+    if (r.status !== 200) throw new Error(`Horizons ${id}: HTTP ${r.status}`);
+    const text = await r.text();
+    await sleep(1500);
+    // predictions of some missions are short: ask again up to the last day they cover
+    const end = /No ephemeris for target .* after A\.D\. (\d{4})-([A-Z]{3})-(\d\d) (\d\d):(\d\d)/i.exec(text);
+    if (end && !attempt) { last = Math.floor((Date.parse(`${end[3]} ${end[2]} ${end[1]} ${end[4]}:${end[5]} UTC`) - 120e3) / grid) * grid; continue; }
+    const body = /\$\$SOE\s*([\s\S]*?)\s*\$\$EOE/.exec(text)?.[1];
+    if (!body || !/Output units\s*: KM-S/.test(text) || !/Reference frame\s*: Ecliptic of J2000/.test(text)) throw new Error(`Horizons ${id}: ${text.slice(-300).trim().replace(/\s+/g, ' ')}`);
+    const rows = body.split('\n').map((l) => l.split(',').slice(2, 8).map(Number));
+    if (rows.length !== Math.round((last - first) / grid) + 1 || rows.some((x) => x.length !== 6 || !x.every(Number.isFinite))) throw new Error(`Horizons ${id}: unexpected table (${rows.length} rows)`);
+    // whole kilometres and centimetres per second, each column as differences
+    const col = (k, scale) => { let p = 0; return rows.map((x) => { const v = Math.round(x[k] * scale), d = v - p; p = v; return d; }); };
+    return { t0: first, step: grid, p: [0, 1, 2].map((k) => col(k, 1)), v: [3, 4, 5].map((k) => col(k, 1e5)) };
+  }
+  throw new Error(`Horizons ${id}: no data`);
+}
+
+/** Crew and docked ships of the Space Station from Launch Library 2 (free, 15 requests an hour; this takes two). */
+async function station() {
+  const get = async (p) => {
+    const r = await fetch(`${LL2}/${p}/?format=json`, { headers: { 'User-Agent': AGENT }, signal: AbortSignal.timeout(60000) });
+    if (r.status !== 200) throw new Error(`Launch Library ${p}: HTTP ${r.status}`);
+    await sleep(1000);
+    return r.json();
+  };
+  const s = await get('space_stations/4'), crew = new Map();
+  for (const e of s.active_expeditions) for (const c of (await get(`expeditions/${Number(e.id)}`)).crew) crew.set(c.astronaut.id, [String(c.astronaut.name), String(c.astronaut.agency?.abbrev ?? '')]);
+  const docked = s.docking_location.filter((l) => l.currently_docked).map((l) => [String(l.currently_docked.flight_vehicle_chaser.spacecraft.name), Date.parse(l.currently_docked.docking)]).sort((a, b) => a[1] - b[1]);
+  // both lists are kept by hand over there: use them only when they agree with the station's own counters
+  if (!crew.size || crew.size !== s.onboard_crew || docked.length !== s.docked_vehicles || docked.some((d) => !Number.isFinite(d[1]))) throw new Error(`Launch Library: ${crew.size} of ${s.onboard_crew} people, ${docked.length} of ${s.docked_vehicles} ships`);
+  return { at: Date.now(), expedition: s.active_expeditions.map((e) => String(e.name).replace(/\D+/g, '')).join('/'), crew: [...crew.values()], docked };
+}
+
+async function telescopes() {
+  const c = JSON.parse(gunzipSync(readFileSync(FILE)));
+  let old = null;
+  try { old = JSON.parse(gunzipSync(readFileSync(FILE2))); } catch { /* first run */ }
+  let paths = old?.paths ?? {}, pathsAt = old?.pathsAt ?? '';
+  if ((ONLY_TELESCOPES && FORCE) || !pathsAt || Date.now() - Date.parse(pathsAt) > PATHS_AGE || Object.keys(PATHS).some((k) => !paths[k])) {
+    let bad = 0;
+    const now = Date.now(), next = { ...paths };
+    for (const [k, o] of Object.entries(PATHS)) {
+      try { next[k] = await path(o, now); } catch (e) { bad++; log(e.message); if (bad > 2) break; }
+    }
+    // Sun and Lagrange points carry the drawing: without them keep the previous set
+    if (next.sun && next.l1 && next.l2) { paths = next; if (!bad) pathsAt = new Date(now).toISOString(); }
+  }
+  let iss = old?.iss;      // the page hides it when it gets too old
+  try { iss = await station(); } catch (e) { log(e.message); }
+  const gp = { ...c, name: [], intl: [], owners: [] };
+  for (const k of ['id', 'cat', 'own', 'launch', 'rcs', 'epoch', 'mm', 'ecc', 'inc', 'raan', 'argp', 'ma', 'bstar']) gp[k] = [];
+  const names = c.name.split('\n'), intl = c.intl.split('\n');
+  let id = 0, epoch = 0, lastId = 0, lastEpoch = 0;
+  c.id.forEach((d, i) => {
+    id += d; epoch += c.epoch[i];
+    if (!SELECTED.includes(id)) return;
+    gp.name.push(names[i]); gp.intl.push(intl[i]); gp.id.push(id - lastId); lastId = id; gp.epoch.push(epoch - lastEpoch); lastEpoch = epoch; gp.own.push(-1);
+    for (const k of ['cat', 'launch', 'rcs', 'mm', 'ecc', 'inc', 'raan', 'argp', 'ma', 'bstar']) gp[k].push(c[k][i]);
+  });
+  if (!gp.id.length) throw new Error('no station or telescope in the catalogue');
+  gp.name = gp.name.join('\n'); gp.intl = gp.intl.join('\n');
+  const gz = gzipSync(JSON.stringify({ v: 1, gp, pathsAt, paths, iss }), { level: 9 });
+  await atomic(FILE2, gz);
+  log(`${gp.id.length} stations and telescopes, ${Object.keys(paths).length} paths from ${pathsAt.slice(0, 10) || 'an incomplete download'}, ${(gz.length / 1024).toFixed(0)} KB ->`, FILE2);
+}
+
+async function run() {
+  if (!ONLY_TELESCOPES) await main();
+  try { await telescopes(); } catch (e) { log(`stations and telescopes not refreshed: ${e.message}`); if (ONLY_TELESCOPES) process.exit(1); }
+}
+
+run().catch((e) => { log(`failed, ${existsSync(FILE) ? 'the old file stays' : 'no file written'}: ${e.message}`); process.exit(1); });

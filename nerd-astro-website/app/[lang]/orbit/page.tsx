@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation';
 import OrbitApp from '@/components/orbit/OrbitApp';
 import { ORBIT_TEXT } from '@/lib/orbit/text';
 import { LANGS, isLang } from '@/lib/site';
-import './orbit.css';
 
 export const dynamicParams = false;
 export const generateStaticParams = () => LANGS.map((lang) => ({ lang }));

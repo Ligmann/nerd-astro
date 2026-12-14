@@ -64,19 +64,21 @@ export default function OrbitPanel({ t, lang, nf, c, index: i, rec, clock, follo
 }
 
 /** Flat map with the ground track (one revolution back, one ahead) and the night side. */
-function MiniMap({ rec, now, color }: { rec: SatRec; now: number; color: string }) {
+/** k: sharpness of the canvas, 2 for a large map. Give it a `key` per object, the drawn track is kept between updates. */
+export function MiniMap({ rec, now, color, k = 1 }: { rec: SatRec; now: number; color: string; k?: number }) {
   const ref = useRef<HTMLCanvasElement>(null), img = useRef<HTMLImageElement | null>(null);
   const track = useRef<{ at: number; pts: { lat: number; lon: number; d: number }[] }>({ at: NaN, pts: [] });
   useEffect(() => { const i = new Image(); i.src = u('/orbit/earth-map-v1.webp'); i.onload = () => { img.current = i; }; }, []);
   useEffect(() => {
     const el = ref.current, x = el?.getContext('2d'); if (!el || !x) return;
-    const W = el.width, H = el.height, X = (lon: number) => ((lon + 180) / 360) * W, Y = (lat: number) => ((90 - lat) / 180) * H;
+    const W = 640, H = 320, X = (lon: number) => ((lon + 180) / 360) * W, Y = (lat: number) => ((90 - lat) / 180) * H;
     const period = (2 * Math.PI / rec.no) * 60e3;
     if (!(Math.abs(now - track.current.at) < period / 200)) {
       const pts: { lat: number; lon: number; d: number }[] = [];
       orbitOffsets(rec, now, 240, 1).forEach((d) => { const s = stateAt(rec, now + d); if (s) { const g = geodetic(s.position, now + d); pts.push({ lat: g.lat, lon: g.lon, d }); } });
       track.current = { at: now, pts };
     }
+    x.setTransform(k, 0, 0, k, 0, 0);
     x.globalAlpha = 1; x.fillStyle = '#0b1524'; x.fillRect(0, 0, W, H);
     if (img.current) x.drawImage(img.current, 0, 0, W, H);
     // night side: below or above the terminator, depending on the season
@@ -100,5 +102,5 @@ function MiniMap({ rec, now, color }: { rec: SatRec; now: number; color: string 
     const st = stateAt(rec, now);
     if (st) { const g = geodetic(st.position, now); x.beginPath(); x.arc(X(g.lon), Y(g.lat), 7, 0, 7); x.fillStyle = color; x.fill(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.stroke(); }
   });
-  return <canvas ref={ref} className="orb__map" width={640} height={320} aria-hidden="true" />;
+  return <canvas ref={ref} className="orb__map" width={640 * k} height={320 * k} aria-hidden="true" />;
 }

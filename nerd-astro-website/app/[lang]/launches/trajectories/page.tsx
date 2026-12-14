@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { notFound } from 'next/navigation';
 import './trajectories.css';
+import OrbitTabs from '@/components/orbit/OrbitTabs';
 import TrajectoryApp from '@/components/trajectory/TrajectoryApp';
 import { about } from '@/data/trajectory/about';
 import rows from '@/data/trajectory/launches.json';
@@ -30,15 +30,14 @@ const LINKS = [['NASA/JPL Horizons', 'https://ssd.jpl.nasa.gov/horizons/'], ['NA
 export default async function TrajectoriesPage({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params;
   if (!isLang(lang)) notFound();
-  const t = text(lang), o = t.orbitTabs, made = JSON.parse(readFileSync(join(process.cwd(), 'public/data/trajectories/index.json'), 'utf8')).made as string;
+  const t = text(lang), made = JSON.parse(readFileSync(join(process.cwd(), 'public/data/trajectories/index.json'), 'utf8')).made as string;
   const d = (s: string) => new Date(s).toLocaleDateString(LOCALE[lang], { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const telescopes = existsSync(join(process.cwd(), 'app/[lang]/orbit/telescopes/page.tsx'));
   return (
     <div className="tj-sec">
       <div className="wrap">
         <header className="tj-head">
           <div><h1>{t.h1}</h1><p>{t.lead}</p></div>
-          <nav className="tj-views" aria-label={o.label}><Link href={`/${lang}/orbit/`} prefetch={false}>{o.earth}</Link>{telescopes && <Link href={`/${lang}/orbit/telescopes/`} prefetch={false}>{o.station}</Link>}<a aria-current="page">{o.solar}</a></nav>
+          <OrbitTabs lang={lang} />
         </header>
         <TrajectoryApp lang={lang} about={about(lang)} archive={inArchive()} />
       </div>

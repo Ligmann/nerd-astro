@@ -78,7 +78,22 @@ export async function loadWorld(): Promise<World> {
 export async function loadPath(w: World, id: string): Promise<void> {
   const f = w.by.get(id)?.f;
   if (!f?.view || w.fine.has(id)) return;
-  w.fine.set(id, readPath(await unpack(`${id}.bin.gz`, w.made), UNIT[f.view]));
+  const path = readPath(await unpack(`${id}.bin.gz`, w.made), UNIT[f.view]), key = SHARED[id];
+  w.fine.set(id, path);
+  // the server renews the file of the telescopes page more often: both pages then show the same numbers
+  if (key) try { w.fine.set(id, await renewed(path, key)); } catch { /* the saved path is enough */ }
+}
+/** Observatories that are also on the page "Station and telescopes" (names there). */
+const SHARED: Record<string, string> = { webb: 'webb', roman: 'roman', euclid: 'euclid', soho: 'soho', 'aditya-l1': 'aditya' };
+let live: Promise<import('../orbit/paths').Data> | null = null;
+async function renewed(own: Path, key: string): Promise<Path> {
+  const d = await (live ??= import('../orbit/paths').then((m) => m.loadData((process.env.NEXT_PUBLIC_ORBIT_DATA || '').replace(/catalog(\.json\.gz)$/, 'telescopes$1'), `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/orbit/telescopes-snapshot.json.gz`)).catch((e) => { live = null; throw e; }));
+  const q = d.paths[key], from = q.step > 5 * 864e5 ? Infinity : Math.max(q.t0, d.pathsAt - 2 * 864e5), rows: number[][] = [];   // what already happened stays as measured
+  const a = tdb(from), b = tdb(q.end);
+  for (let i = 0; i < own.t.length; i++) if (own.t[i] < a - 60 || own.t[i] > b + 60) rows.push([own.t[i], ...own.p.subarray(3 * i, 3 * i + 3), ...own.v.subarray(3 * i, 3 * i + 3)]);
+  for (let i = 0; i < q.n; i++) { const t = q.t0 + i * q.step; if (t >= from) rows.push([tdb(t), q.p[0][i], q.p[1][i], q.p[2][i], q.v[0][i], q.v[1][i], q.v[2][i]]); }
+  rows.sort((x, y) => x[0] - y[0]);
+  return { t: Float64Array.from(rows, (r) => r[0]), p: Float64Array.from(rows.flatMap((r) => r.slice(1, 4))), v: Float64Array.from(rows.flatMap((r) => r.slice(4))) };
 }
 
 /* ---------- positions (km, seen from the Sun or the Earth) ---------- */

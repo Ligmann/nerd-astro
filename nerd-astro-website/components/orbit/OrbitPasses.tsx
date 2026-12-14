@@ -1,15 +1,15 @@
 'use client';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { Lang } from '@/lib/site';
 import type { OrbitText } from '@/lib/orbit/text';
 import { CATS, CAT_COLOR, type Catalog } from '@/lib/orbit/catalog';
 import type { PassPoint, PassResult } from '@/lib/orbit/astro';
 
 export type Site = { lat: number; lon: number };
-type Props = { t: OrbitText; lang: Lang; nf: Intl.NumberFormat; c: Catalog | null; index: number; site: Site | null; onSite: (s: Site | null) => void; compute: (i: number, s: Site, done: (r: PassResult) => void) => void };
+type Props = { t: OrbitText; lang: Lang; nf: Intl.NumberFormat; c: Catalog | null; index: number; site: Site | null; onSite: (s: Site | null) => void; compute: (i: number, s: Site, done: (r: PassResult) => void) => void; children?: ReactNode };
 
 /** Next passes over the visitor. The location is asked for only after a click and stays in memory. */
-export default function OrbitPasses({ t, lang, nf, c, index, site, onSite, compute }: Props) {
+export default function OrbitPasses({ t, lang, nf, c, index, site, onSite, compute, children }: Props) {
   const p = t.passes;
   const [lat, setLat] = useState(''), [lon, setLon] = useState('');
   const [state, setState] = useState<'' | 'busy' | 'denied' | 'failed' | 'bad'>('');
@@ -59,6 +59,7 @@ export default function OrbitPasses({ t, lang, nf, c, index, site, onSite, compu
             {(state === 'denied' || state === 'failed' || state === 'bad') && <p className="orb-pass__err" role="alert">{p[state]}</p>}
           </form>
         </div>
+        {children}
         {site && (
           <div className="orb-pass__out" aria-live="polite">
             {c && index >= 0 ? <p className="orb-pass__obj" style={{ ['--c' as string]: CAT_COLOR[CATS[c.cat[index]]] }}><i aria-hidden="true" />{p.object}: <b>{c.name[index]}</b></p> : <p>{p.none0}</p>}
