@@ -323,9 +323,9 @@ export default function SpotMap({ lang }: { lang: Lang }) {
     fd.set('sqm', String(fd.get('sqm') || '').replace(',', '.'));
     if (pick.zone && pick.zone !== 'loading') fd.set('zone', pick.zone.id);
     fd.delete('photo');
-    if (photo) fd.set('photo', await shrink(photo), 'photo.jpg');
-    setStatus('sending'); setErr('');
+    setStatus('sending'); setErr(''); // before shrinking the photo, so a double click sends one spot
     try {
+      if (photo) fd.set('photo', await shrink(photo), 'photo.jpg');
       const r = await fetch(apiUrl().toString(), { method: 'POST', body: fd });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) {
