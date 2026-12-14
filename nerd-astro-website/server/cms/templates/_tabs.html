@@ -1,0 +1,6 @@
+<nav class="tabs" aria-label="Lista">
+{% for key, name in names.items() %}
+  <a href="{{ url_for('listing', stan=key) }}"{% if key == state|default('') %} aria-current="page"{% endif %}>{{ name }} <b>{{ counts[key] }}</b></a>
+{% endfor %}
+  <a href="{{ url_for('history') }}"{% if state|default('') == 'history' %} aria-current="page"{% endif %}>Historia</a>
+</nav>
