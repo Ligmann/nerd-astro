@@ -1,0 +1,5 @@
+.tj-go { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 14px; color: var(--muted); }
+.tj-go a { color: var(--lx-link); text-decoration: underline; text-underline-offset: 3px; }
+.tj-go a:has(svg) { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 8px 16px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--text); font-weight: 600; text-decoration: none; }
+.tj-go a:has(svg):hover { background: var(--bg2); }
+.tj-go svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--lx-flame); stroke-width: 1.8; stroke-linecap: round; }

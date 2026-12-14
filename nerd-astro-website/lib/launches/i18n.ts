@@ -3,7 +3,7 @@ import type { Status } from './data.mjs';
 
 // Interface texts of the rocket launches section. Mission descriptions stay in English, as the source gives them.
 const en = {
-  nav: { next: 'Upcoming', archive: 'Archive', agencies: 'Agencies and rockets' },
+  nav: { next: 'Upcoming', archive: 'Archive', agencies: 'Agencies and rockets', trajectories: 'Solar System' },
   meta: {
     next: ['Rocket launches', 'Next rocket launches with a countdown, live streams and what each rocket carries. Times in your time zone.'],
     archive: ['Launch archive', 'Every rocket launch since 2020 with search, payloads, results and recordings.'],
@@ -51,7 +51,7 @@ const en = {
 type T = typeof en;
 
 const pl: T = {
-  nav: { next: 'Nadchodzące', archive: 'Archiwum', agencies: 'Agencje i rakiety' },
+  nav: { next: 'Nadchodzące', archive: 'Archiwum', agencies: 'Agencje i rakiety', trajectories: 'Układ Słoneczny' },
   meta: {
     next: ['Starty rakiet', 'Najbliższe starty rakiet z odliczaniem, transmisjami na żywo i opisem ładunku. Godziny w Twojej strefie czasowej.'],
     archive: ['Archiwum startów', 'Wszystkie starty rakiet od 2020 roku z wyszukiwarką, ładunkami, wynikami i nagraniami.'],
@@ -98,7 +98,7 @@ const pl: T = {
 };
 
 const de: T = {
-  nav: { next: 'Demnächst', archive: 'Archiv', agencies: 'Agenturen und Raketen' },
+  nav: { next: 'Demnächst', archive: 'Archiv', agencies: 'Agenturen und Raketen', trajectories: 'Sonnensystem' },
   meta: {
     next: ['Raketenstarts', 'Die nächsten Raketenstarts mit Countdown, Livestreams und Nutzlast. Zeiten in deiner Zeitzone.'],
     archive: ['Startarchiv', 'Alle Raketenstarts seit 2020 mit Suche, Nutzlasten, Ergebnissen und Aufzeichnungen.'],

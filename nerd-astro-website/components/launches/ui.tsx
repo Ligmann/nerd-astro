@@ -11,10 +11,10 @@ import { u, type Lang } from '@/lib/site';
 
 export const PlayIcon = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8a.6.6 0 0 0 .9.5l8.6-5.4a.6.6 0 0 0 0-1L5.4 2.1a.6.6 0 0 0-.9.5z" /></svg>;
 
-/** The three pages of the section. */
+/** The pages of the section. */
 export function SubNav({ lang }: { lang: Lang }) {
   const t = tx(lang).nav, at = usePathname() ?? '';
-  const items = [['', t.next], ['archive/', t.archive], ['agencies/', t.agencies]] as const;
+  const items = [['', t.next], ['archive/', t.archive], ['agencies/', t.agencies], ['trajectories/', t.trajectories]] as const;
   return (
     <nav className="lx-tabs" aria-label={tx(lang).head.next.title}>
       <div className="wrap">
