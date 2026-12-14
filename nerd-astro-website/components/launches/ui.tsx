@@ -6,6 +6,7 @@ import type { Launch, Status } from '@/lib/launches/data.mjs';
 import type { Source } from '@/lib/launches/feed';
 import { LOCALE, tx, typeName } from '@/lib/launches/i18n';
 import { clockText, dateText, dtf, hasClock, mainVideo, shownStatus, tone } from '@/lib/launches/format';
+import { useDetail } from '@/lib/launches/details';
 import { excerpt, mark } from '@/lib/launches/search';
 import { u, type Lang } from '@/lib/site';
 
@@ -77,13 +78,15 @@ export const Marked = ({ text, found = NONE }: { text: string; found?: Set<strin
 );
 
 /** One launch in a list. The title is a real link (opens in a new tab as a shared link); a click opens the details here. */
-export function LaunchRow({ l, lang, now, open, found }: { l: Launch; lang: Lang; now: number; open: (id: string) => void; found?: Set<string> }) {
+export function LaunchRow({ l: given, lang, now, open, found, version }: { l: Launch; lang: Lang; now: number; open: (id: string) => void; found?: Set<string>; version?: string }) {
+  const row = useRef<HTMLLIElement>(null);
+  const l = useDetail(given, version, row)!;
   const t = tx(lang);
   const v = mainVideo(l, now || l.net);
   const live = !!v?.live;
   const has = v || (l.videoCount ?? 0) > 0;
   return (
-    <li className="lx-row">
+    <li className="lx-row" ref={row}>
       <When l={l} lang={lang} local={now > 0} />
       <div className="lx-row__main">
         <h3>
@@ -93,6 +96,7 @@ export function LaunchRow({ l, lang, now, open, found }: { l: Launch; lang: Lang
           </Link>
         </h3>
         <p className="lx-row__sub"><b><Marked text={l.rocket.name} found={found} /></b><span><Marked text={l.agency.name} found={found} /></span><span>{l.pad.place}</span></p>
+        {l.loaded === false && <p className="lx-row__desc lx-row__desc--wait" aria-hidden="true" />}
         {l.desc && <p className="lx-row__desc" lang="en"><Marked text={excerpt(l.desc, found ?? NONE)} found={found} /></p>}
       </div>
       <div className="lx-row__side">

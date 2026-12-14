@@ -7,7 +7,7 @@ The Nerd Astro website: Next.js 15 (App Router), static export, English / Polish
   (opens a pre-filled GitHub issue form, no backend)
 - `/<lang>/plugins/<slug>/`: one page per plugin (clodeai, cockpit, hotpixels, background)
 - `/<lang>/launches/`: rocket launches. Next launch with a countdown and the schedule, `archive/` with a search over every
-  launch since 2020, `agencies/` with the launch providers and their rockets
+  launch since Sputnik (1957), `agencies/` with the launch providers and their rockets
 - `/<lang>/orbit/`: live Earth orbit (see below)
 - downloads are served by the site itself: `scripts/prepare-downloads.mjs` copies the plugins from the repository
   into `public/downloads/` and builds `nerd-astro.zip` before every build

@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { RocketShape } from '@/components/launches/RocketFigure';
 import { countryName, dtf } from '@/lib/launches/format';
 import { LOCALE, nLaunches, tx } from '@/lib/launches/i18n';
-import { agencies, covered, launchMeta, synced } from '@/lib/launches/server';
+import { FIRST, agencies, covered, launchMeta, synced } from '@/lib/launches/server';
 import { LANGS, isLang } from '@/lib/site';
 
 export const dynamicParams = false;
@@ -23,7 +23,9 @@ export default async function AgenciesPage({ params }: { params: Promise<{ lang:
   const t = tx(lang), a = t.ag, rows = agencies();
   const link = (q: string) => `/${lang}/launches/archive/?${q}`;
   const line = rows.flatMap((r) => r.rockets).filter((r) => r.n > 0 && r.rocket.length > 0 && r.rocket.diameter > 0 && !/^SpaceShip/.test(r.rocket.name))
-    .sort((x, y) => y.n - x.n).filter((r, i, l) => l.findIndex((x) => x.rocket.id === r.rocket.id) === i).slice(0, 36).sort((x, y) => y.rocket.length - x.rocket.length);
+    .sort((x, y) => y.n - x.n).filter((r, i, l) => l.findIndex((x) => (x.rocket.family || x.rocket.name) === (r.rocket.family || r.rocket.name)) === i).slice(0, 48).sort((x, y) => y.rocket.length - x.rocket.length);
+  const recent = new Date(synced()).getUTCFullYear() - 2;
+  const groups = [[a.now, a.nowText, rows.filter((r) => r.planned > 0 || r.last >= recent)], [a.past, a.pastText, rows.filter((r) => !r.planned && r.last < recent)]] as const;
   const tall = Math.ceil(line[0].rocket.length * K) + 8;
   const chip = (agency: number, { rocket, n, planned }: (typeof rows)[number]['rockets'][number]) => (
     <li key={rocket.id}><Link href={link(`agency=${agency}&rocket=${encodeURIComponent(rocket.name)}${n ? '' : '&when=soon'}`)} prefetch={false}>{rocket.name}<span>{n || `${planned} ${a.planned}`}</span></Link></li>
@@ -53,21 +55,23 @@ export default async function AgenciesPage({ params }: { params: Promise<{ lang:
       <section className="hsec lx-sec">
         <div className="wrap">
           <header className="hh"><p className="hh__eye hh__eye--blue">{a.eye2}</p><h2 className="hh__title">{a.list}</h2><p className="hh__text">{a.sortNote}{covered() < synced() && ` ${t.src.until(dtf(lang, { day: 'numeric', month: 'long', year: 'numeric' }, false).format(covered()))}`}</p></header>
+          {groups.map(([title, text, list]) => list.length > 0 && <div key={title} className="lx-agg">
+          <h3 className="lx-heat__h">{title} <small>{text}</small></h3>
           <ol className="lx-ags">
-            {rows.map((r) => {
+            {list.map((r) => {
               const top = Math.max(...r.perYear, 1);
               const lead = r.about.replace(/\s+/g, ' ');
               return (
                 <li key={r.id} className="lx-ag" id={`a${r.id}`}>
                   <div className="lx-ag__who">
-                    <h3><Link href={link(`agency=${r.id}${r.flown ? '' : '&when=soon'}`)} prefetch={false}>{r.name}</Link></h3>
+                    <h4><Link href={link(`agency=${r.id}${r.flown ? '' : '&when=soon'}`)} prefetch={false}>{r.name}</Link></h4>
                     <p>{[a.kinds[r.kind] ?? a.kinds.unknown, r.countries.length > 3 ? '' : r.countries.map((c) => countryName(lang, c)).join(', '), r.founded ? `${a.founded} ${r.founded}` : ''].filter(Boolean).join(' · ')}</p>
                     {lead && <p className="lx-ag__about" lang="en">{lead.length > 220 ? `${lead.slice(0, 220).replace(/\s+\S*$/, '')}…` : lead}</p>}
                     {r.site && <a className="lx-ag__site" href={r.site} target="_blank" rel="noopener">{a.site} ↗</a>}
                   </div>
                   <div className="lx-ag__num">
-                    <p><b>{r.flown.toLocaleString(LOCALE[lang])}</b><span>{r.flown ? `${t.launches[new Intl.PluralRules(lang).select(r.flown)]} ${a.since}` : a.noFlights}</span></p>
-                    {r.flown > 0 && <span className="lx-bars" aria-hidden="true">{r.perYear.map((n, i) => <i key={i} style={{ height: `${n ? Math.max(8, (n / top) * 100) : 0}%` }} title={`${2020 + i}: ${n}`} />)}</span>}
+                    <p><b>{r.flown.toLocaleString(LOCALE[lang])}</b><span>{r.flown ? `${t.launches[new Intl.PluralRules(lang).select(r.flown)]} · ${r.since === r.last ? r.last : `${r.since}–${r.last}`}` : a.noFlights}</span></p>
+                    {r.flown > 0 && <span className="lx-bars" aria-hidden="true">{r.perYear.map((n, i) => <i key={i} style={{ height: `${n ? Math.max(6, Math.round((n / top) * 100)) : 0}%` }} title={`${FIRST + i}: ${n}`} />)}</span>}
                     <small>{[r.known > 0 ? `${Math.round((r.ok20 / r.known) * 100)}% ${a.ok}` : '', r.planned > 0 ? `${r.planned} ${a.planned}` : ''].filter(Boolean).join(' · ')}</small>
                   </div>
                   <div className="lx-ag__veh">
@@ -79,6 +83,7 @@ export default async function AgenciesPage({ params }: { params: Promise<{ lang:
               );
             })}
           </ol>
+          </div>)}
         </div>
       </section>
     </>
