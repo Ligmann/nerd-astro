@@ -1,0 +1,72 @@
+// Everything people have put on the Moon, or crashed into it, with a known place.
+// Dates, coordinates and results: NASA NSSDCA, "Table of Anthropogenic Impacts and Spacecraft on the Moon" (checked 2026-12-14, list of 2025-08-13);
+// landings after that date: none flown, according to the launch data of this site.
+import type { Lang } from '../site';
+
+export type Result = 'crew' | 'rover' | 'sample' | 'soft' | 'tipped' | 'lost' | 'crash' | 'impact';
+export type LandSite = { id: string; name: string; who: string; /** date of the launch and of the landing, UTC */ up: string; date: string; lat: number; lon: number; result: Result; /** coordinates read from pictures of the lander or its crater */ seen: boolean; /** words that find the launch in the archive */ find: string; stop?: string };
+const s = (id: string, name: string, who: string, up: string, date: string, lat: number, lon: number, result: Result, seen: boolean, find = name, stop?: string): LandSite => ({ id, name, who, up, date, lat, lon, result, seen, find, stop });
+const US = 'NASA', SU = 'USSR', CN = 'CNSA';
+export const SITES: LandSite[] = [
+  s('luna-2', 'Luna 2', SU, '1959-09-12', '1959-09-13', 30, 0, 'impact', false),
+  s('ranger-4', 'Ranger 4', US, '1962-04-23', '1962-04-26', -15.5, -130.7, 'lost', false),
+  s('ranger-6', 'Ranger 6', US, '1964-01-30', '1964-02-02', 9.3864, 21.4806, 'impact', true),
+  s('ranger-7', 'Ranger 7', US, '1964-07-28', '1964-07-31', -10.634, -20.677, 'impact', true),
+  s('ranger-8', 'Ranger 8', US, '1965-02-17', '1965-02-20', 2.6376, 24.7881, 'impact', true),
+  s('ranger-9', 'Ranger 9', US, '1965-03-21', '1965-03-24', -12.8281, -2.3884, 'impact', true),
+  s('luna-5', 'Luna 5', SU, '1965-05-09', '1965-05-12', -1.35, -25.48, 'crash', false),
+  s('luna-7', 'Luna 7', SU, '1965-10-04', '1965-10-07', 9, -49, 'crash', false),
+  s('luna-8', 'Luna 8', SU, '1965-12-03', '1965-12-06', 9.1, -63.3, 'crash', false),
+  s('luna-9', 'Luna 9', SU, '1966-01-31', '1966-02-03', 7.13, -64.37, 'soft', false),
+  s('surveyor-1', 'Surveyor 1', US, '1966-05-30', '1966-06-02', -2.4745, -43.3398, 'soft', true),
+  s('surveyor-2', 'Surveyor 2', US, '1966-09-20', '1966-09-22', 5.5, -12, 'crash', false),
+  s('luna-13', 'Luna 13', SU, '1966-12-21', '1966-12-24', 18.87, -62.05, 'soft', false),
+  s('surveyor-3', 'Surveyor 3', US, '1967-04-17', '1967-04-20', -3.0162, -23.418, 'soft', true, 'Surveyor 3', 'apollo-12'),
+  s('surveyor-4', 'Surveyor 4', US, '1967-07-14', '1967-07-17', 0.5, -1.5, 'lost', false),
+  s('surveyor-5', 'Surveyor 5', US, '1967-09-08', '1967-09-11', 1.4551, 23.1943, 'soft', true),
+  s('surveyor-6', 'Surveyor 6', US, '1967-11-07', '1967-11-10', 0.4742, -1.4275, 'soft', true),
+  s('surveyor-7', 'Surveyor 7', US, '1968-01-07', '1968-01-10', -40.9812, -11.5127, 'soft', true),
+  s('apollo-11', 'Apollo 11', US, '1969-07-16', '1969-07-20', 0.67416, 23.47314, 'crew', true, 'Apollo 11', 'apollo-11'),
+  s('luna-15', 'Luna 15', SU, '1969-07-13', '1969-07-21', 17, 60, 'crash', false),
+  s('apollo-12', 'Apollo 12', US, '1969-11-14', '1969-11-19', -3.0128, -23.4219, 'crew', true, 'Apollo 12', 'apollo-12'),
+  s('luna-16', 'Luna 16', SU, '1970-09-12', '1970-09-20', -0.5137, 56.3638, 'sample', true),
+  s('luna-17', 'Luna 17, Lunokhod 1', SU, '1970-11-10', '1970-11-17', 38.23764, -35.00163, 'rover', true, 'Luna 17'),
+  s('apollo-14', 'Apollo 14', US, '1971-01-31', '1971-02-05', -3.64589, -17.47194, 'crew', true, 'Apollo 14', 'apollo-14'),
+  s('apollo-15', 'Apollo 15', US, '1971-07-26', '1971-07-30', 26.13239, 3.6333, 'crew', true, 'Apollo 15', 'apollo-15'),
+  s('luna-18', 'Luna 18', SU, '1971-09-02', '1971-09-11', 3.76, 56.66, 'crash', false),
+  s('luna-20', 'Luna 20', SU, '1972-02-14', '1972-02-21', 3.7863, 56.6242, 'sample', true),
+  s('apollo-16', 'Apollo 16', US, '1972-04-16', '1972-04-21', -8.9734, 15.5011, 'crew', true, 'Apollo 16', 'apollo-16'),
+  s('apollo-17', 'Apollo 17', US, '1972-12-07', '1972-12-11', 20.1911, 30.7723, 'crew', true, 'Apollo 17', 'apollo-17'),
+  s('luna-21', 'Luna 21, Lunokhod 2', SU, '1973-01-08', '1973-01-15', 25.9994, 30.4076, 'rover', true, 'Luna 21'),
+  s('luna-23', 'Luna 23', SU, '1974-10-28', '1974-11-06', 12.6667, 62.1511, 'tipped', true),
+  s('luna-24', 'Luna 24', SU, '1976-08-09', '1976-08-18', 12.7142, 62.2129, 'sample', true),
+  s('hiten', 'Hiten', 'ISAS', '1990-01-24', '1993-04-10', -34, 55.3, 'impact', false),
+  s('lunar-prospector', 'Lunar Prospector', US, '1998-01-07', '1999-07-31', -87.7, 42, 'impact', false),
+  s('smart-1', 'SMART-1', 'ESA', '2003-09-27', '2006-09-03', -34.4, -46.2, 'impact', false),
+  s('mip', 'Chandrayaan-1, Moon Impact Probe', 'ISRO', '2008-10-22', '2008-11-14', -89, -30, 'impact', false, 'Chandrayaan-1'),
+  s('change-1', "Chang'e 1", CN, '2007-10-24', '2009-03-01', -1.5, 52.36, 'impact', false),
+  s('kaguya', 'Kaguya', 'JAXA', '2007-09-14', '2009-06-10', -65.5, 80.4, 'impact', false),
+  s('lcross', 'LCROSS', US, '2009-06-18', '2009-10-09', -84.6796, -48.7093, 'impact', false, 'LCROSS', 'cabeus'),
+  s('grail', 'GRAIL A, GRAIL B', US, '2011-09-10', '2012-12-17', 75.6088, -26.594, 'impact', true, 'GRAIL'),
+  s('change-3', "Chang'e 3, Yutu", CN, '2013-12-01', '2013-12-14', 44.1214, -19.5117, 'rover', true, "Chang'e 3"),
+  s('ladee', 'LADEE', US, '2013-09-07', '2014-04-18', 11.8494, -93.2494, 'impact', true),
+  s('change-4', "Chang'e 4, Yutu-2", CN, '2018-12-07', '2019-01-03', -45.4561, 177.5885, 'rover', true, "Chang'e 4", 'von-karman'),
+  s('beresheet', 'Beresheet', 'SpaceIL', '2019-02-22', '2019-04-11', 32.5956, 19.3496, 'crash', true),
+  s('longjiang-2', 'Longjiang-2', CN, '2018-05-20', '2019-07-31', 16.6956, 159.517, 'impact', true),
+  s('vikram', 'Chandrayaan-2, Vikram', 'ISRO', '2019-07-22', '2019-09-06', -70.881, 22.784, 'crash', true, 'Chandrayaan-2'),
+  s('change-5', "Chang'e 5", CN, '2020-11-23', '2020-12-01', 43.0576, -51.9161, 'sample', true),
+  s('hakuto-r', 'Hakuto-R M1', 'ispace', '2022-12-11', '2023-04-25', 47.581, 44.094, 'crash', true, 'Hakuto-R'),
+  s('luna-25', 'Luna 25', 'Roscosmos', '2023-08-10', '2023-08-19', -57.865, 61.36, 'crash', true),
+  s('chandrayaan-3', 'Chandrayaan-3', 'ISRO', '2023-07-14', '2023-08-23', -69.3741, 32.32, 'rover', true, 'Chandrayaan-3', 'shiv-shakti'),
+  s('slim', 'SLIM', 'JAXA', '2023-09-06', '2024-01-19', -13.316, 25.251, 'tipped', true),
+  s('im-1', 'IM-1 Odysseus', 'Intuitive Machines', '2024-02-15', '2024-02-22', -80.13, 1.44, 'tipped', true, 'IM-1', 'malapert-a'),
+  s('change-6', "Chang'e 6", CN, '2024-05-03', '2024-06-01', -41.6385, -153.9852, 'sample', true, "Chang'e 6", 'apollo-basin'),
+  s('blue-ghost-1', 'Blue Ghost M1', 'Firefly Aerospace', '2025-01-15', '2025-03-02', 18.562, 61.81, 'soft', true, 'Blue Ghost'),
+  s('im-2', 'IM-2 Athena', 'Intuitive Machines', '2025-02-27', '2025-03-06', -84.7906, 29.1957, 'tipped', true, 'IM-2', 'mons-mouton'),
+  s('resilience', 'Hakuto-R M2 Resilience', 'ispace', '2025-01-15', '2025-06-05', 60.4445, -4.588, 'crash', true, 'Resilience'),
+];
+export const RESULT: Record<Lang, Record<Result, string>> = {
+  en: { crew: 'People landed', rover: 'Landed with a rover', sample: 'Landed, samples returned to Earth', soft: 'Soft landing', tipped: 'Landed, but damaged or on its side', lost: 'Contact lost before arrival', crash: 'Crashed while landing', impact: 'Hit the surface (no landing planned)' },
+  pl: { crew: 'Wylądowali ludzie', rover: 'Lądowanie z łazikiem', sample: 'Lądowanie, próbki wróciły na Ziemię', soft: 'Miękkie lądowanie', tipped: 'Lądowanie z uszkodzeniem lub na boku', lost: 'Utrata łączności przed dotarciem', crash: 'Rozbicie podczas lądowania', impact: 'Uderzenie w powierzchnię (bez planu lądowania)' },
+  de: { crew: 'Menschen gelandet', rover: 'Landung mit Rover', sample: 'Landung, Proben zur Erde gebracht', soft: 'Weiche Landung', tipped: 'Gelandet, aber beschädigt oder umgekippt', lost: 'Kontakt vor der Ankunft verloren', crash: 'Bei der Landung zerschellt', impact: 'Einschlag (keine Landung geplant)' },
+};
