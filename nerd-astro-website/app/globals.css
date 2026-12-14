@@ -855,6 +855,7 @@ p { margin: 0; }
 .spots__photo small { display: block; font-size: 12.5px; color: var(--muted); }
 .spots__hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .spots__pub { font-size: 12.5px; }
+.spots__home { padding: 10px 12px; border-radius: 6px; border: 1px solid var(--line); font-size: 13.5px; line-height: 1.5; }
 .spots__list h2 { font-family: var(--body); font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
 .spots__list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .spots__list button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; border-radius: 6px; background: none; cursor: pointer; text-align: left; transition: background .15s; }

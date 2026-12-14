@@ -24,7 +24,9 @@ function toPlace(f: Feature): Place {
   const main = p.name || street || town || p.county || p.state || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
   const parts = [p.name && street ? street : '', town, p.county, p.state].filter((x): x is string => !!x && x !== main);
   const sub = [...new Set(parts)].join(', ');
-  const short = (town && town !== main ? `${main}, ${town}` : main).slice(0, 60);
+  // "short" fills the public place name: never with a house number
+  const area = p.name || p.street || main;
+  const short = (town && town !== area ? `${area}, ${town}` : area).slice(0, 60);
   return { lat, lng, main, sub, short, extent: p.extent };
 }
 

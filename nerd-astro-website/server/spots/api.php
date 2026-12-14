@@ -2,11 +2,17 @@
 /**
  * Nerd Astro - spots map backend (plain PHP, no database).
  *
- *   GET  api.php            -> JSON list of spots
- *   POST api.php            -> add a spot (multipart: lat, lng, name, place, bortle, sqm, note, photo)
- *   POST api.php?delete=ID  -> remove a spot (field "key" = contents of data/admin.key)
+ *   GET  api.php            -> JSON list of published spots
+ *   POST api.php            -> send a spot for approval (multipart: lat, lng, name, place, bortle, sqm, note, photo)
+ *   POST api.php?delete=ID  -> remove a published spot (field "key" = contents of data/admin.key)
  *
- * Data lives next to this file: data/spots.json (+ rate limits, admin key), photos/*.jpg.
+ * Data lives next to this file:
+ *   data/spots.json       published spots only, so nothing that reads it can reveal the others
+ *   data/moderation.json  waiting, rejected and deleted spots + history: {"items": [...], "history": [...]}
+ *   photos/*.jpg          photos of published spots
+ *   data/photos/*.jpg     photos of all the others (the web server refuses everything in data/)
+ *   data/.lock            flock: every change of the files above happens under this lock
+ * The CMS (server/cms, Python) approves spots and works on the same files.
  * Deployed separately from the static site, so a site deploy never wipes it.
  */
 declare(strict_types=1);
@@ -15,6 +21,9 @@ header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
 const MAX_SPOTS = 3000;
+const MAX_WAITING = 300;     // spots waiting for approval
+const PLACES = 3;            // decimals of a position: about 100 m, the exact point is never stored
+const PUBLIC_FIELDS = ['id', 'lat', 'lng', 'name', 'place', 'bortle', 'sqm', 'zone', 'note', 'target', 'created', 'photo', 'thumb', 'w', 'h'];
 const MAX_UPLOAD = 12 * 1024 * 1024;
 const MAX_PIXELS = 17e6;     // GD needs 4 bytes per pixel and the container has 256 MB; the site sends max. 4 MP
 const RATE_MAX = 6;          // submissions per IP per hour
@@ -25,8 +34,11 @@ $PH = __DIR__ . '/photos';
 foreach ([$DIR, $PH] as $d) if (!is_dir($d)) @mkdir($d, 0755, true);
 if (!file_exists("$DIR/.htaccess")) file_put_contents("$DIR/.htaccess", "Require all denied\nDeny from all\n");
 if (!file_exists("$PH/.htaccess")) file_put_contents("$PH/.htaccess", "Options -Indexes\n<FilesMatch \"\\.(php|phtml|phar|htaccess)$\">\nRequire all denied\n</FilesMatch>\n");
+$HID = "$DIR/photos";
+if (!is_dir($HID) && @mkdir($HID)) @chmod($HID, 02770); // the CMS runs as another user of the same group
 if (!@filesize("$DIR/admin.key")) file_put_contents("$DIR/admin.key", bin2hex(random_bytes(16)));
 $DB = "$DIR/spots.json";
+$MOD = "$DIR/moderation.json";
 
 function out(int $code, array $body): void { http_response_code($code); echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
 function load(string $f): array { $s = @file_get_contents($f); $a = $s ? json_decode($s, true) : []; return is_array($a) ? $a : []; }
@@ -38,6 +50,25 @@ function spots(string $f): array {
   $a = $s === false ? null : json_decode($s, true);
   if (!is_array($a)) { error_log("spots: cannot read $f"); out(500, ['error' => 'data']); }
   return $a;
+}
+/** Spots that are not public. Stops on a damaged file, like spots(). */
+function moderation(string $f): array {
+  if (file_exists($f) && !filesize($f)) { error_log("spots: $f is empty"); out(500, ['error' => 'data']); }
+  $a = spots($f) + ['items' => [], 'history' => []];
+  if (!is_array($a['items']) || !is_array($a['history'])) { error_log("spots: cannot read $f"); out(500, ['error' => 'data']); }
+  return $a;
+}
+/** What everyone may see: known fields only, position rounded. */
+function published(array $spots): array {
+  $r = [];
+  foreach ($spots as $s) {
+    if (!is_array($s) || ($s['status'] ?? 'published') !== 'published' || !is_numeric($s['lat'] ?? null) || !is_numeric($s['lng'] ?? null)) continue;
+    $s = array_intersect_key($s, array_flip(PUBLIC_FIELDS));
+    $s['lat'] = round((float)$s['lat'], PLACES);
+    $s['lng'] = round((float)$s['lng'], PLACES);
+    $r[] = $s;
+  }
+  return $r;
 }
 /** Replaces the file only when the new one is complete (a full disk cuts the write short). */
 function save(string $f, array $a): bool {
@@ -68,7 +99,7 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET' || $method === 'HEAD') {
   if (isset($_GET['ping'])) out(200, ['ok' => true, 'gd' => function_exists('imagecreatefromstring')]);
-  $spots = spots($DB);
+  $spots = published(spots($DB));
   usort($spots, fn($a, $b) => strcmp($b['created'] ?? '', $a['created'] ?? ''));
   out(200, ['spots' => $spots]);
 }
@@ -92,7 +123,7 @@ if (isset($_GET['delete'])) {
   out(200, ['ok' => true, 'removed' => count($spots) - count($keep)]);
 }
 
-// --- add a spot ---
+// --- send a spot for approval ---
 if (!empty($_POST['website'])) out(200, ['ok' => true]); // honeypot: bots fill every field
 
 $ip = hash('sha256', visitor($_SERVER['REMOTE_ADDR'] ?? '') . '|' . trim((string)@file_get_contents("$DIR/admin.key")));
@@ -115,11 +146,12 @@ $sqm = filter_var($_POST['sqm'] ?? null, FILTER_VALIDATE_FLOAT);
 $sqm = ($sqm !== false && $sqm >= 15 && $sqm <= 22.5) ? round($sqm, 2) : null;
 $zone = preg_match('/^(0|[1-7][ab])$/', (string)($_POST['zone'] ?? '')) ? (string)$_POST['zone'] : null;
 
-$spots = spots($DB);
-if (count($spots) >= MAX_SPOTS) out(507, ['error' => 'full']);
+$mod = moderation($MOD);
+$waiting = count(array_filter($mod['items'], fn($s) => ($s['status'] ?? '') === 'waiting'));
+if ($waiting >= MAX_WAITING || count(spots($DB)) + count($mod['items']) >= MAX_SPOTS) out(507, ['error' => 'full']);
 
 $id = bin2hex(random_bytes(6));
-$spot = ['id' => $id, 'lat' => round($lat, 4), 'lng' => round($lng, 4), 'name' => $name, 'place' => $place,
+$spot = ['id' => $id, 'status' => 'waiting', 'lat' => round($lat, PLACES), 'lng' => round($lng, PLACES), 'name' => $name, 'place' => $place,
   'bortle' => $bortle, 'sqm' => $sqm, 'zone' => $zone, 'note' => $note, 'target' => $target, 'created' => gmdate('c')];
 
 // photo: decoded and re-encoded with GD (drops EXIF incl. GPS, rejects anything that is not an image)
@@ -145,14 +177,14 @@ if ($f && ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
   $big = $fit($im, 1800);
   $small = $fit($im, 360);
   unset($im); // before the next upload starts decoding
-  if (!@imagejpeg($big, "$PH/$id.jpg", 86) || !@imagejpeg($small, "$PH/{$id}_t.jpg", 80)) drop(507, $PH, $id);
-  $spot['photo'] = "photos/$id.jpg";
+  if (!@imagejpeg($big, "$HID/$id.jpg", 86) || !@imagejpeg($small, "$HID/{$id}_t.jpg", 80)) drop(507, $HID, $id);
+  $spot['photo'] = "photos/$id.jpg"; // the address after approval
   $spot['thumb'] = "photos/{$id}_t.jpg";
   $spot['w'] = imagesx($big);
   $spot['h'] = imagesy($big);
 }
 
-$spots[] = $spot;
+$mod['items'][] = $spot;
 $rate[$ip][] = $now;
-if (!save("$DIR/rate.json", $rate) || !save($DB, $spots)) drop(507, $PH, $id);
-out(201, ['ok' => true, 'spot' => $spot]);
+if (!save("$DIR/rate.json", $rate) || !save($MOD, $mod)) drop(507, $HID, $id);
+out(201, ['ok' => true, 'status' => 'waiting']);
