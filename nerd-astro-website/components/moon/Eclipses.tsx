@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { DAY, altitude, eclipses, seen, type Eclipse, type Site } from '@/lib/moon/astro';
-import { day, fill, num, time } from '@/lib/moon/format';
+import { day, dayShort, fill, num, time } from '@/lib/moon/format';
 import { download } from '@/lib/moon/ics';
 import { usePlace } from '@/lib/moon/place';
 import { EVENT_TEXT } from '@/lib/moon/text-events';
@@ -12,10 +12,11 @@ import { Globe, Head, PlaceNote, When, pageUrl, useNow } from './common';
 function Shadow({ e, lang }: { e: Eclipse; lang: Lang }) {
   const x = EVENT_TEXT[lang].eclipse, R = e.penumbra + e.moon * 2.1, k = 100 / R, at = (t: number) => { const i = Math.min(e.path.length - 2, Math.max(0, (t - e.path[0].t) / (e.path[1].t - e.path[0].t))), n = Math.floor(i), f = i - n, a = e.path[n], b = e.path[n + 1]; return [-(a.x + (b.x - a.x) * f) * k, -(a.y + (b.y - a.y) * f) * k]; };
   const stops = [e.c.p1, e.c.u1, e.c.u2, e.t, e.c.u3, e.c.u4, e.c.p4].filter((v): v is number => v !== null), ends = [at(e.c.p1), at(e.c.p4)];
+  const up = at(e.t)[1] > 0 ? -1 : 1; // labels on the side away from the Moon
   const depth = (t: number) => { const [a, b] = at(t); return (e.umbra * k + e.moon * k - Math.hypot(a, b)) / (2 * e.moon * k); };
   return <svg className="mn-shadow" viewBox="-104 -104 208 208" role="img" aria-label={x.draw}>
     <circle r={e.penumbra * k} className="mn-shadow__p" /><circle r={e.umbra * k} className="mn-shadow__u" />
-    <text y={e.penumbra * k - 5}>{x.penumbra}</text><text y={e.umbra * k - 5}>{x.umbra}</text>
+    <text y={up * (e.penumbra * k - 8) + 2.5}>{x.penumbra}</text><text y={up * (e.umbra * k - 8) + 2.5}>{x.umbra}</text>
     <line x1={ends[0][0]} y1={ends[0][1]} x2={ends[1][0]} y2={ends[1][1]} />
     {stops.map((t) => { const [a, b] = at(t), d = depth(t); return <circle key={t} cx={a} cy={b} r={e.moon * k} className={`mn-shadow__m${d >= 0.999 ? ' is-red' : ''}${t === e.t ? ' is-max' : ''}`} />; })}
   </svg>;
@@ -28,7 +29,7 @@ function Card({ e, lang, site, now, open }: { e: Eclipse; lang: Lang; site: Site
     <Shadow e={e} lang={lang} />
     <div>
       <p>{c.kindText[e.kind]} {e.kind === 'penumbral' ? '' : `${fill(c.mag, { n: num(lang, e.mag * 100) })}${mins && `, ${mins}`}.`}</p>
-      <dl className="mn-rows">{rows.map(([k, t]) => { const a = site ? altitude(t, site).altitude : null; return <div key={k} className={a !== null && a < 0 ? 'is-low' : ''}><dt>{c.c[k]}</dt><dd>{time(lang, t)}{a !== null && <small>{a < 0 ? c.below : fill(c.alt, { a: num(lang, a) })}</small>}</dd></div>; })}</dl>
+      <dl className="mn-rows">{rows.map(([k, t]) => { const a = site ? altitude(t, site).altitude : null; return <div key={k} className={a !== null && a < 0 ? 'is-low' : ''}><dt>{c.c[k]}</dt><dd>{time(lang, t)}{day(lang, t) !== day(lang, e.t) && ` (${dayShort(lang, t)})`}{a !== null && <small>{a < 0 ? c.below : fill(c.alt, { a: num(lang, a) })}</small>}</dd></div>; })}</dl>
       <div className="mn-acts"><button type="button" className="mn-btn" onClick={() => download([{ id: `eclipse-${new Date(e.t).toISOString().slice(0, 10)}`, start: e.c.u1 ?? e.c.p1, end: e.c.u4 ?? e.c.p4, title: x.ev[e.kind], text: `${rows.map(([k, t]) => `${c.c[k]}: ${time(lang, t)}`).join('\n')}\n${pageUrl(lang, '/moon/eclipses/')}` }], c.title, `eclipse-${new Date(e.t).toISOString().slice(0, 10)}.ics`)}>{x.icsOne}</button><Globe t={e.t} lang={lang} /></div>
     </div>
   </div>;

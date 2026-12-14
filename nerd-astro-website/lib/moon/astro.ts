@@ -194,7 +194,7 @@ const SLOT: Record<keyof typeof STARS, Body> = { aldebaran: Body.Star1, regulus:
 for (const [k, [ra, dec, ly]] of Object.entries(STARS)) DefineStar(SLOT[k as keyof typeof STARS], ra, dec, ly);
 const bodyOf = (k: Target) => (k in SLOT ? SLOT[k as keyof typeof STARS] : PLANETS[k as keyof typeof PLANETS]);
 
-export type Meeting = { who: Target; t: number; /** smallest angle between the centre of the Moon and the body, degrees */ sep: number; /** Moon radius then */ moon: number; elongation: number; /** geocentric (no place) or seen from the place */ local: boolean; alt: number | null; sunAlt: number | null; hidden?: { from: number; to: number; fromAlt: number; toAlt: number; fromSun: number; toSun: number } };
+export type Meeting = { who: Target; t: number; /** smallest angle between the centre of the Moon and the body, degrees */ sep: number; /** Moon radius then */ moon: number; elongation: number; /** geocentric (no place) or seen from the place */ local: boolean; alt: number | null; sunAlt: number | null; /** the moment in the dark, Moon up, nearest to the closest approach, if the angle is still under 5 degrees */ best?: { t: number; sep: number; alt: number }; hidden?: { from: number; to: number; fromAlt: number; toAlt: number; fromSun: number; toSun: number } };
 function pair(who: Target, site: Site | null) {
   const b = bodyOf(who), o = site ? new Observer(site.lat, site.lon, 0) : null;
   return (ms: number) => {
@@ -222,6 +222,15 @@ export function meetings(who: Target, from: number, to: number, site: Site | nul
           const edge = (dir: 1 | -1) => { let p = t, q = t + dir * 2 * 36e5; for (let k = 0; k < 20; k++) { const m = (p + q) / 2, z = f(m); if (z.sep < z.moon) p = m; else q = m; } return (p + q) / 2; };
           const A = edge(-1), B = edge(1);
           x.hidden = { from: A, to: B, fromAlt: altitude(A, site).altitude, toAlt: altitude(B, site).altitude, fromSun: altitude(A, site, Body.Sun).altitude, toSun: altitude(B, site, Body.Sun).altitude };
+        }
+        if (site && s.sep < 5) for (let h = 0; h <= 28; h++) {
+          const w = t + (h % 2 ? 1 : -1) * Math.ceil(h / 2) * 36e5;
+          if (altitude(w, site, Body.Sun).altitude > -5) continue;
+          const alt = altitude(w, site).altitude;
+          if (alt < 6) continue;
+          const sep = f(w).sep;
+          if (sep < 5) x.best = { t: w, sep, alt };
+          break;
         }
         out.push(x);
       }

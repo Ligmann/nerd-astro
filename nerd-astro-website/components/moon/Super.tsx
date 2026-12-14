@@ -10,6 +10,7 @@ import type { Lang } from '@/lib/site';
 import { Globe, Head, PlaceNote, When, pageUrl, useNow } from './common';
 
 const Yes = ({ v, x }: { v: boolean; x: { yes: string; no: string } }) => <span className={`mn-yes${v ? ' is-yes' : ''}`}><i aria-hidden="true">{v ? '✓' : '–'}</i><span className="sr-only">{v ? x.yes : x.no}</span></span>;
+const LOC = { en: 'en-GB', pl: 'pl-PL', de: 'de-DE' };
 export default function Super({ lang }: { lang: Lang }) {
   const x = EVENT_TEXT[lang], s = x.super, now = useNow(), site = usePlace(), [from, setFrom] = useState<number | null>(null);
   const y0 = now ? new Date(now).getFullYear() : 2026, start = from ?? y0 - 1;
@@ -47,8 +48,8 @@ export default function Super({ lang }: { lang: Lang }) {
       <div className="mn-calbar"><div className="mn-year"><button type="button" className="mn-btn" aria-label={x.past} disabled={start <= 1900} onClick={() => setFrom(Math.max(1900, start - 5))}>‹</button><b>{now ? `${start}–${start + 4}` : ' '}</b><button type="button" className="mn-btn" aria-label={x.coming} disabled={start >= 2096} onClick={() => setFrom(Math.min(2096, start + 5))}>›</button></div>
         <button type="button" className="mn-btn" disabled={!rows.length} onClick={() => ics(rows)}>{x.ics}</button></div>
       <div className="mn-table" tabIndex={0} role="region" aria-label={s.table}><table className="mn-table--keep">
-        <thead><tr><th scope="col">{s.cols.date}</th><th scope="col">{s.cols.km}</th><th scope="col">{s.cols.size}</th><th scope="col">{s.cols.r90}</th><th scope="col">{s.cols.fix}</th><th scope="col">{s.cols.one}</th></tr></thead>
-        <tbody>{rows.map((f) => <tr key={f.t} className={next && f.t === next.t ? 'is-next' : now && f.t < now ? 'is-past' : ''}><th scope="row">{day(lang, f.t)}<small>{time(lang, f.t)}</small></th><td>{num(lang, f.km)} km</td><td>{pct(bigger(f.km))}</td><td><Yes v={f.nolle} x={s} /></td><td><Yes v={f.fixed} x={s} /></td><td><Yes v={f.closest} x={s} /></td></tr>)}</tbody>
+        <thead><tr><th scope="col">{s.cols.date}</th><th scope="col">{s.cols.km}</th><th scope="col">{s.cols.size}</th><th scope="col">{s.cols.fix}</th><th scope="col">{s.cols.one}</th></tr></thead>
+        <tbody>{rows.map((f) => <tr key={f.t} className={next && f.t === next.t ? 'is-next' : now && f.t < now ? 'is-past' : ''}><th scope="row">{new Date(f.t).toLocaleDateString(LOC[lang], { day: 'numeric', month: 'short', year: 'numeric' })}<small>{time(lang, f.t)}</small></th><td>{num(lang, f.km)}</td><td className="mn-nowrap">{pct(bigger(f.km))}</td><td><Yes v={f.fixed} x={s} /></td><td><Yes v={f.closest} x={s} /></td></tr>)}</tbody>
       </table></div>
       <p className="mn-small">{s.sizeNote}</p>
       <h3 className="mn-h3">{s.micros}</h3>

@@ -86,3 +86,12 @@ The tabs above both pages are in `lib/orbit/views.ts`. The "Solar System" tab is
 Sources: CelesTrak (elements, satellite catalogue); NASA Blue Marble and Black Marble through NASA GIBS (public domain, credit NASA); star positions from the
 Bright Star Catalogue, 5th edition, precessed to 2026.95 (`stars-v1.bin`: right ascension, declination, magnitude, B-V as 16-bit numbers). When a picture changes, change the
 version in its file name: pictures are cached for a year.
+
+## Moon (`/<lang>/moon/`)
+
+The Moon now with a globe and guided walks, plus pages for events: `events/` (calendar), `supermoon/`, `eclipses/`, `full-moons/`, `observing/`. Code lives in `app/[lang]/moon`, `components/moon`, `lib/moon`; files in `public/moon`.
+
+- All positions come from `astronomy-engine` in the visitor's browser (`lib/moon/astro.ts`). The place stays in `localStorage` (`na-moon-place`). No request leaves the site.
+- `public/moon` files are cached for good, so a changed file needs a new `-vN` name and the same name in the code.
+- The scripts in `scripts/moon` make those files from public data: `make_globe.py` (LROC colour map, LOLA relief), `make_patches.py` (fine relief for the walks), `make_names.py` (IAU/USGS gazetteer), `make_cities.py` (Natural Earth), `make_full.py` (disc for the size comparison). `check.mjs` compares the computed values with JPL Horizons, USNO and NASA.
+- New stops and routes: `lib/moon/places.ts`. Landing sites: `lib/moon/sites.ts`. Every fact there needs a source.
