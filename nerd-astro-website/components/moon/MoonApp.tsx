@@ -110,7 +110,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
   const home = useCallback((fly: boolean, back = false) => {
     const s = scene.current;
     if (!s || !m) return;
-    const roll = skyTurn.current && m.zenith !== null && !back ? -(m.axis - m.zenith) : 0;
+    const roll = skyTurn.current && m.zenith !== null && !back ? m.axis - m.zenith : 0;
     const v = { lat: back ? -m.lib.lat : m.lib.lat, lon: back ? m.lib.lon + 180 : m.lib.lon, range: 3.95, tilt: 0, heading: 0, roll };
     if (fly) s.fly(v); else s.setView(v);
     follow.current = true; setFar(back);
@@ -133,6 +133,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
     const out: typeof marks = [], seen = new Set<string>();
     const add = (id: string, lat: number, lon: number, text: string, cls: string, up = 0) => { if (!seen.has(text)) { seen.add(text); out.push({ id, lat, lon, text, cls, up }); } };
     if (sel && sel.kind !== 'point') { const p = where(sel); add('sel', p.lat, p.lon, sel.kind === 'name' ? sel.f.name : sel.s.name, 'is-sel'); }
+    if (inWalk) add('earth', 0, 0, { en: 'Earth', pl: 'Ziemia', de: 'Erde' }[lang], 'is-sea');
     route?.forEach((id, i) => { const p = STOPS.get(id)!; add(`r${id}`, p.lat, p.lon, `${i + 1}. ${p.name}`, 'is-stop'); });
     if (showNames) {
       const c = inWalk ?? view, lim = inWalk ? 0 : (view?.range ?? 4), reach = inWalk ? inWalk.w / 2 / RM / RAD * 1.1 : clamp(lim * 24, 3, 88);
@@ -143,7 +144,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
       }
     }
     setMarks(out); s.setMarks(out);
-  }, [ready, names, showNames, sel, route, inWalk, view]);
+  }, [ready, names, showNames, sel, route, inWalk, view, lang]);
   useEffect(() => { scene.current?.select(sel && sel.kind !== 'point' && sel.kind !== 'site' ? where(sel) : null); }, [sel, ready]);
 
   /* ---------- choosing ---------- */

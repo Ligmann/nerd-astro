@@ -162,7 +162,7 @@ export class MoonScene {
   }
   private gridWait: Promise<Grid | null> | null = null;
   heights() {
-    return (this.gridWait ??= fetch(this.o.asset('height-v1.bin.gz')).then((r) => unpack(r, 1440, 720, 5)).then((g) => {
+    return (this.gridWait ??= fetch(this.o.asset('height-v1.bin')).then((r) => unpack(r, 1440, 720, 5)).then((g) => {
       if (this.dead) return null;
       const d = new Uint16Array(g.m.length);
       for (let i = 0; i < d.length; i++) d[i] = half(g.m[i] / 1000);
@@ -232,7 +232,7 @@ export class MoonScene {
     for (const k of ['heading', 'roll'] as const) { const d = ((t[k] - from[k] + 540) % 360 + 360) % 360 - 180; from[k] = t[k] - d; }
     if (this.o.still) { this.view = t; this.clampView(); this.dirty = true; this.flight = null; done?.(); return; }
     const zoom = Math.abs(Math.log(t.range / from.range));
-    this.flight = { from, to: t, t0: performance.now(), ms: clamp(900 + a * 1300 + zoom * 500, 900, 4200), hop: Math.max(0, a * 0.9 - Math.max(from.range, t.range) * 0.6), done };
+    this.flight = { from, to: t, t0: performance.now(), ms: clamp(900 + a * 1300 + zoom * 500, 900, a > 2.9 ? 2600 : 4200), hop: a > 2.9 && from.range > 3 ? 0 : Math.max(0, a * 0.9 - Math.max(from.range, t.range) * 0.6), done };
     this.dirty = true;
   }
   zoom(f: number) { this.setView({ range: this.view.range * f }); this.o.onMove(true); }
@@ -280,7 +280,7 @@ export class MoonScene {
     if (this.walk) { if (this.walk.step(dt) || this.dirty) { this.dirty = false; this.walk.render(this.renderer); this.o.onFrame(this.walk.placed()); } return; }
     if (this.flight) {
       const f = this.flight, k = clamp((now - f.t0) / f.ms, 0, 1), s = ease(k), a = dir(f.from.lat, f.from.lon), b = dir(f.to.lat, f.to.lon), w = a.angleTo(b);
-      const p = w < 1e-5 ? b : w > 3.1 ? a.lerp(b, s).normalize() : a.multiplyScalar(Math.sin((1 - s) * w) / Math.sin(w)).addScaledVector(b, Math.sin(s * w) / Math.sin(w));
+      const p = w < 1e-5 ? b : w > 2.9 ? dir(f.from.lat + (f.to.lat - f.from.lat) * s, f.from.lon + (((f.to.lon - f.from.lon + 540) % 360 + 360) % 360 - 180) * s) : a.multiplyScalar(Math.sin((1 - s) * w) / Math.sin(w)).addScaledVector(b, Math.sin(s * w) / Math.sin(w));
       const mix = (x: number, y: number) => x + (y - x) * s;
       this.view = { lat: Math.asin(clamp(p.y, -1, 1)) / RAD, lon: Math.atan2(p.x, p.z) / RAD, range: Math.exp(mix(Math.log(f.from.range), Math.log(f.to.range))) + f.hop * Math.sin(Math.PI * s), tilt: 0, heading: mix(f.from.heading, f.to.heading), roll: mix(f.from.roll, f.to.roll) };
       this.view.tilt = Math.min(mix(f.from.tilt, f.to.tilt), maxTilt(this.view.range));

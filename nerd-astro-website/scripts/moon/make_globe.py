@@ -10,7 +10,7 @@ Writes:
   base-relief-v1.webp           slopes of the same size: the east slope above the north slope, grey
   t/c-<x>-<y>-v1.webp           8 x 4 tiles of an 8192 x 4096 colour map, each with a gutter of 8 pixels
   t/r-<x>-<y>-v1.webp           the same for the slopes
-  height-v1.bin.gz              elevation grid, 1440 x 720, see pack()
+  height-v1.bin              elevation grid, 1440 x 720, see pack()
 Slopes are tan(angle), stored as 128 + 127 * sign(s) * sqrt(|s|), so flat ground stays clean after compression.
 When a picture changes, change the version in its name: files are cached for a year.
 """
@@ -89,7 +89,7 @@ def main(src, out):
     e, n = slopes(mean_down(h, 8))
     save(np.vstack([grey(e), grey(n)]), out / 'base-relief-1k-v1.webp', 50)
     low = mean_down(raw, 16) / 2 - 10000
-    (out / 'height-v1.bin.gz').write_bytes(pack(low, 5))
+    (out / 'height-v1.bin').write_bytes(pack(low, 5))
 
 
 if __name__ == '__main__':

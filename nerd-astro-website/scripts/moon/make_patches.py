@@ -6,7 +6,7 @@
 The cache folder holds ldem_64_uint.tif and lroc_color_poles_16k.tif (see make_globe.py). Only the needed parts of the bigger elevation
 models are downloaded: SLDEM2015 (LOLA + Kaguya, within 60 degrees of the equator) and the LOLA polar maps.
 Every piece is 513 x 513 points on a plane touching the Moon in its centre (x east, y north, azimuthal equidistant).
-Writes p/<name>-v1.bin.gz (heights, pack() in make_globe.py), p/<name>-v1.webp (colour) and p/index-v1.json.
+Writes p/<name>-v1.bin (heights, pack() in make_globe.py), p/<name>-v1.webp (colour) and p/index-v1.json.
 """
 import json, re, sys, urllib.request
 from pathlib import Path
@@ -120,7 +120,7 @@ def main(src, out, only):
             h, made = coarse(lat, lon, step / .474 * .4 if step > .57 else 0), 'LOLA LDEM_64'
         q = .5 if step < .1 else 1 if step < .3 else 2 if step < .6 else 5
         data = pack(h, q)
-        (out / f'p/{name}-v1.bin.gz').write_bytes(data)
+        (out / f'p/{name}-v1.bin').write_bytes(data)
         M = 1024 if w > 250 else 512
         g = np.linspace(0, N - 1, M)
         yy, xx = np.meshgrid(g, g, indexing='ij')

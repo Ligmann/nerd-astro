@@ -77,7 +77,7 @@ export class Walk {
   readonly maxAlt: number; readonly minAlt = 0.03;
 
   static async load(p: Patch, g: Grid, asset: (n: string) => string, quality: Quality, base: Texture, still: boolean) {
-    const [grid, [img]] = await Promise.all([fetch(asset(`p/${p.name}-v1.bin.gz`)).then((r) => unpack(r, N, N, p.q)), bitmap(asset(`p/${p.name}-v1.webp`))]);
+    const [grid, [img]] = await Promise.all([fetch(asset(`p/${p.name}-v1.bin`)).then((r) => unpack(r, N, N, p.q)), bitmap(asset(`p/${p.name}-v1.webp`))]);
     return new Walk(p, grid, g, img, asset, quality, base, still);
   }
 
@@ -205,7 +205,7 @@ export class Walk {
     this.sunMesh.position.copy(s).multiplyScalar(D); this.sunMesh.scale.setScalar(D * 0.00465 * 9); this.sunMesh.lookAt(0, 0, 0); this.moved = true;
   }
   setMarks(m: Mark[]) {
-    this.marks = m.flatMap((k) => { const p = this.toXY(k.lat, k.lon); if (p.d > this.patch.w * 0.75) return []; const v = [0, 0, 0]; this.point(p.x, p.y, this.ground(p.x, p.y) + (k.up ?? 0) / 1000 + 0.02, v, 0); return [{ m: k, p: new Vector3(v[0], v[1], v[2]) }]; });
+    this.marks = m.flatMap((k) => { if (k.id === 'earth') return [{ m: k, p: new Vector3() }]; const p = this.toXY(k.lat, k.lon); if (p.d > this.patch.w * 0.75) return []; const v = [0, 0, 0]; this.point(p.x, p.y, this.ground(p.x, p.y) + (k.up ?? 0) / 1000 + 0.02, v, 0); return [{ m: k, p: new Vector3(v[0], v[1], v[2]) }]; });
     this.moved = true;
   }
 
@@ -255,7 +255,7 @@ export class Walk {
   }
   placed(): Placed[] {
     const q = new Vector3();
-    return this.marks.map(({ m, p }) => { q.copy(p).project(this.cam); return { id: m.id, x: (q.x + 1) / 2 * this.w, y: (1 - q.y) / 2 * this.h, visible: q.z < 1 && Math.abs(q.x) < 1.02 && Math.abs(q.y) < 1.02 && this.clear(p) }; });
+    return this.marks.map(({ m, p }) => { if (m.id === 'earth') p.copy(this.shared.uEarth.value as Vector3).multiplyScalar(this.patch.w * 0.6).add(this.cam.position); q.copy(p).project(this.cam); return { id: m.id, x: (q.x + 1) / 2 * this.w, y: (1 - q.y) / 2 * this.h, visible: q.z < 1 && Math.abs(q.x) < 1.02 && Math.abs(q.y) < 1.02 && this.clear(p) }; });
   }
   /** Is the line from the eye to the point free of mountains? */
   private clear(p: Vector3) {
