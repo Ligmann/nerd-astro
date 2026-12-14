@@ -1241,6 +1241,8 @@ html[data-night] .redlight { opacity: 1; }
 .spot-pin--photo::before { inset: -4px; border-width: 1.5px; opacity: 1; box-shadow: 0 0 18px -2px var(--c); }
 .spot-pin--photo i { position: absolute; z-index: 2; right: -3px; bottom: -3px; width: 12px; height: 12px; border: 2px solid #08080b; }
 .spot-pin--photo img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+/* stronger than Leaflet's "width: auto" for images, which drew the whole photo over the map */
+.leaflet-container .leaflet-marker-pane .spot-pin--photo img { width: 100%; height: 100%; }
 .leaflet-marker-icon:hover .spot-pin { transform: scale(1.15); }
 .pick-pin { width: 64px; height: 64px; filter: drop-shadow(0 0 8px rgba(255, 91, 58, .6)); cursor: grab; }
 .pick-pin svg { width: 100%; height: 100%; fill: none; stroke: var(--acc); stroke-width: 1.6; overflow: visible; }
