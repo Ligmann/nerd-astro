@@ -2,6 +2,7 @@
 // Downloads the catalogue and computes all positions (SGP4/SDP4) outside the main thread.
 import type { SatRec } from 'satellite.js';
 import { satrecOf, unpack, type Catalog } from './catalog';
+import { refine } from './groups';
 import { RE, findPasses, stateAt } from './astro';
 import type { FromWorker, ToWorker } from './protocol';
 
@@ -19,7 +20,9 @@ async function init(live: string, snapshot: string) {
   let c: Catalog | null = null, source: 'live' | 'snapshot' = 'live';
   if (live) try { c = await load(live); } catch { c = null; }
   if (!c) { source = 'snapshot'; c = await load(snapshot); }
-  const cat = c;
+  const cat = refine(c), order = new Intl.Collator('en', { numeric: true });
+  cat.rank = new Int32Array(cat.n);
+  Array.from(cat.name.keys()).sort((a, b) => order.compare(cat.name[a], cat.name[b]) || a - b).forEach((i, r) => { cat.rank![i] = r; });
   recs = Array.from({ length: cat.n }, (_, i) => { try { return satrecOf(cat, i); } catch { return null; } });
   send({ type: 'catalog', catalog: cat, info: { source } });
 }

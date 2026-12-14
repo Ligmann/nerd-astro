@@ -70,6 +70,12 @@ Serve the directory with `Cache-Control: no-cache` (the page revalidates with ET
 Build variable: `NEXT_PUBLIC_ORBIT_DATA=/path/on/the/site/catalog.json.gz`. Without it, or when the file cannot be read, the page uses the dated copy
 `public/orbit/catalog-snapshot.json.gz`. Refresh that copy by replacing it with a newer `catalog.json.gz`.
 
+Categories: the file brings a category per object, `refine` in `lib/orbit/groups.ts` corrects it in the browser (docked modules, spare navigation satellites, telescopes,
+missing members of Earth series) and the same file divides every category into groups by name, owner, orbit, launch date and radar size. Texts: `lib/orbit/groups-text.ts`.
+Objects with exactly the same elements fly joined together and are one dot. `status` (CelesTrak's operational status) and `missing` (catalogued objects that are not in the file)
+are optional fields: without them the page hides the group "status" and uses the numbers of December 2026.
+Addresses: `?sat=25544` one object, `?cat=rocket&f=family:proton,decade:1980` one category with filters.
+
 ### Station and telescopes (`/<lang>/orbit/telescopes/`)
 A page without three.js. `?obj=hubble` opens one object (keys in `lib/orbit/telescopes.ts`). Code: `components/orbit/telescopes/`, interface texts in `lib/orbit/telescopes-text.ts`.
 
