@@ -169,7 +169,7 @@ def common():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    if request.method == 'GET':
+    if request.method != 'POST':  # HEAD must not count as a login attempt
         if g.session:
             return redirect(url_for('listing'), 303)
         return render_template('login.html', ready=bool(password.stored()))
