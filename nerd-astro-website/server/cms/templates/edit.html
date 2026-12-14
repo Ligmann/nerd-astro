@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% from '_map.html' import map with context %}
+{% block title %}Edycja: {{ title(spot) }}{% endblock %}
+{% block head %}<script src="{{ url_for('static', filename='map.js') }}" defer></script>{% endblock %}
+{% block main %}
+<p><a href="{{ url_for('show', spot_id=spot.id) }}">Wróć do wpisu</a></p>
+<h1>Edycja: {{ title(spot) }}</h1>
+{% if state == 'published' %}<p class="muted">Ten wpis jest na mapie, więc zmiany będą od razu widoczne dla wszystkich.</p>{% endif %}
+{% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="cols">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="rev" value="{{ rev }}">
+  <div>
+    {% macro field(key, max, tag='input') %}
+    <label for="{{ key }}">{{ fields[key] }}</label>
+    {% if tag == 'input' %}<input id="{{ key }}" name="{{ key }}" maxlength="{{ max }}" value="{{ form[key] if form[key] is not none else '' }}">
+    {% else %}<textarea id="{{ key }}" name="{{ key }}" maxlength="{{ max }}" rows="4">{{ form[key] if form[key] is not none else '' }}</textarea>{% endif %}
+    {% endmacro %}
+    {{ field('place', 60) }}
+    {{ field('name', 40) }}
+    {{ field('target', 60) }}
+    {{ field('note', 300, 'textarea') }}
+    <div class="two">
+      <div><label for="bortle">Bortle</label>
+      <select id="bortle" name="bortle"><option value="">nie podano</option>{% for b in range(1, 10) %}<option{% if form.bortle|string == b|string %} selected{% endif %}>{{ b }}</option>{% endfor %}</select></div>
+      <div><label for="sqm">SQM</label><input id="sqm" name="sqm" inputmode="decimal" maxlength="6" value="{{ form.sqm if form.sqm is not none else '' }}"></div>
+    </div>
+  </div>
+  <div>
+    <p class="hint" hidden>Dotknij mapy, żeby przesunąć miejscówkę.</p>
+    {{ map(spot, edit=true) }}
+    <div class="two">
+      <div><label for="lat">Szerokość</label><input id="lat" name="lat" inputmode="decimal" maxlength="12" value="{{ form.lat }}"></div>
+      <div><label for="lng">Długość</label><input id="lng" name="lng" inputmode="decimal" maxlength="12" value="{{ form.lng }}"></div>
+    </div>
+    <p class="muted">Pozycja zapisuje się w zaokrągleniu do około 100 m.</p>
+    <div class="actions"><button class="btn main">Zapisz</button><a class="btn" href="{{ url_for('show', spot_id=spot.id) }}">Anuluj</a></div>
+  </div>
+</form>
+{% endblock %}

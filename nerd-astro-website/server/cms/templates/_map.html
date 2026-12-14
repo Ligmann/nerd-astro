@@ -1,0 +1,25 @@
+{% macro map(spot, edit=false) %}
+{% set m = static_map(spot) %}
+{% if m %}
+<figure class="map"{% if edit %} data-edit{% endif %} data-lat="{{ m.lat }}" data-lng="{{ m.lng }}" data-zoom="{{ m.zoom }}">
+  <svg viewBox="0 0 {{ m.w }} {{ m.h }}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Mapa okolicy">
+    <g class="tiles">{% for t in m.tiles %}<image href="{{ t.url }}" x="{{ t.x }}" y="{{ t.y }}" width="256.5" height="256.5"/>{% endfor %}</g>
+    <circle class="area" cx="{{ m.w / 2 }}" cy="{{ m.h / 2 }}" r="{{ m.r }}"/>
+    <circle class="dot" cx="{{ m.w / 2 }}" cy="{{ m.h / 2 }}" r="5"/>
+  </svg>
+  <div class="zoom" hidden><button type="button" data-zoom-by="1" aria-label="Przybliż">+</button><button type="button" data-zoom-by="-1" aria-label="Oddal">−</button></div>
+  <figcaption>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></figcaption>
+</figure>
+{% else %}<p class="warn">Ten wpis nie ma poprawnej pozycji.</p>{% endif %}
+{% endmacro %}
+{% macro button(spot, action, text, kind='') %}
+<form method="post" action="{{ url_for('act', spot_id=spot.id, action=action) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="rev" value="{{ spot.rev|default(0) }}">
+  <button class="btn {{ kind }}">{{ text }}</button>
+</form>
+{% endmacro %}
+{% macro changes(h) %}
+{% if h.changes %}<ul class="changes">{% for c in h.changes if c is sequence and c is not string and c|length == 3 %}
+  <li>{{ fields.get(c[0]|string, c[0]) }}: <del>{{ c[1] if c[1] not in (none, '') else 'puste' }}</del> → <ins>{{ c[2] if c[2] not in (none, '') else 'puste' }}</ins></li>
+{% endfor %}</ul>{% endif %}
+{% endmacro %}
