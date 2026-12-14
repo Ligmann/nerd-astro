@@ -22,6 +22,7 @@ export async function get(url, { days = 0, parse = JSON.parse, ok = [200] } = {}
     try { const r = await fetch(url, { signal: AbortSignal.timeout(180_000) }); status = r.status; text = await r.text(); } catch (e) { text = e.message; }
     asked++; await sleep(400);
     if (ok.includes(status)) { const out = parse(text); writeFileSync(file, text); failed = 0; return out; }
+    if (status === 400 || status === 404) throw new Error(`HTTP ${status} ${text.slice(0, 120)}`);
     if (k >= 2) { if (++failed >= 3) { console.error('the source refuses, stopping'); process.exit(1); } throw new Error(`HTTP ${status} ${text.slice(0, 120)}`); }
     console.warn(`  HTTP ${status}, waiting`); await sleep(8000 * (k + 1));
   }

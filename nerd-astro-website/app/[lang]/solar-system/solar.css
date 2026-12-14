@@ -1,0 +1,54 @@
+/* Planets, asteroids, comets and meteors. Built on trajectory.css (classes tj-), own parts have so-. */
+.so-page { --lx-flame: #e16f24; --lx-link: #0969da; --lx-good: #1a7f37; --lx-bad: #c62828; --lx-warn: #8a5300; }
+html[data-theme="dark"] .so-page { --lx-flame: #f0883e; --lx-link: #58a6ff; --lx-good: #3fb950; --lx-bad: #ff7b72; --lx-warn: #e3b341; }
+.so-page { --so-neo: #0b8a6f; --so-belt: #9a8f80; --so-trojans: #7a6fc0; --so-tno: #4c7fa6; --so-comets: #2f8fd8; --so-inter: #c2468b; --so-sel: #d9480f; }
+html[data-theme="dark"] .so-page { --so-neo: #3ecfa8; --so-belt: #8f8577; --so-trojans: #9d92e0; --so-tno: #78b0da; --so-comets: #7cc7ff; --so-inter: #f07bb8; --so-sel: #ff8a4c; }
+html[data-night="1"] .so-page { --so-neo: #e0b0b0; --so-belt: #7c5c5c; --so-trojans: #a87878; --so-tno: #946a6a; --so-comets: #f2caca; --so-inter: #ffdede; --so-sel: #ffe2e2; }
+.so-page { padding-top: 76px; }
+
+/* two pictures of one moment */
+.so-stages { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.so-stages .tj-stage { flex: 1 1 0; }
+.so--planets .so-map { flex-grow: 1.7; }
+.so--planets .so-sky { border-top: 1px solid var(--line); }
+.so--planets.is-map .so-sky, .so--planets.is-sky .so-map { position: absolute; visibility: hidden; width: 1px; height: 1px; flex: none; }
+.so-skynote { left: auto; right: 12px; bottom: 7px; }
+.so-sky .tj-tools { display: flex; right: 10px; top: 10px; } .so-sky .tj-tools button + button { border-top: 0; border-left: 1px solid var(--line); }
+.so-sky .tj-tools button { width: 34px; height: 34px; }
+.tj .so-over { position: absolute; left: 10px; top: 10px; }
+.so-when { display: flex; gap: 8px; align-items: center; }
+.so-when input[type="date"] { height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 14px; min-width: 0; color-scheme: light; }
+html[data-theme="dark"] .so-when input[type="date"] { color-scheme: dark; }
+
+/* lists */
+.so-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; flex: none; }
+.so-picks select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.so-count { display: flex; justify-content: space-between; gap: 10px; }
+.so-count button { color: var(--lx-link); text-decoration: underline; text-underline-offset: 3px; }
+.tj .so-event small { font-size: 12.5px; } .tj .so-event b { font-weight: 500; } .tj .is-on .so-event b { font-weight: 600; }
+.tj .so-event i { top: 11px; border-radius: 2px; transform: rotate(45deg); background: var(--k, var(--muted)); }
+.so-k--meeting { --k: var(--tj-s1); } .so-k--opposition { --k: var(--tj-s0); } .so-k--elongation { --k: var(--tj-s3); } .so-k--transit { --k: var(--tj-s4); } .so-k--group { --k: var(--tj-s2); } .so-k--rings { --k: var(--tj-saturn); }
+.so-more { justify-content: center; padding: 8px; }
+.tj-list .so-more:hover { background: none; }
+
+/* panel */
+.so-story { font-weight: 500; }
+.so-ok { margin-top: 12px; font-size: 14px; color: var(--lx-good); font-weight: 500; }
+.so-small { margin-top: 12px; font-size: 13px; line-height: 1.45; }
+.tj-nums b { overflow-wrap: anywhere; }
+.so-planets { margin: 0 -8px; padding: 0; list-style: none; }
+.so-planets button { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 0 10px; width: 100%; min-height: 48px; padding: 6px 8px; border-radius: 8px; text-align: left; }
+.so-planets button:hover { background: var(--bg2); }
+.so-planets i { width: 10px; height: 10px; border-radius: 50%; } .so-planets b { font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+.so-planets span { grid-column: 2; font-size: 13px; color: var(--muted); line-height: 1.3; } .so-planets em { grid-column: 3; grid-row: 1 / span 2; font-style: normal; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+@media (max-width: 1279px) and (min-width: 1000px) { .so--planets .tj-bar { flex-wrap: wrap; } }
+@media (max-width: 999px) {
+  .so--planets .so-stages { flex: none; } .so--planets .so-map { flex: none; height: clamp(300px, 46svh, 520px); } .so--planets .so-sky { flex: none; height: clamp(170px, 24svh, 280px); }
+  .so--planets.is-map .so-map, .so--planets.is-sky .so-sky { height: clamp(380px, 62svh, 720px); }
+  .tj:fullscreen .so-stages { flex: 1; } .tj:fullscreen .so-map { flex: 1.7 1 0; height: auto; } .tj:fullscreen .so-sky { flex: 1 1 0; height: auto; }
+  .so-picks select, .so-when select, .so-when input[type="date"] { height: 42px; font-size: 16px; }
+  .so-sky .tj-tools button { width: 40px; height: 40px; }
+  .so-count button { min-height: 34px; }
+}
+@media (max-width: 559px) { .so-when > label { flex: 1; min-width: 0; } .so-when :is(select, input) { width: 100% !important; } }

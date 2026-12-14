@@ -20,7 +20,7 @@ export const constellationOf = (v: Vec) => { const e = equ(v), r = Math.hypot(..
 export interface SkyState extends SpaceState { /** bodies to look at; none = the whole band around the Sun */ focus: Wanderer[]; /** width of the picture in degrees */ wide: number }
 export class SkyMap extends Space<SkyState> {
   private base = 0; private now = new Map<Wanderer, Seen>(); private light = new Map<string, { mag: number; lit: number; tilt: number }>(); private lightAt = NaN; private star: Float32Array | null = null; private signs: { at: number; to: number; id: string }[] | null = null; private trail: { key: string; p: number[] } = { key: '', p: [] };
-  constructor(c: HTMLCanvasElement, sky: Sky, state: SkyState) { super(c, sky, state); this.look(); const b = this.now.get(state.focus[0] ?? 'sun')!; this.base = b.lon; this.start(); }
+  constructor(c: HTMLCanvasElement, sky: Sky, state: SkyState) { super(c, sky, state); this.stars = []; this.look(); const b = this.now.get(state.focus[0] ?? 'sun')!; this.base = b.lon; this.start(); }
   /** Bright stars (public/orbit/stars-v1.bin, Bright Star Catalogue). */
   stars2(b: ArrayBuffer) {
     const d = new DataView(b), n = b.byteLength / 8, out: number[] = [], t = astro(tdb(Date.UTC(2026, 11, 13))), m = Rotation_EQD_EQJ(t);
@@ -50,13 +50,15 @@ export class SkyMap extends Space<SkyState> {
     if (!(Math.abs(min - this.lightAt) < 360)) { this.lightAt = min; for (const b of WANDERERS) if (b !== 'sun') { const i = Illumination(BODY[b], t); this.light.set(b, { mag: i.mag, lit: i.phase_fraction, tilt: i.ring_tilt ?? 0 }); } }
     const at = (lon: number, lat: number): [number, number] => { const q = this.screen(this.x1(lon), lat, 0); return [q[0], q[1]]; };
     // glow of the Sun: here nothing can be seen at night
-    const sun = this.now.get('sun')!, so = at(sun.lon, sun.lat), glow = 15 * z; if (glow < 4000) { const g = c.createRadialGradient(so[0], so[1], 0, so[0], so[1], glow); g.addColorStop(0, `${ink.sun}88`); g.addColorStop(0.4, `${ink.sun}2a`); g.addColorStop(1, `${ink.sun}00`); c.fillStyle = g; c.fillRect(0, 0, this.w, this.h); } else { c.fillStyle = `${ink.sun}30`; c.fillRect(0, 0, this.w, this.h); }
+    const sun = this.now.get('sun')!, so = at(sun.lon, sun.lat), glow = 15 * z, off = Math.hypot(so[0] - this.w / 2, so[1] - this.h / 2) / glow;
+    if (glow < 4000) { const g = c.createRadialGradient(so[0], so[1], 0, so[0], so[1], glow); g.addColorStop(0, `${ink.sun}88`); g.addColorStop(0.4, `${ink.sun}2a`); g.addColorStop(1, `${ink.sun}00`); c.fillStyle = g; c.fillRect(0, 0, this.w, this.h); } else if (off < 1) { c.fillStyle = ink.sun; c.globalAlpha = 0.16 * (1 - off); c.fillRect(0, 0, this.w, this.h); c.globalAlpha = 1; }
     // the ecliptic and the constellations it crosses
     const y0 = this.screen(0, 0, 0)[1]; c.strokeStyle = ink.orbit; c.lineWidth = 1; c.setLineDash([5, 5]); c.beginPath(); c.moveTo(0, y0); c.lineTo(this.w, y0); c.stroke(); c.setLineDash([]);
     if (!this.signs) { this.signs = []; let last = ''; for (let l = 0; l < 720; l++) { const a = l / 2 * R, id = constellationOf([Math.cos(a), Math.sin(a), 0]); if (id !== last) { if (this.signs.length) this.signs[this.signs.length - 1].to = l / 2; this.signs.push({ at: l / 2, to: 360, id }); last = id; } } const a = this.signs[0], b = this.signs[this.signs.length - 1]; if (a.id === b.id) { b.to = a.to + 360; this.signs.shift(); } }
-    if (this.star) { const s = this.star; c.fillStyle = ink.star === 'none' ? ink.muted : ink.star; for (let i = 0; i < s.length; i += 3) { if (wide > 90 && s[i + 2] > 4.3) continue; const q = at(s[i], s[i + 1]); if (q[0] < 0 || q[1] < 0 || q[0] > this.w || q[1] > this.h) continue; const r = Math.max(0.5, 2.5 - s[i + 2] * 0.36) * (this.w < 560 ? 0.8 : 1); c.globalAlpha = Math.max(0.35, 1 - s[i + 2] * 0.1); c.beginPath(); c.arc(q[0], q[1], r, 0, 7); c.fill(); } c.globalAlpha = 1; }
+    if (this.star) { const s = this.star; c.fillStyle = ink.star === 'none' ? ink.muted : ink.star; for (let i = 0; i < s.length; i += 3) { if (wide > 90 && s[i + 2] > 3.4) continue; const q = at(s[i], s[i + 1]); if (q[0] < 0 || q[1] < 0 || q[0] > this.w || q[1] > this.h) continue; const r = Math.max(0.5, 2.5 - s[i + 2] * 0.36) * (this.w < 560 ? 0.8 : 1); c.globalAlpha = Math.max(0.35, 1 - s[i + 2] * 0.1); c.beginPath(); c.arc(q[0], q[1], r, 0, 7); c.fill(); } c.globalAlpha = 1; }
     this.path(false, min, z, at);
     const jup = wide < 6 ? this.now.get('jupiter')! : null;
+    this.boxes.push({ x: 8, y: this.h - 32, w: Math.min(170, this.w * 0.34), h: 30 });
     const list = WANDERERS.map((b) => { const s = this.now.get(b)!, q = at(s.lon, s.lat), l = this.light.get(b), size = Math.asin(RADIUS[b] / AU / s.au) / R * z, least = b === 'sun' ? 9 : b === 'moon' ? 7 : Math.max(2, Math.min(7, 4.3 - 0.75 * (l?.mag ?? 0))); return { b, s, x: q[0], y: q[1], l, size, r: Math.max(size, least) }; }).sort((a, b) => b.s.au - a.s.au);
     for (const p of list) {
       if (p.x < -p.r || p.y < -p.r || p.x > this.w + p.r || p.y > this.h + p.r) continue;
