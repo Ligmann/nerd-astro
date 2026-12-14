@@ -36,6 +36,7 @@ export default function Nav({ lang }: { lang: Lang }) {
   const home = `/${lang}/`;
   const onPlugins = rest.startsWith('/plugins');
   const links = [
+    { href: `/${lang}/launches/`, label: t.launches },
     { href: `/${lang}/map/`, label: t.map },
     { href: `${home}#install`, label: t.install },
     { href: `${home}#contribute`, label: t.contribute },
@@ -64,7 +65,7 @@ export default function Nav({ lang }: { lang: Lang }) {
               ))}
             </div>
           </div>
-          {links.map((l) => <Link key={l.href} href={l.href} aria-current={rest === l.href.replace(`/${lang}`, '') ? 'page' : undefined}>{l.label}</Link>)}
+          {links.map((l) => <Link key={l.href} href={l.href} aria-current={!l.href.includes('#') && rest.startsWith(l.href.replace(`/${lang}`, '')) ? 'page' : undefined}>{l.label}</Link>)}
           <a href="https://github.com/Ligmann/nerd-astro" className="pill" target="_blank" rel="noopener">
             <GitHubMark /> <span className="pill__txt">{t.github}</span>
           </a>

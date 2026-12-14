@@ -16,6 +16,10 @@ ErrorDocument 404 ${base}/404.html
   Header set Content-Disposition attachment
 </FilesMatch>
 
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/json
+</IfModule>
+
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
@@ -23,7 +27,7 @@ ErrorDocument 404 ${base}/404.html
   <FilesMatch "\\.(js|css|woff2|jpg|png|svg)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
-  <FilesMatch "\\.(html|txt|xml|py|zip)$">
+  <FilesMatch "\\.(html|txt|xml|py|zip|json)$">
     Header set Cache-Control "public, max-age=300, must-revalidate"
   </FilesMatch>
 </IfModule>
