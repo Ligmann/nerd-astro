@@ -18,7 +18,7 @@ const VERT = /* glsl */`
   void main() { vPos = position; vXY = xy; vLL = ll; vN = nor; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
 const FRAG = /* glsl */`
   precision highp float;
-  uniform sampler2D uColor, uSlope, uHeight; uniform vec3 uSun, uEye, uEarth; uniform float uW, uGlow, uNear, uFar; uniform int uSteps; uniform bool uPatch;
+  uniform sampler2D uColor, uSlope, uHeight; uniform vec3 uSun, uEye, uEarth; uniform float uW, uGlow, uGain; uniform int uSteps; uniform bool uPatch;
   in vec3 vPos; in vec2 vXY; in vec3 vN; in vec2 vLL; out vec4 color;
   ${LIGHT}
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -40,21 +40,22 @@ const FRAG = /* glsl */`
     return clamp(lit, 0.0, 1.0);
   }
   void main() {
-    vec3 n = normalize(vN), alb; float dist = length(uEye - vPos);
+    vec3 n = normalize(vN), alb;
     if (uPatch) {
       vec2 uv = vXY / uW + 0.5, s = texture(uSlope, uv).rg;
       alb = texture(uColor, vec2(uv.x, 1.0 - uv.y)).rgb;
       vec3 up = normalize(vec3(vPos.x, vPos.y + 1737.4, vPos.z));
       // drawn grain, only close to the eye: finer than the measurements
-      float k = 1.0 - smoothstep(uNear, uFar, dist); vec2 g = vec2(0.0);
-      if (k > 0.0) { vec2 p = vXY * 45.0; float e = 0.5;
-        for (int o = 0; o < 3; o++) { float a = noise(p), b = noise(p + vec2(e, 0)), c = noise(p + vec2(0, e)); g += vec2(b - a, c - a) * 0.16; p = p * 3.7 + 11.3; }
-        alb *= 1.0 + (noise(vXY * 160.0) - 0.5) * 0.12 * k; }
-      n = normalize(vec3(-s.x - g.x * k, 1.0, s.y + g.y * k)); n = normalize(n + vec3(up.x, 0.0, up.z));
+      float px = max(length(dFdx(vXY)), length(dFdy(vXY))), f = 45.0; vec2 g = vec2(0.0);
+      if (px * f < 0.6) { vec2 p = vXY * f;
+        for (int o = 0; o < 3; o++) {   // every octave fades out before it gets finer than a pixel
+          float k = 1.0 - smoothstep(0.15, 0.5, px * f), a = noise(p), b = noise(p + vec2(0.5, 0)), c = noise(p + vec2(0, 0.5));
+          g += vec2(b - a, c - a) * 0.17 * k; alb *= 1.0 + (a - 0.5) * 0.06 * k; p = p * 3.7 + 11.3; f *= 3.7; } }
+      n = normalize(vec3(-s.x - g.x, 1.0, s.y + g.y)); n = normalize(n + vec3(up.x, 0.0, up.z));
     } else alb = texture(uColor, vLL).rgb;
     alb = toLinear(alb);
     vec3 v = normalize(uEye - vPos);
-    vec3 c = alb * lunar(n, uSun, v) * shade() * 1.75;
+    vec3 c = alb * lunar(n, uSun, v) * shade() * uGain;
     float day = smoothstep(-0.05, 0.12, uSun.y);
     c += alb * vec3(0.55, 0.72, 1.0) * uGlow * max(dot(n, uEarth), 0.0) + alb * mix(0.004, 0.02, day) * (0.6 + 0.4 * n.y);
     color = vec4(toScreen(c), 1.0);
@@ -99,14 +100,14 @@ export class Walk {
     const data = (d: Uint16Array, f: typeof RedFormat | typeof RGFormat) => { const t = new DataTexture(d, N, N, f, HalfFloatType); t.minFilter = t.magFilter = LinearFilter; t.wrapS = t.wrapT = ClampToEdgeWrapping; t.needsUpdate = true; this.trash.push(t); return t; };
     const pic = new Texture(img as unknown as HTMLImageElement); pic.flipY = false; pic.colorSpace = NoColorSpace; pic.minFilter = LinearMipmapLinearFilter; pic.anisotropy = 4; pic.onUpdate = () => { img.close(); pic.onUpdate = null; }; pic.needsUpdate = true; this.trash.push(pic);
     base.wrapS = RepeatWrapping;
-    this.shared = { uSun: { value: new Vector3(1, 1, 0) }, uEye: { value: new Vector3() }, uEarth: { value: new Vector3(0, 1, 0) }, uGlow: { value: 0 }, uW: { value: W }, uSlope: { value: data(sl, RGFormat) }, uHeight: { value: data(hh, RedFormat) }, uSteps: { value: quality === 'high' ? 72 : 34 }, uNear: { value: 1 }, uFar: { value: 12 } };
+    this.shared = { uSun: { value: new Vector3(1, 1, 0) }, uEye: { value: new Vector3() }, uEarth: { value: new Vector3(0, 1, 0) }, uGlow: { value: 0 }, uW: { value: W }, uSlope: { value: data(sl, RGFormat) }, uHeight: { value: data(hh, RedFormat) }, uSteps: { value: quality === 'high' ? 72 : 34 }, uGain: { value: 1.75 } };
     const mat = (patchOn: boolean, map: Texture) => { const m = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...this.shared, uPatch: { value: patchOn }, uColor: { value: map } } }); this.trash.push(m); return m; };
 
     // the piece itself
     const S = quality === 'high' ? 1 : 2, n = (N - 1) / S + 1, pos = new Float32Array(n * n * 3), xy = new Float32Array(n * n * 2), ix = new Uint32Array((n - 1) * (n - 1) * 6);
     for (let j = 0, i = 0; j < n; j++) for (let k = 0; k < n; k++, i++) { const x = (k / (n - 1) - 0.5) * W, y = (j / (n - 1) - 0.5) * W; this.point(x, y, M[j * S * N + k * S] / 1000, pos, i * 3); xy[i * 2] = x; xy[i * 2 + 1] = y; }
     for (let j = 0, t = 0; j < n - 1; j++) for (let k = 0; k < n - 1; k++) { const v = j * n + k; ix[t++] = v; ix[t++] = v + 1; ix[t++] = v + n; ix[t++] = v + 1; ix[t++] = v + n + 1; ix[t++] = v + n; }
-    this.add(pos, xy, null, ix, mat(true, pic), false);
+    this.add(pos, xy, null, ix, mat(true, pic), 0);
 
     // the land around it: rings of squares, each wider than the one before
     const L = quality === 'high' ? 44 : 26, K = quality === 'high' ? 256 : 128, out = clamp(700 / W, 3, 18), rp: number[] = [], rl: number[] = [], rx: number[] = [], lon0 = patch.lon;
@@ -121,7 +122,7 @@ export class Walk {
     }
     const ri: number[] = [];
     for (let l = 0; l < L; l++) for (let k = 0; k < K; k++) { const v = l * (K + 1) + k; ri.push(v, v + K + 1, v + 1, v + 1, v + K + 1, v + K + 2); }
-    this.add(new Float32Array(rp), new Float32Array(rx), new Float32Array(rl), new Uint32Array(ri), mat(false, base), true);
+    this.add(new Float32Array(rp), new Float32Array(rx), new Float32Array(rl), new Uint32Array(ri), mat(false, base), K);
 
     // Earth and Sun, far away, at their true size
     const sky = (frag: string, uniforms: Record<string, IUniform>, geo: BufferGeometry) => {
@@ -144,10 +145,15 @@ export class Walk {
       (this.earth.material as ShaderMaterial).uniforms.uMap.value = t; this.moved = true;
     } catch { /* a plain blue Earth stays */ }
   }
-  private add(pos: Float32Array, xy: Float32Array, ll: Float32Array | null, index: Uint32Array, mat: ShaderMaterial, normals: boolean) {
+  private add(pos: Float32Array, xy: Float32Array, ll: Float32Array | null, index: Uint32Array, mat: ShaderMaterial, skirt: number) {
+    const normals = skirt > 0;
     const g = new BufferGeometry(), n = pos.length / 3;
     g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('xy', new BufferAttribute(xy, 2)); g.setAttribute('ll', new BufferAttribute(ll ?? new Float32Array(n * 2), 2)); g.setIndex(new BufferAttribute(index, 1));
-    if (normals) { g.computeVertexNormals(); g.setAttribute('nor', g.getAttribute('normal')); g.deleteAttribute('normal'); } else { const u = new Float32Array(n * 3); for (let i = 1; i < u.length; i += 3) u[i] = 1; g.setAttribute('nor', new BufferAttribute(u, 3)); }
+    if (normals) {
+      // the first ring is a skirt under the edge: it takes the normals of the ring above it
+      g.setIndex(new BufferAttribute(index.slice(skirt * 6), 1)); g.computeVertexNormals(); g.setIndex(new BufferAttribute(index, 1));
+      const a = g.getAttribute('normal').array as Float32Array; a.copyWithin(0, (skirt + 1) * 3, (skirt + 1) * 6); for (let l = 1; l * (skirt + 1) < n; l++) { const i = l * (skirt + 1) * 3, e = i + skirt * 3; for (let c = 0; c < 3; c++) a[i + c] = a[e + c] = (a[i + c] + a[e + c]) / 2; }
+      g.setAttribute('nor', g.getAttribute('normal')); g.deleteAttribute('normal'); } else { const u = new Float32Array(n * 3); for (let i = 1; i < u.length; i += 3) u[i] = 1; g.setAttribute('nor', new BufferAttribute(u, 3)); }
     const m = new Mesh(g, mat); m.frustumCulled = false; this.scene.add(m); this.trash.push(g);
   }
 
@@ -184,10 +190,17 @@ export class Walk {
     this.yaw = Math.atan2(p.x - this.pos.x, p.y - this.pos.y) / RAD; this.pitch = -11; this.moved = true;
   }
   where() { const q = this.toLatLon(this.pos.x, this.pos.y), g = this.ground(this.pos.x, this.pos.y); return { ...q, height: g * 1000, alt: this.pos.alt * 1000, heading: (this.yaw % 360 + 360) % 360 }; }
+  /** Turns to the Earth; false when it is under the horizon. */
+  faceEarth() {
+    const e = this.shared.uEarth.value as Vector3, h = Math.asin(clamp(e.y, -1, 1)) / RAD;
+    if (h < -1) return false;
+    this.yaw = Math.atan2(e.x, -e.z) / RAD; this.pitch = clamp(h - this.cam.fov * 0.2, -20, 80); this.moved = true;
+    return true;
+  }
   setLight(sun: V3, earth: V3) {
     const local = (v: V3) => { const m: V3 = [v[2], v[0], v[1]], d = (u: V3) => m[0] * u[0] + m[1] * u[1] + m[2] * u[2]; return new Vector3(d(this.east), d(this.centre), -d(this.north)); };   // world -> Moon axes -> local
     const s = local(sun).normalize(), e = local(earth), far = e.length() * RM;
-    (this.shared.uSun.value as Vector3).copy(s); e.normalize(); (this.shared.uEarth.value as Vector3).copy(e); this.shared.uGlow.value = 0.03;
+    (this.shared.uSun.value as Vector3).copy(s); e.normalize(); (this.shared.uEarth.value as Vector3).copy(e); this.shared.uGlow.value = 0.03; this.shared.uGain.value = 1.8 + 1.3 * (1 - clamp(s.y, 0, 0.6) / 0.6);   // the eye gets used to a low Sun
     const D = 100; this.earth.position.copy(e).multiplyScalar(D); this.earth.scale.setScalar(D * 6371 / far); this.earth.lookAt(0, 0, 0); this.earth.rotateY(-Math.PI / 2);
     this.sunMesh.position.copy(s).multiplyScalar(D); this.sunMesh.scale.setScalar(D * 0.00465 * 9); this.sunMesh.lookAt(0, 0, 0); this.moved = true;
   }
@@ -198,7 +211,7 @@ export class Walk {
 
   /* ---------- moving ---------- */
   private moved = true;
-  look(dx: number, dy: number) { this.yaw -= dx * this.cam.fov / this.h; this.pitch = clamp(this.pitch + dy * this.cam.fov / this.h, -85, 60); this.moved = true; }
+  look(dx: number, dy: number) { this.yaw -= dx * this.cam.fov / this.h; this.pitch = clamp(this.pitch + dy * this.cam.fov / this.h, -85, 85); this.moved = true; }
   rise(f: number) { this.pos.alt = clamp(this.pos.alt * f, this.minAlt, this.maxAlt); this.moved = true; }
   setStick(x: number, y: number) { this.stick.set(x, y); }
   release() { this.held.clear(); this.stick.set(0, 0); }
@@ -237,7 +250,7 @@ export class Walk {
     const f = new Vector3(Math.sin(a), 0, -Math.cos(a)).addScaledVector(up, 0).projectOnPlane(up).normalize(), d = f.clone().multiplyScalar(Math.cos(p)).addScaledVector(up, Math.sin(p));
     this.cam.up.copy(up); this.cam.lookAt(this.cam.position.clone().add(d));
     this.cam.near = Math.max(0.004, alt * 0.08); this.cam.far = 2500; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
-    (this.shared.uEye.value as Vector3).copy(this.cam.position); this.shared.uNear.value = alt * 1.5 + 0.2; this.shared.uFar.value = alt * 8 + 3;
+    (this.shared.uEye.value as Vector3).copy(this.cam.position);
     r.render(this.scene, this.cam);
   }
   placed(): Placed[] {

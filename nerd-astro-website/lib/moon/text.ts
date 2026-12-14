@@ -40,7 +40,7 @@ const en = {
   sites: { title: 'Everything that has landed or crashed', lead: 'All missions whose place is known, from 1959 until today.', all: 'All', soft: 'Landed safely', people: 'With people', lost: 'Crashed or impacted', show: 'Show', mission: 'Mission', date: 'Date (UTC)', result: 'Result', place: 'Where', archive: 'Launch', note: 'Not listed: spacecraft whose place is unknown, rocket stages and discarded ascent stages. Source: NASA NSSDCA, list of 13 August 2025. No landing has been attempted since, according to our launch archive.' },
   about: {
     title: 'What is measured and what is not', items: [
-      ['The surface', 'Colours come from more than a hundred thousand pictures of the Lunar Reconnaissance Orbiter, heights from its laser altimeter. The globe has one height every 7.6 km and finer slopes of about 1.3 km. The walks use 30 to 1900 m, depending on the place.'],
+      ['The surface', 'Colours come from the wide-angle camera of NASA’s Lunar Reconnaissance Orbiter, heights from its laser altimeter. The globe has one height every 7.6 km and finer slopes of about 1.3 km. The walks use one height every 60 to 1900 m, depending on the place.'],
       ['The light', 'The Sun stands where it really stands at the chosen moment. Mountains cast shadows computed from the same heights. The night side is brightened a little so that you can see earthshine.'],
       ['The positions', 'Computed in your browser and compared with NASA JPL Horizons and the US Naval Observatory: distance within 51 km, phases within 1.4 minutes, rising and setting within half a minute at sea level.'],
       ['What we do not know', 'Ages are given only where a published catalogue has them. Depths of craters are our own measurement and may differ from the literature by a few hundred metres.'],
@@ -64,7 +64,7 @@ const pl: MoonText = {
   side: { now: 'Teraz', walks: 'Trasy', info: 'Miejsce' },
   phases: ['Nów', 'Przybywający sierp', 'Pierwsza kwadra', 'Przybywający garb', 'Pełnia', 'Ubywający garb', 'Ostatnia kwadra', 'Ubywający sierp'],
   now: {
-    lit: '{n}% tarczy w świetle', age: '{n} dnia po nowiu', dist: 'Odległość', distTopo: 'od Twojego miejsca', distGeo: 'od środka Ziemi', size: 'Rozmiar na niebie', bigger: 'o {n}% większy niż średnio', smaller: 'o {n}% mniejszy niż średnio', average: 'średni rozmiar',
+    lit: '{n}% tarczy w świetle', age: '{n}. dzień po nowiu', dist: 'Odległość', distTopo: 'od Twojego miejsca', distGeo: 'od środka Ziemi', size: 'Rozmiar na niebie', bigger: 'o {n}% większy niż średnio', smaller: 'o {n}% mniejszy niż średnio', average: 'średni rozmiar',
     lib: 'Libracja', libText: { e: 'wschodni brzeg odwrócony ku nam', w: 'zachodni brzeg odwrócony ku nam', n: 'północ odwrócona ku nam', s: 'południe odwrócone ku nam' }, libNone: 'prawie na wprost', alt: 'Na Twoim niebie', up: '{a}° nad horyzontem, {d}', down: 'pod horyzontem', rise: 'Wschód', set: 'Zachód', none: 'nie w ciągu 3 dni', next: 'Następne fazy', apsis: { near: 'Najbliżej Ziemi', far: 'Najdalej od Ziemi' },
     place: 'Podaj swoje miejsce, a zobaczysz, kiedy Księżyc wschodzi i jak wysoko stoi.', zone: 'Godziny w strefie czasowej Twojego urządzenia ({z}).', events: 'Wszystkie wydarzenia',
   },
@@ -89,7 +89,7 @@ const pl: MoonText = {
   sites: { title: 'Wszystko, co wylądowało lub się rozbiło', lead: 'Wszystkie misje o znanym miejscu, od 1959 roku do dziś.', all: 'Wszystkie', soft: 'Udane lądowania', people: 'Z ludźmi', lost: 'Rozbicia i uderzenia', show: 'Pokaż', mission: 'Misja', date: 'Data (UTC)', result: 'Wynik', place: 'Gdzie', archive: 'Start', note: 'Nie ma tu sond o nieznanym miejscu upadku, stopni rakiet i odrzuconych stopni powrotnych. Źródło: NASA NSSDCA, lista z 13 sierpnia 2025. Według naszego archiwum startów od tego czasu nikt nie próbował lądować.' },
   about: {
     title: 'Co jest zmierzone, a co nie', items: [
-      ['Powierzchnia', 'Kolory pochodzą z ponad stu tysięcy zdjęć sondy Lunar Reconnaissance Orbiter, a wysokości z jej laserowego wysokościomierza. Globus ma jedną wysokość co 7,6 km i dokładniejsze nachylenia co około 1,3 km. Spacery korzystają z danych co 30 do 1900 m, zależnie od miejsca.'],
+      ['Powierzchnia', 'Kolory pochodzą z szerokokątnej kamery sondy NASA Lunar Reconnaissance Orbiter, a wysokości z jej laserowego wysokościomierza. Globus ma jedną wysokość co 7,6 km i dokładniejsze nachylenia co około 1,3 km. Spacery mają jedną wysokość co 60 do 1900 m, zależnie od miejsca.'],
       ['Światło', 'Słońce stoi tam, gdzie naprawdę jest w wybranej chwili. Góry rzucają cienie policzone z tych samych wysokości. Nocna strona jest lekko rozjaśniona, żeby było widać światło popielate.'],
       ['Położenia', 'Liczone w Twojej przeglądarce i porównane z NASA JPL Horizons oraz US Naval Observatory: odległość z różnicą do 51 km, fazy do 1,4 minuty, wschody i zachody do pół minuty na poziomie morza.'],
       ['Czego nie wiemy', 'Wiek podajemy tylko tam, gdzie jest w opublikowanym katalogu. Głębokości kraterów to nasz własny pomiar, który może się różnić od literatury o kilkaset metrów.'],
@@ -137,7 +137,7 @@ const de: MoonText = {
   sites: { title: 'Alles, was gelandet oder zerschellt ist', lead: 'Alle Missionen mit bekanntem Ort, von 1959 bis heute.', all: 'Alle', soft: 'Sicher gelandet', people: 'Mit Menschen', lost: 'Zerschellt oder eingeschlagen', show: 'Zeigen', mission: 'Mission', date: 'Datum (UTC)', result: 'Ergebnis', place: 'Wo', archive: 'Start', note: 'Nicht aufgeführt: Sonden mit unbekanntem Ort, Raketenstufen und abgeworfene Aufstiegsstufen. Quelle: NASA NSSDCA, Liste vom 13. August 2025. Laut unserem Startarchiv gab es seither keinen Landeversuch.' },
   about: {
     title: 'Was gemessen ist und was nicht', items: [
-      ['Die Oberfläche', 'Die Farben stammen aus mehr als hunderttausend Bildern des Lunar Reconnaissance Orbiter, die Höhen von seinem Laser-Höhenmesser. Der Globus hat alle 7,6 km einen Höhenwert und feinere Neigungen von etwa 1,3 km. Die Spaziergänge nutzen je nach Ort 30 bis 1900 m.'],
+      ['Die Oberfläche', 'Die Farben stammen von der Weitwinkelkamera der NASA-Sonde Lunar Reconnaissance Orbiter, die Höhen von ihrem Laser-Höhenmesser. Der Globus hat alle 7,6 km einen Höhenwert und feinere Neigungen von etwa 1,3 km. Die Spaziergänge haben je nach Ort alle 60 bis 1900 m einen Höhenwert.'],
       ['Das Licht', 'Die Sonne steht dort, wo sie im gewählten Moment wirklich steht. Berge werfen Schatten, die aus denselben Höhen berechnet sind. Die Nachtseite ist leicht aufgehellt, damit der Erdschein zu sehen ist.'],
       ['Die Positionen', 'In deinem Browser berechnet und mit NASA JPL Horizons und dem US Naval Observatory verglichen: Entfernung auf 51 km, Phasen auf 1,4 Minuten, Auf- und Untergang auf eine halbe Minute genau, bezogen auf Meereshöhe.'],
       ['Was wir nicht wissen', 'Ein Alter steht nur dort, wo ein veröffentlichter Katalog es angibt. Die Kratertiefen sind eigene Messungen und können um einige hundert Meter von der Literatur abweichen.'],

@@ -196,7 +196,7 @@ export class MoonScene {
     for (const t of seen) if (t.state === 'none' && running < 3) { running++; this.loadTile(t); }
     for (const t of this.tiles) if (t.state === 'busy' && !seen.includes(t) && now - t.used > 1500) t.ctl?.abort();
     const ready = this.tiles.filter((t) => t.state === 'ready').sort((a, b) => a.used - b.used);
-    while (ready.length > limit) { const t = ready.shift()!; if (t.used === now) break; t.tex.forEach((x) => x.dispose()); t.tex = []; t.state = 'none'; t.mat.uniforms.uMix.value = 0; this.dirty = true; }
+    while (ready.length > limit) { const t = ready.shift()!; if (t.used === now) break; t.tex.forEach((x) => x.dispose()); t.tex = []; t.state = 'none'; t.mat.uniforms.uMix.value = 0; t.mat.uniforms.uTileColor.value = t.mat.uniforms.uTileEast.value = t.mat.uniforms.uTileNorth.value = null; this.dirty = true; }
   }
   private async loadTile(t: Tile) {
     t.state = 'busy'; t.ctl = new AbortController(); this.count(1);
@@ -269,6 +269,9 @@ export class MoonScene {
     this.cam.lookAt(target);
     const alt = pos.length() - 1; this.cam.near = Math.max(0.0008, alt * 0.12); this.cam.far = alt + 3; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
     (this.shared.uEye.value as Vector3).copy(pos);
+    // close to the ground the eye gets used to a low Sun
+    const low = clamp(1 - up.dot(this.shared.uSun.value as Vector3) / 0.5, 0, 1), near = clamp((1.2 - v.range) / 0.8, 0, 1);
+    this.shared.uGain.value = 1.55 * (1 + 1.1 * low * near);
   }
   private tick = (now: number) => {
     if (this.dead) return;
