@@ -194,7 +194,8 @@ export class SkyEngine {
   }
   /** Move to an object and stay on it. */
   goTo(t: Target, fov?: number) { this.sel = t; const at = () => { const u = this.dirOf(t); return u ? this.toH(u) : this.centre; }; this.follow = false; this.go(at, clamp(fov ?? this.fov, 0.02, 130), () => { this.follow = t.kind !== 'con' || !this.eq; this.emit(true); }); }
-  select(t: Target | null) { this.sel = t; if (!t) this.follow = false; this.draw(); }
+  select(t: Target | null) { if (!t || !this.sel || keyOf(t) !== keyOf(this.sel)) this.follow = false; this.sel = t; this.draw(); this.emit(true); }
+  unfollow() { this.follow = false; this.emit(true); this.draw(); }
   zoom(k: number, x = this.w / 2, y = this.h / 2) {
     const f = clamp(this.fov * k, 0.02, 130), a = this.ray(x, y); this.fly = null; this.fov = f;
     if (!this.follow && !this.compass && (x !== this.w / 2 || y !== this.h / 2)) { const b = this.ray(x, y); this.shift(a, b); }
@@ -217,14 +218,15 @@ export class SkyEngine {
   private setMatrix() { const f = this.centre, up = this.compass && this.look ? this.look.up : this.upH(); let r = cross(f, up); if (Math.hypot(...r) < 1e-4) r = cross(f, sph(-this.az + 180, 0)); r = norm(r); this.viewM = [...r, ...cross(r, f), ...f]; }
 
   /* ---------- frame */
-  resize(w: number, h: number, px: number) { this.w = Math.max(1, w); this.h = Math.max(1, h); this.px = px; for (const c of [this.cv, this.over]) { c.width = Math.round(this.w * px); c.height = Math.round(this.h * px); } this.render(); }
+  resize(w: number, h: number, want: number) { const px = Math.min(want, this.maxPx); this.w = Math.max(1, w); this.h = Math.max(1, h); this.px = px; for (const c of [this.cv, this.over]) { c.width = Math.round(this.w * px); c.height = Math.round(this.h * px); } this.render(); }
   draw() { this.dirty = true; this.kick(); }
   private kick() { if (!this.raf && !this.dead) this.raf = requestAnimationFrame(this.tick); }
   private emit(now = false) { const t = performance.now(); if (!now && t - this.snapAt < 120) return; this.snapAt = t; const c = this.centre, [l, b] = lonlat(c);
     this.snap = { ms: this.f.ms, rate: this.live ? 1 : this.rate, live: this.live, fov: this.fov, az: (360 - l) % 360, alt: b, lim: this.lim, follow: this.follow, compass: this.compass, sunAlt: altaz(this.f, this.solar.get('Sun')!.dir, false).alt, pending: this.pending }; this.subs.forEach((f) => f()); }
   private tick = (t: number) => {
     this.raf = 0; if (this.dead || document.hidden) return;
-    const dt = Math.min(50, t - this.last); this.last = t; let more = false;
+    const gap = t - this.last, dt = Math.min(50, gap); this.last = t; let more = false;
+    if (this.busy && gap < 250) { this.slow = this.slow * 0.94 + gap * 0.06; if (this.slow > 30 && this.px > 1 && ++this.slowN > 25) { this.slowN = 0; this.slow = 16; this.px = Math.max(1, this.px * 0.7); this.maxPx = this.px; this.resize(this.w, this.h, this.px); } }
     if (Math.hypot(this.spin.x, this.spin.y) > 0.02) { const s = this.spin; this.setMatrix(); this.shift(this.ray(this.w / 2, this.h / 2), this.ray(this.w / 2 + s.x * dt, this.h / 2 + s.y * dt)); const k = Math.exp(-dt / 260); s.x *= k; s.y *= k; more = this.dirty = true; }
     if (this.fly) more = this.dirty = true;
     if (this.rate !== 0 || this.live) {                              // the sky moves: redraw as often as a movement of a third of a pixel needs
@@ -232,8 +234,9 @@ export class SkyEngine {
       if (wait < 17) { more = this.dirty = true; } else { clearTimeout(this.timer); this.timer = setTimeout(() => this.draw(), wait); }
     }
     if (this.dirty) { this.dirty = false; const a = performance.now(); this.render(); this.stats.ms = this.stats.ms * 0.9 + (performance.now() - a) * 0.1; this.stats.frames++; }
-    if (more) this.kick();
+    this.busy = more; if (more) this.kick();
   };
+  private busy = false; private slow = 16; private slowN = 0; private maxPx = 9;          // a weak graphics chip gets a coarser picture instead of a jerky one
   private timer: ReturnType<typeof setTimeout> | undefined;
   wake = () => { if (!document.hidden) this.draw(); };
 

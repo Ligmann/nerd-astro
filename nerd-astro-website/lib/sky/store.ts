@@ -56,3 +56,10 @@ export function fieldsOf(k: Kit, label: { bino: string; finder: string }): Field
   if (k.show === 'cam' && o && c && s) return [{ shape: 'rect', w: o.w, h: o.h, rot: k.rot, nx: k.nx, ny: k.ny, overlap: k.overlap, label: `${s.name} · ${c.name}` }];
   return [];
 }
+/** Copy of lists, notes and equipment for a file. The place is left out on purpose. */
+export const exportText = () => { const { lists, kit, bortle, land } = getSaved(); return JSON.stringify({ app: 'SkyNightStar', v: 1, saved: new Date().toISOString(), lists, kit, bortle, land }, null, 1); };
+/** Adds the lists and equipment of a file to what is here; the same list (id) is replaced. Returns the number of lists, or -1 for a foreign file. */
+export function importText(s: string): number {
+  try { const x = JSON.parse(s) as Record<string, unknown>; if (x.app !== 'SkyNightStar') return -1; const c = clean(x), n = getSaved(), join = <T extends { id: string }>(a: T[], b: T[]) => [...a.filter((p) => !b.some((q) => q.id === p.id)), ...b];
+    save({ lists: join(n.lists, c.lists), kit: { ...n.kit, scopes: join(n.kit.scopes, c.kit.scopes), eyes: join(n.kit.eyes, c.kit.eyes), cams: join(n.kit.cams, c.kit.cams) } }); return c.lists.length; } catch { return -1; }
+}
