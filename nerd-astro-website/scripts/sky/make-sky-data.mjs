@@ -141,14 +141,17 @@ put('core-v1.bin', gz({ names: named, faint, bf: bright.map((s) => (s.bayer || s
 console.log('line points without a star:', far, 'constellations', Object.keys(con).length);
 
 /* ------------------------------------------------------------------ deep sky (OpenNGC) */
-const ngc = [...table(readFileSync(src('ongc.csv'), 'utf8'), ';'), ...table(readFileSync(src('ongc_add.csv'), 'utf8'), ';')].filter((x) => x.RA && !['Dup', 'NonEx'].includes(x.Type));
+const raw = [...table(readFileSync(src('ongc.csv'), 'utf8'), ';'), ...table(readFileSync(src('ongc_add.csv'), 'utf8'), ';')];
+const dup = new Map();                    // second catalogue numbers of the same object: found by search
+for (const x of raw) if (x.Type === 'Dup') { const to = x.NGC ? `NGC${x.NGC}` : x.IC ? `IC${x.IC}` : x.M ? `M${x.M}` : ''; if (to) dup.set(to, [...(dup.get(to) ?? []), x.Name.replace(/^(NGC|IC)0*/, '$1 ')]); }
+const ngc = raw.filter((x) => x.RA && !['Dup', 'NonEx'].includes(x.Type));
 const hms = (s, k) => { const n = s.startsWith('-'), [a, b, c] = s.replace(/^[+-]/, '').split(':').map(Number); return (n ? -1 : 1) * (a + b / 60 + c / 3600) * k; };
 const f1 = (x, d = 1) => (x === '' || x === undefined ? null : +(+x).toFixed(d));
 const dso = ngc.map((x) => {
   const id = x.Name.replace(/^(NGC|IC|Mel|Cl|UGC|PGC|ESO|HCG|B|H|M|C|MWSC)0*(\d)/, '$1 $2').replace(/ (NED|NOTES)/, ' $1').replace(/^Cl /, 'Cr ');
   const alt = [...x.Identifiers.matchAll(/\b(SH 2-\d+|LBN \d+|UGC \d+|PGC \d+|Mel \d+|Cr \d+)\b/g)].map((m) => m[1].replace('SH 2', 'Sh2')).filter((s) => !/^PGC/.test(s)).map((s) => s.replace(/ 0+/, ' '));
   const c = (x.Identifiers.match(/\bC (\d{3})\b/) ?? x.Name.match(/^C(\d{3})$/))?.[1];
-  return { id, t: x.Type, ra: +hms(x.RA, 15).toFixed(4), de: +hms(x.Dec, 1).toFixed(4), a: f1(x.MajAx, 2), b: f1(x.MinAx, 2), pa: f1(x.PosAng, 0), v: f1(x['V-Mag'], 2), bm: f1(x['B-Mag'], 2), sb: f1(x.SurfBr, 1), m: x.M ? +x.M : 0, c: c ? +c : 0, n: x['Common names'].replace(/\bthe /g, ''), alt: [...new Set(alt)].join(','), z: f1(x.Redshift, 5), px: f1(x.Pax, 3) };
+  return { id, t: x.Type, ra: +hms(x.RA, 15).toFixed(4), de: +hms(x.Dec, 1).toFixed(4), a: f1(x.MajAx, 2), b: f1(x.MinAx, 2), pa: f1(x.PosAng, 0), v: f1(x['V-Mag'], 2), bm: f1(x['B-Mag'], 2), sb: f1(x.SurfBr, 1), m: x.M ? +x.M : 0, c: c ? +c : 0, n: x['Common names'].replace(/\bthe /g, ''), alt: [...new Set([...alt, ...(dup.get(x.Name) ?? [])])].join(','), z: f1(x.Redshift, 5), px: f1(x.Pax, 3) };
 }).sort((p, q) => (p.v ?? p.bm ?? 99) - (q.v ?? q.bm ?? 99));
 const cols = (L) => Object.fromEntries(Object.keys(L[0]).map((k) => [k, ['id', 't', 'n', 'alt'].includes(k) ? L.map((o) => o[k]).join('\n') : L.map((o) => o[k])]));
 const star = new Set(['*', '**', '*Ass', 'Other']);
