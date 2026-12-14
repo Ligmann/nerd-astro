@@ -5,9 +5,11 @@ import type { Text } from '@/lib/trajectory/text';
 import type { Lang } from '@/lib/site';
 
 const H = 36e5, D = 24 * H;
+/** The only texts the player needs, so other pages can bring their own. */
+export type Words = Pick<Text, 'time' | 'unit'>;
 /** Speeds in flight time per second of watching. */
 export const SPEEDS = [H, 6 * H, D, 5 * D, 15 * D, 30 * D, 91 * D, 182 * D, 365 * D, 730 * D];
-export function speedName(t: Text, s: number): string {
+export function speedName(t: Words, s: number): string {
   const u = t.unit, [n, one, many] = s < D ? [s / H, u.h, u.hs] : s < 30 * D ? [s / D, u.d, u.ds] : s < 365 * D ? [Math.round(s / (30.3 * D)), u.mo, u.mos] : [s / (365 * D), u.y, u.ys];
   return t.time.per(n === 1 ? `1 ${one}` : `${n} ${many}`);
 }
@@ -18,7 +20,7 @@ const I = {
 const Icon = ({ k }: { k: keyof typeof I }) => <svg viewBox="0 0 24 24" aria-hidden="true">{I[k]}</svg>;
 
 export interface PlayerProps {
-  lang: Lang; t: Text; time: number; range: [number, number]; dir: -1 | 0 | 1; speed: number; live: boolean; film: boolean;
+  lang: Lang; t: Words; time: number; range: [number, number]; dir: -1 | 0 | 1; speed: number; live: boolean; film: boolean;
   ticks: { t: number; plan?: boolean }[]; caption: string; big?: boolean;
   play: (dir: -1 | 0 | 1) => void; seek: (t: number) => void; step: (n: number) => void; jump: (n: -1 | 1) => void; setSpeed: (s: number) => void; now: () => void; startFilm: () => void;
 }
