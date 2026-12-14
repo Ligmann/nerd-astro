@@ -9,6 +9,7 @@ import PluginIcon from './PluginIcon';
 import NightMode from './NightMode';
 import ThemeToggle from './ThemeToggle';
 import { PLUGINS } from '@/lib/plugins';
+import { SPACE_ICONS, SPACE_LABEL, SPACE_MENU, spaceAt } from '@/lib/space-menu';
 
 /** Top bar: transparent over the hero, frosted after scrolling; burger menu on small screens. */
 export default function Nav({ lang }: { lang: Lang }) {
@@ -35,9 +36,8 @@ export default function Nav({ lang }: { lang: Lang }) {
   const rest = pathname.replace(base, '').replace(/^\/(en|pl|de)(?=\/|$)/, '') || '/';
   const home = `/${lang}/`;
   const onPlugins = rest.startsWith('/plugins');
+  const space = spaceAt(rest);
   const links = [
-    { href: `/${lang}/launches/`, label: t.launches },
-    { href: `/${lang}/orbit/`, label: t.orbit },
     { href: `/${lang}/map/`, label: t.map },
     { href: `${home}#install`, label: t.install },
     { href: `${home}#contribute`, label: t.contribute },
@@ -62,6 +62,19 @@ export default function Nav({ lang }: { lang: Lang }) {
                       aria-current={rest === `/plugins/${p.slug}/` ? 'page' : undefined}>
                   <span className="dd__icon"><PluginIcon kind={p.icon} /></span>
                   <span><b>{p.name}</b><small>{p.tagline[lang]}</small></span>
+                </Link>
+              ))}
+            </div>
+          </div>
+          <div className="dd">
+            <Link href={`/${lang}${SPACE_MENU[0].path}`} className="dd__top" aria-current={space ? 'page' : undefined}>
+              {SPACE_LABEL[lang]} <span className="dd__chev" aria-hidden="true" />
+            </Link>
+            <div className="dd__panel">
+              {SPACE_MENU.map((p) => (
+                <Link key={p.path} href={`/${lang}${p.path}`} prefetch={false} className="dd__item" style={{ ['--accent' as string]: p.accent }} aria-current={space === p ? 'page' : undefined}>
+                  <span className="dd__icon"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SPACE_ICONS[p.icon]} /></svg></span>
+                  <span><b>{p.name[lang]}</b><small>{p.text[lang]}</small></span>
                 </Link>
               ))}
             </div>

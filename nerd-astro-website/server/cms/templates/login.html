@@ -7,6 +7,7 @@
   <p class="warn">Hasło nie jest jeszcze ustawione, więc nikt nie może się zalogować.</p>
   {% else %}
   <form method="post" action="{{ url_for('login') }}">
+    <input class="away" name="login" autocomplete="username" value="miejscowki" tabindex="-1" aria-hidden="true" readonly>
     <label for="haslo">Hasło</label>
     <input id="haslo" name="haslo" type="password" autocomplete="current-password" maxlength="200" required autofocus>
     {% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
