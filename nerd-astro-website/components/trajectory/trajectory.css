@@ -7,6 +7,8 @@
 html[data-theme="dark"] .tj { --tj-bg: #070a10; --tj-grid: #141a24; --tj-ink: #e6edf3; --tj-muted: #9aa4af; --tj-orbit: #343d4a; --tj-craft: #a9c7e8; --tj-star: #dfe8f5;
   --tj-s0: #4595ee; --tj-s1: #e86a28; --tj-s2: #12ab8e; --tj-s3: #c88906; --tj-s4: #e0629a; --tj-s5: #2cab45;
   --tj-sun: #ffc74d; --tj-mercury: #a89d92; --tj-venus: #e6b75c; --tj-earth: #4b96f3; --tj-mars: #e0684a; --tj-jupiter: #d3a275; --tj-saturn: #dcbb70; --tj-uranus: #67c3cf; --tj-neptune: #6584ee; --tj-pluto: #b49b88; --tj-moon: #a4abb3; --tj-small: #a38f7a; }
+/* red light mode shows only the red part of a colour: here the paths differ in brightness */
+html[data-night="1"] .tj { --tj-s0: #ffd9d9; --tj-s1: #c88080; --tj-s2: #e89a9a; --tj-s3: #a86464; --tj-s4: #f4baba; --tj-s5: #b87272; --tj-craft: #d89a9a; --tj-earth: #d08a8a; --tj-uranus: #b88a8a; --tj-neptune: #a87878; --tj-orbit: #4c3838; }
 .tj-c0 { --c: var(--tj-s0); } .tj-c1 { --c: var(--tj-s1); } .tj-c2 { --c: var(--tj-s2); } .tj-c3 { --c: var(--tj-s3); } .tj-c4 { --c: var(--tj-s4); } .tj-c5 { --c: var(--tj-s5); }
 .tj button, .tj select, .tj input { font: inherit; color: inherit; }
 .tj button { border: 0; background: none; cursor: pointer; padding: 0; }

@@ -1,96 +1,36 @@
-// The drawing of the solar system page: one canvas, no library. Draws only when something changes or the clock runs.
+// The map of the space probes: the drawing engine (engine.ts) with paths, crafts and close-ups.
 // Views: 'sun' (around the Sun, squeezed or true distances), 'earth' (Earth, Moon, L1 and L2, true scale) and close-ups of a planet or the Moon with real orbits.
-import { AU, between, seek, type Elements, type Path, type Vec } from './path.mjs';
-import { PLANETS, RADIUS, bodyAt, flying, isHost, known, legAt, onGround, orbitAt, orbitDay, pathOf, tdb, utc, whereIs, yearOf, type Center, type Host, type Mission, type Orbit, type World } from './data';
-import { onOrbit } from './path.mjs';
+import { Space, type Add, type Pick, type SpaceState } from './engine';
+import { AU, between, onOrbit, seek, type Elements, type Path, type Vec } from './path.mjs';
+import { RADIUS, bodyAt, flying, isHost, legAt, onGround, orbitAt, orbitDay, pathOf, tdb, whereIs, type Center, type Host, type Mission, type Orbit, type World } from './data';
 
+export type { Pick } from './engine';
 export type View = 'sun' | 'earth' | Host;
 export type Frame = 'stars' | 'sun' | 'moon';
-export interface Pick { kind: 'craft' | 'body'; id: string }
-export interface SceneState {
-  view: View; squeezed: boolean; frame: Frame; sel: string[]; follow: boolean; /** the craft to follow */ lead?: string; t: number; hover: string | null; /** the film of the whole history: the camera widens as the probes get farther */ film?: boolean;
-  /** names in the language of the page */
-  name: (body: string) => string; au: string; toSun: string; day: (ms: number) => string;
+export interface SceneState extends SpaceState {
+  view: View; frame: Frame; sel: string[]; /** the craft to follow */ lead?: string; toSun: string;
+  /** the film of the whole history: the camera widens as the probes get farther */ film?: boolean;
 }
 interface Line { id: string; calc: boolean; t: Float64Array; p: Float32Array; a: number; b: number }
-interface Hit { x: number; y: number; r: number; pick: Pick }
-interface Box { x: number; y: number; w: number; h: number }
+const DAY = 864e5, R = Math.PI / 180;
 
-export const GAMMA = 0.32;
-const DAY = 864e5, R = Math.PI / 180, SIZE: Record<string, number> = { sun: 9, mercury: 3.4, venus: 4.8, earth: 5.2, mars: 4.2, jupiter: 9, saturn: 7.4, uranus: 6, neptune: 6, pluto: 2.6, moon: 4 };
-const RINGS = [0.5, 1, 2, 5, 10, 20, 50, 100, 200];
-const INK = ['bg', 'grid', 'ink', 'muted', 'orbit', 'craft', 's0', 's1', 's2', 's3', 's4', 's5', 'sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'moon', 'small', 'star'] as const;
-
-export class Scene {
-  s: SceneState;
-  onTime: (t: number, ended: boolean) => void = () => {};
-  onPick: (p: Pick | null) => void = () => {};
-  onHover: (id: string | null) => void = () => {};
-  onFollowEnd: () => void = () => {};
-  /** speed in ms of flight time per second; 0 = standing still */
-  speed = 0; range: [number, number] = [0, 0]; live = false; still = false;
-  private x: CanvasRenderingContext2D; private w = 0; private h = 0; private dpr = 1;
-  private cam = { x: 0, y: 0, z: 100, yaw: -0.5, pitch: 0.95 }; private goal: { x: number; y: number; z: number; pitch: number; from: { x: number; y: number; z: number; pitch: number }; at: number } | null = null;
-  private g = GAMMA; private gTo = GAMMA; private lines: Line[] = []; private built = ''; private ink: Record<string, string> = {};
-  private hits: Hit[] = []; private boxes: Box[] = []; private dirty = true; private raf = 0; private last = 0; private told = 0; private fitted = false; private auto = true;
-  private orbits = new Map<string, { at: number; p: Float64Array }>(); private gone = false; private ro: ResizeObserver; private mo: MutationObserver; private stars: number[] = [];
-  /** corners covered by buttons: no names there */ taken: Box[] = [];
-  private o: Vec = [0, 0, 0]; private q: [number, number] = [0, 0];
-
-  constructor(private c: HTMLCanvasElement, private world: World, state: SceneState) {
-    this.s = state; this.x = c.getContext('2d')!;
-    if (!state.squeezed) this.g = this.gTo = 1;
-    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 170; i++) this.stars.push(rnd(), rnd(), rnd());
-    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(c);
-    this.mo = new MutationObserver(() => { this.colours(); this.dirty = true; }); this.mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    this.colours(); this.resize(); this.pointers();
-    this.raf = requestAnimationFrame(this.loop);
-  }
-  destroy() { this.gone = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.mo.disconnect(); this.off.forEach((f) => f()); }
-  private colours() { const s = getComputedStyle(this.c); for (const k of INK) this.ink[k] = s.getPropertyValue(`--tj-${k}`).trim() || '#888'; }
-  private resize() {
-    const b = this.c.getBoundingClientRect(); if (!b.width || !b.height) return;
-    this.dpr = Math.min(2, window.devicePixelRatio || 1); this.w = b.width; this.h = b.height;
-    this.c.width = Math.round(b.width * this.dpr); this.c.height = Math.round(b.height * this.dpr); this.dirty = true;
-    if (!this.fitted || this.auto) { this.fitted = true; this.fit(false); }
-  }
-
-  /* ---------- changes from outside ---------- */
-  set(next: Partial<SceneState>, refit?: boolean) {
-    const o = this.s, n = { ...o, ...next }; this.s = n; this.dirty = true;
-    if (n.squeezed !== o.squeezed) { this.gTo = n.squeezed ? GAMMA : 1; if (this.still) this.g = this.gTo; refit = true; }
-    if (n.view !== o.view || n.frame !== o.frame) { refit = true; if (n.view !== o.view) { this.built = ''; this.goal = null; this.fit(false); return; } }
-    if (refit ?? n.sel.join() !== o.sel.join()) this.fit(true);
-  }
-  refresh() { this.built = ''; this.dirty = true; }
-  private get center(): Center { return this.s.view === 'sun' || this.s.view === 'earth' ? this.s.view : 'sun'; }
+export class Scene extends Space<SceneState> {
+  private lines: Line[] = []; private built = '';
+  constructor(c: HTMLCanvasElement, private world: World, state: SceneState) { super(c, world, state); this.start(); }
+  refresh() { this.built = ''; super.refresh(); }
+  protected moved(o: SceneState, n: SceneState) { return n.frame !== o.frame || n.sel.join() !== o.sel.join(); }
   /** km around the Sun or the Earth -> units of the drawing */
-  private unit(p: Vec, t: number, out: Vec) {
-    if (this.s.view === 'sun') { const r = Math.hypot(p[0], p[1], p[2]) / AU, f = r > 1e-9 ? Math.pow(r, this.g - 1) / AU : 0; out[0] = p[0] * f; out[1] = p[1] * f; out[2] = p[2] * f; return out; }
+  protected unit(p: Vec, t: number, out: Vec): Vec {
+    if (this.s.view === 'sun') return super.unit(p, t, out);
     if (this.s.view === 'earth' && this.s.frame !== 'stars') {
       const b = bodyAt(this.world, this.s.frame === 'sun' ? 'sun' : 'moon', t, 'earth', this.o), a = Math.PI - Math.atan2(b[1], b[0]) - this.cam.yaw * (this.s.frame === 'sun' ? 1 : 1), c = Math.cos(a), s = Math.sin(a), x = p[0], y = p[1];
       out[0] = (x * c - y * s) / 1e5; out[1] = (x * s + y * c) / 1e5; out[2] = p[2] / 1e5; return out;
     }
     const k = this.s.view === 'earth' ? 1e5 : 1e4; out[0] = p[0] / k; out[1] = p[1] / k; out[2] = p[2] / k; return out;
   }
-  private turn(x: number, y: number, z: number): [number, number] {
-    const c = Math.cos(this.cam.yaw), s = Math.sin(this.cam.yaw); this.q[0] = x * c - y * s; this.q[1] = -((x * s + y * c) * Math.sin(this.cam.pitch) + z * Math.cos(this.cam.pitch)); return this.q;
-  }
-  private screen(x: number, y: number, z: number): [number, number] { const q = this.turn(x, y, z); q[0] = (q[0] - this.cam.x) * this.cam.z + this.w / 2; q[1] = (q[1] - this.cam.y) * this.cam.z + this.h / 2; return q; }
-
-  /* ---------- camera ---------- */
-  private to(x: number, y: number, z: number, smooth: boolean, pitch = this.goal?.pitch ?? this.cam.pitch) {
-    if (!smooth || this.still) { Object.assign(this.cam, { x, y, z, pitch }); this.goal = null; } else this.goal = { x, y, z, pitch, from: { ...this.cam }, at: performance.now() };
-    this.dirty = true;
-  }
-  /** Shows everything that matters in this view: the chosen flights, or all of them. */
-  fit(smooth = true) {
-    if (!this.w) return;
-    this.auto = true;
-    const box = [Infinity, Infinity, -Infinity, -Infinity], g = this.g; this.g = this.gTo;
-    const add = (u: Vec, m = 0) => { const q = this.turn(u[0], u[1], u[2]); box[0] = Math.min(box[0], q[0] - m); box[1] = Math.min(box[1], q[1] - m); box[2] = Math.max(box[2], q[0] + m); box[3] = Math.max(box[3], q[1] + m); };
-    const ball = (r: number) => { for (let i = 0; i < 24; i++) add([r * Math.cos(i * 15 * R), r * Math.sin(i * 15 * R), 0]); };
+  /** What matters in this view: the chosen flights, or all of them. */
+  protected extent(add: Add) {
+    const ball = (r: number) => this.circle(add, r);
     const { view, sel, t } = this.s, min = tdb(t), u: Vec = [0, 0, 0];
     if (view === 'sun') {
       const sun = sel.map((id) => this.world.by.get(id)!).filter((m) => m && m.f.view !== 'earth');
@@ -119,79 +59,18 @@ export class Scene {
       const all = this.closeup().orbits.map((x) => x.orbit[1] * (1 + x.orbit[2]) / k).sort((a, b) => a - b);
       if (all.length) ball(Math.min(all[all.length - 1], Math.max(all[Math.floor(all.length * 0.6)] * 1.15, r * 5)));
     }
-    this.g = g;
-    const bw = Math.max(1e-6, box[2] - box[0]), bh = Math.max(1e-6, box[3] - box[1]), [l, rt, tp, bt] = this.w < 560 ? [22, 60, view === 'sun' ? 52 : 24, 40] : [46, 70, view === 'sun' ? 40 : 34, 40];   // buttons lie at the top and on the right
-    const z = Math.min((this.w - l - rt) / bw, (this.h - tp - bt) / bh);
-    this.to((box[0] + box[2]) / 2 + (rt - l) / 2 / z, (box[1] + box[3]) / 2 + (bt - tp) / 2 / z, z, smooth);
   }
-  get angle() { return this.cam.pitch; }
-  zoom(f: number, px = this.w / 2, py = this.h / 2, smooth = false) {
-    const c = this.goal && smooth ? this.goal : this.cam, z = Math.max(this.s.view === 'sun' ? 3 : 1e-3, Math.min(this.s.view === 'sun' ? 3e7 : 3e5, c.z * f));
-    const k = 1 / c.z - 1 / z; this.auto = false;
-    if (this.s.follow) { px = this.w / 2; py = this.h / 2; }
-    this.to(c.x + (px - this.w / 2) * k, c.y + (py - this.h / 2) * k, z, smooth);
-  }
-  pan(dx: number, dy: number) { this.auto = false; this.goal = null; if (this.s.follow) { this.s = { ...this.s, follow: false }; this.onFollowEnd(); } this.cam.x -= dx / this.cam.z; this.cam.y -= dy / this.cam.z; this.dirty = true; }
-  /** Turns and tilts around the middle of the picture. */
-  rotate(yaw: number, pitch: number) {
-    const c = this.cam, sp = Math.max(0.12, Math.sin(c.pitch)), y0 = -c.y / sp, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), X = c.x * cs + y0 * sn, Y = -c.x * sn + y0 * cs;
-    c.yaw += yaw; c.pitch = Math.max(0.12, Math.min(Math.PI / 2, c.pitch + pitch)); this.goal = null; this.auto = false;
-    const q = this.turn(X, Y, 0); c.x = q[0]; c.y = q[1]; if (this.s.view === 'earth') this.built = ''; this.dirty = true;
-  }
-  tilt() { const p = this.cam.pitch > 1.3 ? 0.6 : Math.PI / 2; const sp = Math.max(0.12, Math.sin(this.cam.pitch)); this.to(this.cam.x, this.cam.y * Math.sin(p) / sp, this.cam.z, true, p); }
-
-  /* ---------- pointer ---------- */
-  private off: (() => void)[] = [];
-  private pointers() {
-    const c = this.c, pts = new Map<number, { x: number; y: number }>(); let moved = 0, start = 0, right = false;
-    const on = <K extends keyof HTMLElementEventMap>(k: K, f: (e: HTMLElementEventMap[K]) => void, o?: AddEventListenerOptions) => { c.addEventListener(k, f, o); this.off.push(() => c.removeEventListener(k, f, o)); };
-    const at = (e: MouseEvent) => { const b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-    on('pointerdown', (e) => { c.setPointerCapture(e.pointerId); pts.set(e.pointerId, at(e)); if (pts.size === 1) { moved = 0; start = performance.now(); right = e.button === 2 || e.shiftKey; } });
-    on('pointermove', (e) => {
-      const p = pts.get(e.pointerId), n = at(e);
-      if (!p) { if (e.pointerType === 'mouse') this.hover(n.x, n.y); return; }
-      if (pts.size === 1) { const dx = n.x - p.x, dy = n.y - p.y; moved += Math.hypot(dx, dy); if (moved > 4) { if (right) this.rotate(dx * 0.006, dy * 0.005); else this.pan(dx, dy); } } else {
-        const o = [...pts.entries()].find(([id]) => id !== e.pointerId)![1], d0 = Math.hypot(p.x - o.x, p.y - o.y), d1 = Math.hypot(n.x - o.x, n.y - o.y), a = Math.atan2(n.y - o.y, n.x - o.x) - Math.atan2(p.y - o.y, p.x - o.x);
-        moved += 9; if (d0 > 10) this.zoom(d1 / d0, (n.x + o.x) / 2, (n.y + o.y) / 2);
-        if (!this.s.follow) { this.cam.x -= (n.x - p.x) / 2 / this.cam.z; this.cam.y -= (n.y - p.y) / 2 / this.cam.z; }
-        if (Math.abs(a) < 0.5) this.rotate(-a, 0);
-      }
-      pts.set(e.pointerId, n);
-    });
-    const up = (e: PointerEvent) => { const one = pts.size === 1; pts.delete(e.pointerId); if (one && moved <= 6 && performance.now() - start < 700 && e.type === 'pointerup') { const n = at(e); this.onPick(this.near(n.x, n.y, e.pointerType === 'mouse' ? 14 : 24)); } };
-    on('pointerup', up); on('pointercancel', up); on('pointerleave', () => { if (!pts.size) this.hover(-99, -99); }); on('contextmenu', (e) => e.preventDefault());
-    // the page itself must still scroll with the wheel: the map takes it only with ctrl/cmd (also a trackpad pinch), after a click, or in full screen
-    on('wheel', (e) => { if (!(e.ctrlKey || e.metaKey || document.fullscreenElement || document.activeElement === c)) return; e.preventDefault(); const n = at(e); this.zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016) * (e.deltaMode ? 16 : 1)), n.x, n.y); }, { passive: false });
-    on('dblclick', (e) => { const n = at(e); this.zoom(2, n.x, n.y, true); });
-  }
-  private near(x: number, y: number, reach: number): Pick | null { let best: Pick | null = null, d = Infinity; for (const h of this.hits) { const q = Math.hypot(h.x - x, h.y - y) - h.r; if (q < reach && q < d) { d = q; best = h.pick; } } return best; }
-  private hover(x: number, y: number) { const p = this.near(x, y, 10), id = p ? `${p.kind}:${p.id}` : null; this.c.style.cursor = p ? 'pointer' : ''; if (id !== this.s.hover) { this.s = { ...this.s, hover: id }; this.dirty = true; this.onHover(id); } }
-
-  /* ---------- clock ---------- */
-  private loop = (now: number) => {
-    if (this.gone) return;
-    const dt = Math.min(0.1, (now - this.last) / 1000 || 0); this.last = now;
-    if (this.speed) {
-      let t = this.s.t + this.speed * dt, ended = false;
-      if (this.speed > 0 && t >= this.range[1]) { t = this.range[1]; ended = true; } else if (this.speed < 0 && t <= this.range[0]) { t = this.range[0]; ended = true; }
-      this.s = { ...this.s, t }; if (ended) this.speed = 0;
-      if (ended || now - this.told > 90) { this.told = now; this.onTime(t, ended); }
-      this.dirty = true;
-    } else if (this.live && now - this.told > 1000) { this.told = now; this.s = { ...this.s, t: Date.now() }; this.onTime(this.s.t, false); this.dirty = true; }
-    if (this.g !== this.gTo) { const d = this.gTo - this.g; this.g = Math.abs(d) < 0.004 ? this.gTo : this.g + d * Math.min(1, dt * 7); this.dirty = true; this.built = ''; }
-    if (this.goal) {
-      const k = Math.min(1, (now - this.goal.at) / 620), e = k < 0.5 ? 4 * k ** 3 : 1 - Math.pow(-2 * k + 2, 3) / 2, f = this.goal.from;
-      this.cam.z = f.z * Math.pow(this.goal.z / f.z, e); const m = Math.abs(this.goal.z - f.z) < f.z * 1e-3 ? e : (1 / f.z - 1 / this.cam.z) / (1 / f.z - 1 / this.goal.z);
-      this.cam.x = f.x + (this.goal.x - f.x) * m; this.cam.y = f.y + (this.goal.y - f.y) * m; this.cam.pitch = f.pitch + (this.goal.pitch - f.pitch) * e;
-      if (k >= 1) this.goal = null; this.dirty = true;
-    }
+  protected tick(dt: number) {
     if (this.s.film && this.auto && this.s.view === 'sun' && this.w) {
       let r = 1.35; const t = this.s.t; for (const m of this.moving(t)) { const w = m.f.view === 'sun' || m.legs.length ? whereIs(this.world, m, t) : null; if (w?.center === 'sun') r = Math.max(r, Math.hypot(w.pos[0], w.pos[1], w.pos[2]) / AU * 1.15); }
       const z = (Math.min(this.w, this.h * 1.2) / 2 - 24) / Math.pow(r, this.g), k = Math.min(1, dt * 1.6); if (Math.abs(z / this.cam.z - 1) > 1e-3 || Math.hypot(this.cam.x, this.cam.y) * this.cam.z > 1) { this.goal = null; this.cam.z *= Math.pow(z / this.cam.z, k); this.cam.x *= 1 - k; this.cam.y *= 1 - k; this.dirty = true; }
     }
-    if (this.dirty && this.w) { this.dirty = false; this.draw(); }
-    this.raf = requestAnimationFrame(this.loop);
-  };
+  }
+  protected target(): Vec | null {
+    const m = this.world.by.get(this.s.lead ?? ''), w = m && whereIs(this.world, m, this.s.t);
+    return w && w.center === this.s.view ? this.unit(w.pos, tdb(this.s.t), [0, 0, 0]) : null;
+  }
+  protected paint() { const { view } = this.s; if (view === 'sun' || view === 'earth') { this.build(); if (view === 'sun') this.drawSun(); else this.drawEarth(); } else this.drawHost(view); }
 
   /* ---------- paths of the chosen flights ---------- */
   private build() {
@@ -231,27 +110,6 @@ export class Scene {
   }
 
   /* ---------- drawing ---------- */
-  private label(text: string, x: number, y: number, o: { color?: string; bold?: boolean; size?: number; gap?: number; must?: boolean; pill?: string } = {}) {
-    const c = this.x, size = o.size ?? 12; c.font = `${o.bold ? 600 : 500} ${size}px Geist, system-ui, sans-serif`;
-    const w = c.measureText(text).width + (o.pill ? c.measureText(o.pill).width + 16 : 0), gap = o.gap ?? 8;
-    const at = [[x + gap, y - size / 2], [x - gap - w, y - size / 2], [x - w / 2, y - gap - size], [x - w / 2, y + gap], [x + gap * 0.7, y - gap * 0.7 - size], [x + gap * 0.7, y + gap * 0.7], [x - gap * 0.7 - w, y - gap * 0.7 - size], [x - gap * 0.7 - w, y + gap * 0.7], [x - w / 2, y - gap - 2.1 * size], [x - w / 2, y + gap + 1.1 * size]];
-    for (let i = 0; i < at.length; i++) {
-      const [bx, by] = at[i];
-      const b = { x: bx - 2, y: by - 1, w: w + 4, h: size + 2 };
-      if (b.x < 2 || b.x + b.w > this.w - 2 || b.y < 2 || b.y + b.h > this.h - 2) continue;
-      if (this.boxes.some((k) => b.x < k.x + k.w && b.x + b.w > k.x && b.y < k.y + k.h && b.y + b.h > k.y)) continue;
-      if (i > 7) { c.strokeStyle = this.ink.muted; c.lineWidth = 1; c.beginPath(); c.moveTo(x, i === 8 ? y - gap + 3 : y + gap - 3); c.lineTo(x, i === 8 ? by + size : by); c.stroke(); }
-      this.boxes.push(b); c.textBaseline = 'top'; c.textAlign = 'left'; c.lineJoin = 'round'; c.strokeStyle = this.ink.bg; c.lineWidth = 3.5; c.strokeText(text, bx, by); c.fillStyle = o.color ?? this.ink.ink; c.fillText(text, bx, by);
-      if (o.pill) { const pw = c.measureText(o.pill).width + 10, px = bx + w - pw; c.fillStyle = this.ink.craft; c.beginPath(); c.roundRect(px, by - 2, pw, size + 4, 8); c.fill(); c.fillStyle = this.ink.bg; c.fillText(o.pill, px + 5, by + 0.5); }
-      return;
-    }
-    if (o.must) { this.boxes.push({ x: x + gap, y: y - size / 2, w, h: size }); c.textBaseline = 'top'; c.strokeStyle = this.ink.bg; c.lineWidth = 3.5; c.strokeText(text, Math.min(x + gap, this.w - w - 4), y - size / 2); c.fillStyle = o.color ?? this.ink.ink; c.fillText(text, Math.min(x + gap, this.w - w - 4), y - size / 2); }
-  }
-  private ball(k: string, x: number, y: number, r: number, sun?: [number, number]) {
-    const c = this.x; c.fillStyle = this.ink[k] ?? this.ink.small; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-    if (k === 'saturn') { c.strokeStyle = this.ink.saturn; c.lineWidth = Math.max(1.2, r * 0.28); c.beginPath(); c.ellipse(x, y, r * 1.95, r * Math.max(0.25, 0.75 * Math.sin(this.cam.pitch)), -0.15, 0, 7); c.stroke(); }
-    if (sun && r > 2) { const a = Math.atan2(sun[1], sun[0]); c.fillStyle = 'rgba(0,0,0,.34)'; c.beginPath(); c.arc(x, y, r, a + Math.PI / 2, a - Math.PI / 2); c.fill(); }
-  }
   private stroke(l: Line, from: number, to: number) {
     const c = this.x, n = l.t.length; let i = from <= l.t[0] ? 0 : seek(l.t, from); const e = to >= l.t[n - 1] ? n - 1 : seek(l.t, to);
     if (to <= from || to < l.t[0] || from > l.t[n - 1]) return;
@@ -261,22 +119,6 @@ export class Scene {
     for (; i <= e; i++) { const q = this.screen(l.p[3 * i], l.p[3 * i + 1], l.p[3 * i + 2]); if (first) { c.moveTo(q[0], q[1]); first = false; } else c.lineTo(q[0], q[1]); }
     if (to < l.t[n - 1]) { const q = mix(to); c.lineTo(q[0], q[1]); }
     c.stroke();
-  }
-  private draw() {
-    const c = this.x, ink = this.ink, { view } = this.s;
-    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.fillStyle = ink.bg; c.fillRect(0, 0, this.w, this.h); this.hits = []; this.boxes = this.taken.slice();
-    if (ink.star !== 'none') { c.fillStyle = ink.star; for (let i = 0; i < this.stars.length; i += 3) { c.globalAlpha = 0.15 + this.stars[i + 2] * 0.5; const r = this.stars[i + 2] > 0.85 ? 1.5 : 1; c.fillRect(this.stars[i] * this.w, this.stars[i + 1] * this.h, r, r); } c.globalAlpha = 1; } else {
-      c.strokeStyle = ink.grid; c.lineWidth = 1; c.beginPath(); for (let x = 0.5; x < this.w; x += 16) { c.moveTo(x, 0); c.lineTo(x, this.h); } for (let y = 0.5; y < this.h; y += 16) { c.moveTo(0, y); c.lineTo(this.w, y); } c.stroke();
-    }
-    if (view === 'sun' || view === 'earth') { this.build(); this.followCam(); if (view === 'sun') this.drawSun(); else this.drawEarth(); } else this.drawHost(view);
-  }
-  private followCam() {
-    if (!this.s.follow) return;
-    const m = this.world.by.get(this.s.lead ?? ''); if (!m) return;
-    const w = whereIs(this.world, m, this.s.t), v = this.s.view as Center;
-    if (!w || w.center !== v) return;
-    const u = this.unit(w.pos, tdb(this.s.t), [0, 0, 0]), q = this.turn(u[0], u[1], u[2]);
-    if (this.goal) { this.goal.x = q[0]; this.goal.y = q[1]; } else { this.cam.x = q[0]; this.cam.y = q[1]; }
   }
   private paths() {
     const c = this.x, min = tdb(this.s.t), now = tdb(Date.now());
@@ -291,37 +133,16 @@ export class Scene {
     }
   }
   private craft(m: Mission, x: number, y: number, calc: boolean) {
-    const c = this.x, k = this.s.sel.indexOf(m.id), on = k >= 0, hot = this.s.hover === `craft:${m.id}`, col = on ? this.ink[`s${k}`] : this.ink.craft, r = on ? 5.5 : hot ? 4.5 : 3;
+    const c = this.x, k = this.s.sel.indexOf(m.id), on = k >= 0, col = on ? this.ink[`s${k}`] : this.ink.craft;
     if (on) { c.strokeStyle = col; c.globalAlpha = 0.4; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 11, 0, 7); c.stroke(); c.globalAlpha = 1; }
-    c.fillStyle = this.ink.bg; c.beginPath(); c.arc(x, y, r + 1.8, 0, 7); c.fill();
-    c.beginPath(); c.arc(x, y, r, 0, 7); if (calc) { c.strokeStyle = col; c.lineWidth = 1.8; c.stroke(); } else { c.fillStyle = col; c.fill(); }
-    this.hits.push({ x, y, r, pick: { kind: 'craft', id: m.id } });
-  }
-  private ring(r: number, label: string) {
-    const c = this.x, o = this.screen(0, 0, 0), ox = o[0], oy = o[1], R0 = r * this.cam.z, sp = Math.sin(this.cam.pitch); if (R0 > 2e4) return;
-    c.strokeStyle = this.ink.grid; c.lineWidth = 1; c.setLineDash([1, 5]); c.lineCap = 'round'; c.strokeStyle = this.ink.orbit; c.beginPath(); c.ellipse(ox, oy, R0, R0 * sp, 0, 0, 7); c.stroke(); c.setLineDash([]);
-    c.font = '500 11px Geist, system-ui, sans-serif'; const w = c.measureText(label).width;
-    for (const a of [250, 290, 110, 70, 200, 340]) { const x = ox + R0 * Math.cos(a * R), y = oy + R0 * sp * Math.sin(a * R), b = { x: x - w / 2 - 3, y: y - 7, w: w + 6, h: 14 }; if (b.x < 4 || b.y < 4 || b.x + b.w > this.w - 4 || b.y + b.h > this.h - 4 || this.boxes.some((k) => b.x < k.x + k.w && b.x + b.w > k.x && b.y < k.y + k.h && b.y + b.h > k.y)) continue; this.boxes.push(b); c.fillStyle = this.ink.bg; c.fillRect(b.x, b.y, b.w, b.h); c.fillStyle = this.ink.muted; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText(label, x, y + 0.5); c.textAlign = 'left'; return; }
+    this.dot({ kind: 'craft', id: m.id }, x, y, col, on ? 5.5 : this.s.hover === `craft:${m.id}` ? 4.5 : 3, calc);
   }
   private drawSun() {
-    const c = this.x, w = this.world, { t, sel, hover } = this.s, min = tdb(t), u: Vec = [0, 0, 0], ink = this.ink, z = this.cam.z;
-    const origin = this.screen(0, 0, 0), sx = origin[0], sy = origin[1], chosen = sel.map((id) => w.by.get(id)!).filter(Boolean);
-    // orbits of the planets, one lap around this moment
-    for (const k of PLANETS) {
-      const year = yearOf(k); let o = this.orbits.get(k);
-      const step = year > 3e4 ? 0 : Math.round(min / 1440 / (year / 2));
-      if (!o && year > 3e4) { o = { at: 0, p: this.ellipse(k) }; this.orbits.set(k, o); }
-      if (!o || o.at !== step) { const n = 180, p = new Float64Array(3 * n + 3), mid = step * year / 2 * 1440, lo = tdb(w.from) + 1440, hi = tdb(w.to) - 1440; for (let i = 0; i <= n; i++) { const x = Math.max(lo, Math.min(hi, mid + (i / n - 0.5) * year * 1440)); p.set(bodyAt(w, k, x, 'sun'), 3 * i); } o = { at: step, p }; this.orbits.set(k, o); }
-      c.strokeStyle = ink.orbit; c.lineWidth = 1; c.beginPath(); let started = false, lx = 0, ly = 0, lz = 0;
-      for (let i = 0; i < o.p.length; i += 3) { if (started && o.p[i] === lx && o.p[i + 1] === ly && o.p[i + 2] === lz) continue; lx = o.p[i]; ly = o.p[i + 1]; lz = o.p[i + 2]; this.unit([lx, ly, lz], 0, u); const q = this.screen(u[0], u[1], u[2]); if (started) c.lineTo(q[0], q[1]); else { c.moveTo(q[0], q[1]); started = true; } }
-      c.stroke();
-    }
+    const c = this.x, w = this.world, { t, sel, hover } = this.s, min = tdb(t), u: Vec = [0, 0, 0], ink = this.ink, z = this.cam.z, chosen = sel.map((id) => w.by.get(id)!).filter(Boolean);
+    this.sunBack();
     // small bodies the chosen flights visit
     const small = new Set<string>(); for (const m of chosen) { for (const x of m.moments) if (x.body && w.small[x.body]) small.add(x.body); }
-    for (const k of small) { const el = w.small[k].el as Elements; c.strokeStyle = ink.small; c.globalAlpha = 0.45; c.lineWidth = 1; c.setLineDash([1, 4]); c.beginPath(); for (let i = 0; i <= 120; i++) { this.unit(onOrbit(el, i * 3 * R, u), 0, u); const q = this.screen(u[0], u[1], u[2]); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); } c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
-    // the Sun
-    const glow = c.createRadialGradient(sx, sy, 2, sx, sy, 34); glow.addColorStop(0, ink.sun); glow.addColorStop(0.3, `${ink.sun}55`); glow.addColorStop(1, `${ink.sun}00`); c.fillStyle = glow; c.beginPath(); c.arc(sx, sy, 34, 0, 7); c.fill();
-    const rs = this.s.squeezed ? SIZE.sun : Math.max(SIZE.sun, RADIUS.sun / AU * z); this.ball('sun', sx, sy, rs); this.boxes.push({ x: sx - 10, y: sy - 10, w: 20, h: 20 }); this.hits.push({ x: sx, y: sy, r: rs, pick: { kind: 'body', id: 'sun' } });
+    for (const k of small) this.orbit(w.small[k].el as Elements);
     this.paths();
     // every other flight under way: a short trail and a dot
     const now = this.moving(t), dots: { m: Mission; x: number; y: number; calc: boolean }[] = [], at = new Map<string, number>();
@@ -336,26 +157,13 @@ export class Scene {
         for (let j = seek(path.t, from); j < path.t.length - 1 && path.t[j] < min; j++) { const a = Math.max(from, path.t[j]), b = Math.min(min, path.t[j + 1]), n = Math.min(60, Math.max(2, Math.ceil(this.parts(path, j, 1) / 2))); for (let i = 0; i < n; i++) put(j, a + (b - a) * i / n); if (b === min) put(j, min); }
         c.globalAlpha = 1; }
     }
-    // planets
-    const bodies: { k: string; x: number; y: number; r: number }[] = [];
-    for (const k of [...PLANETS, ...small]) { if (!known(w, k)) continue; this.unit(bodyAt(w, k, min, 'sun'), min, u); const q = this.screen(u[0], u[1], u[2]), x = q[0], y = q[1]; if (x < -40 || y < -40 || x > this.w + 40 || y > this.h + 40) continue; const r = w.small[k] ? 2.6 : Math.max(SIZE[k] * (this.w < 560 ? 0.85 : 1), this.s.squeezed ? 0 : RADIUS[k] / AU * z); this.ball(k, x, y, r, w.small[k] ? undefined : [sx - x, sy - y]); bodies.push({ k, x, y, r }); this.boxes.push({ x: x - r, y: y - r, w: 2 * r, h: 2 * r }); this.hits.push({ x, y, r, pick: { kind: 'body', id: k } }); }
+    const bodies = this.planets(undefined, small);
     dots.sort((a, b) => Number(sel.includes(a.m.id)) - Number(sel.includes(b.m.id)));
-    for (const d of dots) { if (d.x > -20 && d.y > -20 && d.x < this.w + 20 && d.y < this.h + 20) { this.craft(d.m, d.x, d.y, d.calc); this.boxes.push({ x: d.x - 4, y: d.y - 4, w: 8, h: 8 }); } }
+    for (const d of dots) { if (d.x > -20 && d.y > -20 && d.x < this.w + 20 && d.y < this.h + 20) this.craft(d.m, d.x, d.y, d.calc); }
     for (const d of dots) if (sel.includes(d.m.id) || hover === `craft:${d.m.id}`) this.label(d.m.name, d.x, d.y, { bold: true, size: 13, gap: 13, must: true });
     for (const b of bodies) { const n = at.get(b.k) ?? 0, main = b.k !== 'pluto' || this.w > 560 || z > 120; if (main) this.label(this.s.name(b.k), b.x, b.y, { gap: b.r + (b.k === 'saturn' ? 9 : 5), color: ink.ink, bold: !!n, pill: n > 0 && !w.small[b.k] ? String(n) : undefined, must: hover === `body:${b.k}` }); }
-    for (const r of RINGS) { const R0 = Math.pow(r, this.g) * z; if (R0 > 46 && R0 < Math.max(this.w, this.h) * 4) this.ring(Math.pow(r, this.g), `${r.toLocaleString(document.documentElement.lang || 'en')} ${this.s.au}`); }
+    this.rings();
     if (!sel.length || this.w > 700) for (const d of dots) if (!sel.includes(d.m.id) && hover !== `craft:${d.m.id}`) this.label(d.m.name.replace(/ \(.*/, '').replace('Nancy Grace ', ''), d.x, d.y, { size: 11, gap: 7, color: ink.muted });
-  }
-  /** The whole orbit of a planet whose year is longer than the data: the ellipse around the Sun through three known places. */
-  private ellipse(k: string) {
-    const w = this.world, [a, b, c] = [0.02, 0.5, 0.98].map((f) => [...bodyAt(w, k, tdb(w.from + (w.to - w.from) * f), 'sun')]), len = (v: Vec) => Math.hypot(v[0], v[1], v[2]), dot = (u: Vec, v: Vec) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
-    const X = a.map((v) => v / len(a)), q = dot(c, X), y = c.map((v, i) => v - q * X[i]), Y = y.map((v) => v / len(y));
-    // r = p - g * x - h * y holds for every point of an orbit with the Sun in the focus
-    const row = (v: Vec) => [1, -dot(v, X), -dot(v, Y), len(v)], m = [row(a), row(b), row(c)];
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== j) { const f = m[j][i] / m[i][i]; for (let n = 0; n < 4; n++) m[j][n] -= f * m[i][n]; }
-    const [P, g, h] = m.map((v, i) => v[3] / v[i]), out = new Float64Array(3 * 181);
-    for (let i = 0; i <= 180; i++) { const t = i * 2 * R, d = P / (1 + g * Math.cos(t) + h * Math.sin(t)); for (let n = 0; n < 3; n++) out[3 * i + n] = d * (Math.cos(t) * X[n] + Math.sin(t) * Y[n]); }
-    return out;
   }
   private cache: { day: number; list: Mission[] } = { day: -1, list: [] };
   private moving(t: number) { const day = Math.floor(t / 36e5) + this.s.sel.join().length / 1e3; if (this.cache.day !== day) this.cache = { day, list: this.world.missions.filter((m) => flying(m, t) || (this.s.sel.includes(m.id) && m.result !== 'fail' && m.result !== 'stuck')) }; return this.cache.list; }
@@ -373,7 +181,7 @@ export class Scene {
     const dots: { m: Mission; x: number; y: number }[] = []; let n = 0;
     for (const m of this.moving(t)) { const p = whereIs(w, m, t); if (p?.center !== 'earth') continue; if (p.how === 'body') { n++; continue; } this.unit(p.pos, min, u); const q = this.screen(u[0], u[1], u[2]); dots.push({ m, x: q[0], y: q[1] }); }
     dots.sort((a, b) => Number(sel.includes(a.m.id)) - Number(sel.includes(b.m.id)));
-    for (const x of dots) { this.craft(x.m, x.x, x.y, false); this.boxes.push({ x: x.x - 4, y: x.y - 4, w: 8, h: 8 }); }
+    for (const x of dots) this.craft(x.m, x.x, x.y, false);
     for (const x of dots) if (sel.includes(x.m.id) || hover === `craft:${x.m.id}`) this.label(x.m.name, x.x, x.y, { bold: true, size: 13, gap: 13, must: true });
     this.label(this.s.name('earth'), ex, ey, { gap: re + 6, bold: true }); this.label(this.s.name('moon'), mx, my, { gap: rm + 6, bold: n > 0, pill: n ? String(n) : undefined, must: hover === 'body:moon' });
     if (L * z > 60) for (const [k, s] of [['L1', 1], ['L2', -1]] as const) { const q = this.screen(dir[0] * L * s, dir[1] * L * s, dir[2] * L * s), x = q[0], y = q[1]; c.strokeStyle = ink.muted; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 5, y); c.lineTo(x + 5, y); c.moveTo(x, y - 5); c.lineTo(x, y + 5); c.stroke(); this.label(k, x, y, { color: ink.muted, gap: 8, bold: true }); }
@@ -402,11 +210,6 @@ export class Scene {
     for (const a of tops) { const on = sel.includes(a.m.id) || hover === `craft:${a.m.id}`; this.hits.push({ x: a.x, y: a.y, r: 6, pick: { kind: 'craft', id: a.m.id } }); this.label(a.m.name.replace(/ \(.*/, ''), a.x, a.y, { size: on ? 13 : 11.5, bold: on, gap: 6, must: on }); }
     this.bar(1e4);
   }
-  /** Length bar for the views in true scale. */
-  private bar(k: number) {
-    const c = this.x, max = Math.min(150, this.w * 0.3) / this.cam.z * k, p = Math.pow(10, Math.floor(Math.log10(max))), km = [5, 2, 1].map((x) => x * p).find((x) => x <= max) ?? p, w = km / k * this.cam.z, x = 16, y = this.h - 18;
-    c.strokeStyle = this.ink.muted; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y - 4); c.stroke(); c.font = '500 11px Geist, system-ui, sans-serif'; c.textBaseline = 'bottom'; c.textAlign = 'left'; c.fillStyle = this.ink.muted; c.strokeStyle = this.ink.bg; c.lineWidth = 3; const s = `${km.toLocaleString(document.documentElement.lang || 'en')} km`; c.strokeText(s, x, y - 6); c.fillText(s, x, y - 6);
-  }
 }
 
 /** Crafts at a planet or the Moon at a moment. */
@@ -420,4 +223,3 @@ export function atBody(w: World, host: Host, t: number) {
   }
   return out;
 }
-export { utc };

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { notFound } from 'next/navigation';
-import './trajectories.css';
+import '@/components/trajectory/trajectory.css';
 import OrbitTabs from '@/components/orbit/OrbitTabs';
 import TrajectoryApp from '@/components/trajectory/TrajectoryApp';
 import { about } from '@/data/trajectory/about';
