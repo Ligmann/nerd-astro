@@ -36,7 +36,7 @@ export default function SkyApp({ lang }: { lang: Lang }) {
     if (!ready || !gl.current || !over.current || !stage.current) return; let en: SkyEngine;
     try { en = new SkyEngine(gl.current, over.current, place!); } catch (x) { console.warn('SkyNightStar', x); setBad('gl'); return; }
     eng.current = en; en.lang = lang; en.onLost = () => setBad('lost'); if (process.env.NODE_ENV !== 'production' || location.hash.includes('debug')) (window as unknown as { sky: SkyEngine }).sky = en; const st = stage.current, fit = () => { const r = st.getBoundingClientRect(); en.resize(r.width, r.height, Math.min(2, window.devicePixelRatio || 1)); }, ro = new ResizeObserver(fit); ro.observe(st); fit(); document.addEventListener('visibilitychange', en.wake);
-    en.setView(place!.lat >= 0 ? 180 : 0, 28, 80); en.sats = sats; setTouch(matchMedia('(pointer: coarse)').matches); setE(en);
+    en.setView(place!.lat >= 0 ? 180 : 0, 33, 78); en.sats = sats; setTouch(matchMedia('(pointer: coarse)').matches); setE(en);
     return () => { ro.disconnect(); document.removeEventListener('visibilitychange', en.wake); en.destroy(); eng.current = null; setE(null); };
   }, [ready, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

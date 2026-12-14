@@ -138,6 +138,8 @@ export class SkyEngine {
   }
   /** At which star limit the symbol appears: by magnitude; large nebulae without a magnitude by their size. */
   private dsoLimit(o: Dso) { const m = dsoMag(o) ?? (o.a ? clamp(13.5 - 3 * Math.log10(Math.max(o.a, 1)), 7.6, 13) : 14); return o.m ? Math.min(m, 8) - 1 : o.c || o.n ? m : m + 0.7; }
+  /** Fewer symbols in a wide view, so that the constellations stay readable. */
+  private get dsoMax() { return this.lim + 0.6 - 1.9 * smooth(38, 70, this.fov); }
   get dsoList() { return this.dsos; }
   setLand(l: Land) {
     this.land = l; const d = skyline(l), gl = this.gl; this.landNow = d; gl.bindTexture(gl.TEXTURE_2D, this.landTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, d.length / 2, 1, 0, gl.RG, gl.FLOAT, d);
@@ -246,10 +248,12 @@ export class SkyEngine {
   private limit(sunAlt: number) {
     const zoomIn = this.fov < 75 ? 4.1 * Math.log10(75 / this.fov) : 0; if (!this.layers.air) return Math.min(6.4 + zoomIn, 12);
     const T = [[-18, 0], [-12, 0.6], [-9, 1.6], [-6, 3.2], [-3, 5.6], [0, 8.2], [6, 10.6]]; let d = 0; if (sunAlt >= 6) d = 10.6; else for (let i = 1; i < T.length; i++) if (sunAlt > T[i - 1][0] && sunAlt <= T[i][0]) d = T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (sunAlt - T[i - 1][0]) / (T[i][0] - T[i - 1][0]);
-    const m = this.solar.get('Moon')!, ma = altaz(this.f, m.dir).alt, moon = ma > 0 ? 1.7 * m.frac ** 2 * smooth(0, 35, ma) : 0;
+    const m = this.solar.get('Moon')!, ma = altaz(this.f, m.dir).alt, moon = ma > 0 ? 1.7 * this.moonLight(m) * smooth(0, 35, ma) : 0;
     return Math.min(Math.min(NELM[this.bortle], 6.5) - Math.max(d, moon * (1 - smooth(-9, 0, sunAlt))) + zoomIn, 12);
   }
 
+  /** Light of the Moon, 0..1: by phase, and almost nothing while it stands in the shadow of the Earth. */
+  private moonLight(m: Solar) { const s = this.earthShadow(m); return m.frac ** 2 * (s[3] > 0 ? clamp((Math.hypot(s[0], s[1]) - s[2] + 1) / 2, 0.002, 1) : 1); }
   render() {
     if (this.dead || !this.w) return; const gl = this.gl, L = this.layers;
     const ms = this.ms; if (ms !== this.f.ms || this.f.place !== this.place) { this.f = frame(ms, this.place); this.bodies(); }
@@ -264,7 +268,7 @@ export class SkyEngine {
     const day = L.air ? smooth(-5, 8, sunAlt) * dim : 0, light = L.air ? Math.max(smooth(-8, 10, sunAlt) * dim, 0.05 * moon.frac * smooth(0, 30, moonAlt)) : 0;
     gl.viewport(0, 0, this.cv.width, this.cv.height); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     { const p = this.prog.sky, mw = L.milky ? this.picture('milkyway') : null; this.common(p, f.hor, [0, 0, 0], L.air); gl.uniform3f(p.u('uSunH'), ...sunH); gl.uniform3f(p.u('uMoonH'), ...moonH); gl.uniform1f(p.u('uSunAlt'), sunAlt); gl.uniform1f(p.u('uDim'), dim);
-      gl.uniform1f(p.u('uMoonL'), moonAlt > -2 ? moon.frac ** 2 * smooth(-2, 12, moonAlt) : 0); const pol = L.air ? [0, 0, 0.03, 0.09, 0.2, 0.36, 0.56, 0.8, 1.1, 1.5][this.bortle] : 0; gl.uniform1f(p.u('uPol'), pol);
+      gl.uniform1f(p.u('uMoonL'), moonAlt > -2 ? this.moonLight(moon) * smooth(-2, 12, moonAlt) : 0); const pol = L.air ? [0, 0, 0.03, 0.09, 0.2, 0.36, 0.56, 0.8, 1.1, 1.5][this.bortle] : 0; gl.uniform1f(p.u('uPol'), pol);
       const eye = this.lim - (this.fov < 75 ? 4.1 * Math.log10(75 / this.fov) : 0); gl.uniform1f(p.u('uMw'), mw ? smooth(3.6, 6.5, eye) * (L.air ? [1, 1, 1, 0.9, 0.75, 0.5, 0.3, 0.15, 0.05, 0][this.bortle] : 0.85) : 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mw); gl.uniform1i(p.u('uMilky'), 0); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const k = this.night ? 0.75 : 1;
@@ -276,7 +280,7 @@ export class SkyEngine {
     const fade = 1 - 0.8 * day;
     if (L.lines && this.con) this.drawLines(this.con, f.hor, f.vel, [0.36 * k, 0.5 * k, 0.72 * k, 0.5 * fade * smooth(0.4, 4, this.fov)], 1.15);
     if (this.sel?.kind === 'con' && this.core && this.stars) { if (this.conHi?.id !== this.sel.id) { const d: number[] = []; for (const l of this.core.lines[this.sel.id] ?? []) for (let i = 1; i < l.length; i++) this.segs(this.starDir(l[i - 1]), this.starDir(l[i]), d, 5 * RAD, 1, 1); this.conHi = { id: this.sel.id, l: this.lines(d, this.conHi?.l) }; } this.drawLines(this.conHi.l, f.hor, f.vel, [1, 0.62, 0.36, 0.95], 2); }
-    if (L.dso && this.dsoVao && this.lim > 3) { const p = this.prog.dso; this.common(p, f.hor, f.vel, L.air); gl.uniform1f(p.u('uLim'), this.lim + 0.6); gl.uniform1f(p.u('uGlow'), 0.8); gl.bindVertexArray(this.dsoVao.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.dsoVao.n); }
+    if (L.dso && this.dsoVao && this.lim > 3) { const p = this.prog.dso; this.common(p, f.hor, f.vel, L.air); gl.uniform1f(p.u('uLim'), this.dsoMax); gl.uniform1f(p.u('uGlow'), 0.8); gl.bindVertexArray(this.dsoVao.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.dsoVao.n); }
     gl.blendFunc(gl.ONE, gl.ONE);
     if (L.stars) { if (this.bright) this.drawStars(this.bright, f.hor, f.vel); this.drawTiles(); }
     this.hits = []; this.drawBodies(day, cover);
@@ -321,7 +325,7 @@ export class SkyEngine {
       for (const s of list) {
         const target: Target = { kind: 'solar', name: s.name }, r = s.rad * this.scale, h = this.toH(s.dir), p = this.xy(h); if (!p) continue;
         const inside = p[0] > -r * 2.4 - 60 && p[1] > -r * 2.4 - 60 && p[0] < this.w + r * 2.4 + 60 && p[1] < this.h + r * 2.4 + 60, lum = s.name === 'Sun' || s.name === 'Moon';
-        if (!lum && s.mag > this.lim + 0.3 && r < 2) continue; if (!inside) continue;
+        if (!lum && s.mag > this.lim + 0.3 && r < 2) continue; if (!inside) continue; const under = L.land && r < 20 && h[2] < 0.6 && !(this.sel?.kind === 'solar' && this.sel.name === s.name) && Math.asin(h[2]) / RAD < this.ground((360 - lonlat(h)[0]) % 360) - 0.3; if (under) continue;
         gl.blendFunc(gl.ONE, gl.ONE); if (!lum && r < 7) this.points([{ v: s.dir, m: s.mag - 0.6, c: CI[s.name] ?? 0.6 }], f.hor, [0, 0, 0], this.lim);
         const ms = r > 1.2 ? moonsOf(f, s) : [], show = ms.filter((m) => (m.m < this.lim + 1.5 || r > 12) && m.name !== ''); if (ms.length) this.moons = ms;
         const dots = (front: boolean) => { const d = show.filter((m) => m.front === front && !(m.hidden && !m.front)); gl.blendFunc(gl.ONE, gl.ONE); this.points(d.filter((m) => m.rad * this.scale < 2).map((m) => ({ v: m.dir, m: m.shadow ? m.m + 5 : m.m - 1, c: 0.7 })), f.hor, [0, 0, 0], Math.max(this.lim, 11.5)); for (const m of d) if (m.rad * this.scale >= 2) this.disc(m, { kind: 0, tint: m.shadow ? [0.08, 0.06, 0.05] : [0.8, 0.76, 0.7], sun: s.sun, day: day * 0.9 }); };
@@ -363,16 +367,17 @@ export class SkyEngine {
   private overlay(day: number) {
     const g = this.g, W = this.w, H = this.h, L = this.layers, f = this.f, out = this.labels, font = 'Geist, system-ui, sans-serif'; g.setTransform(this.px, 0, 0, this.px, 0, 0); g.clearRect(0, 0, W, H);
     const inside = (p: [number, number, number] | null): p is [number, number, number] => !!p && p[0] > -10 && p[1] > -10 && p[0] < W + 10 && p[1] < H + 10, hid = (h: V) => L.land && h[2] < 0.6 && Math.asin(h[2]) / RAD < this.ground((360 - lonlat(h)[0]) % 360);
+    const discs = this.hits.filter((x) => x.t.kind === 'solar' && x.r > 12), covered = (p: [number, number, number]) => discs.some((x) => Math.hypot(x.x - p[0], x.y - p[1]) < x.r);       // stars behind the Moon or a planet
     if (this.stars && L.stars) {
       const s = this.stars, c = norm(add(mulT(f.hor, this.centre), f.vel, -1)), reach = Math.cos(Math.min(Math.PI, Math.atan(Math.hypot(W, H) / 2 / this.scale / 2) * 2)), max = this.lim, named = clamp(1.9 + (75 - Math.min(75, this.fov)) / 16 + (this.fov < 20 ? (20 - this.fov) / 8 : 0), 0, max - 1.2);
-      const scan = (st: Stars, tier: number, tile: number) => { for (let i = 0; i < st.n; i++) { if (st.mag[i] > max) { if (tier < 0 || st.mag[i] > max + 0.1) break; continue; } const k = i * 3; if (st.pos[k] * c[0] + st.pos[k + 1] * c[1] + st.pos[k + 2] * c[2] < reach) continue; const d = this.starDir(i, st), h = this.toH(apparent(f, d)), p = this.xy(h); if (!inside(p)) continue;
+      const scan = (st: Stars, tier: number, tile: number) => { for (let i = 0; i < st.n; i++) { if (st.mag[i] > max) { if (tier < 0 || st.mag[i] > max + 0.1) break; continue; } const k = i * 3; if (st.pos[k] * c[0] + st.pos[k + 1] * c[1] + st.pos[k + 2] * c[2] < reach) continue; const d = this.starDir(i, st), h = this.toH(apparent(f, d)), p = this.xy(h); if (!inside(p) || covered(p)) continue;
         this.hits.push({ x: p[0], y: p[1], r: 1, w: st.mag[i], t: { kind: 'star', i, tier, tile, dir: d, mag: st.mag[i], ci: st.ci[i], name: tier < 0 ? this.nameOf.get(i) ?? this.desig[i]?.long ?? '' : '' } });
         if (tier < 0 && L.names && st.mag[i] < named && !hid(h)) { const n = this.nameOf.get(i), t = n ? starName(n, this.lang) : this.fov < 45 ? this.desig[i]?.short : ''; if (t) out.push({ x: p[0], y: p[1], s: t, pr: 50 - st.mag[i] * 5 + (n ? 4 : -8), c: n ? `rgba(214,222,236,${0.92 - day * 0.5})` : 'rgba(160,176,204,.85)', f: `500 ${n ? 12.5 : 12}px ${font}`, dx: 6 + Math.max(0, (max - st.mag[i]) * 0.55), dy: 4 }); } } };
       scan(s, -1, 0); if (this.fov < 12) this.tiles.forEach((m, k) => m.forEach((l, id) => scan(l.src, k, +id)));
     }
-    if (L.dso && this.lim > 3) { const max = this.lim + 0.6, show = clamp(6.3 + (60 - Math.min(60, this.fov)) / 12 + (this.fov < 10 ? 2 : 0), 0, 14); for (const o of this.dsos) { const m = this.dsoLimit(o); if (m > max) continue; const h = this.toH(apparent(f, o.dir)), p = this.xy(h); if (!inside(p)) continue; const r = Math.max(5, (o.a ?? 0) / 120 * RAD * this.scale); this.hits.push({ x: p[0], y: p[1], r: Math.min(r, 40), t: { kind: 'dso', o, dir: o.dir }, w: m + 1 }); if (L.names && m < show && !hid(h) && this.fov < 80) out.push({ x: p[0], y: p[1], s: o.m ? `M${o.m}` : o.id.replace(/^NGC /, ''), pr: 36 - m * 2 + (o.m ? 5 : 0), c: 'rgba(150,200,190,.92)', f: `500 11.5px ${font}`, dx: Math.min(r, 60) * 0.75 + 5, dy: -4 }); } }
+    if (L.dso && this.lim > 3) { const max = this.dsoMax, show = clamp(6.3 + (60 - Math.min(60, this.fov)) / 12 + (this.fov < 10 ? 2 : 0), 0, 14); for (const o of this.dsos) { const m = this.dsoLimit(o); if (m > max) continue; const h = this.toH(apparent(f, o.dir)), p = this.xy(h); if (!inside(p)) continue; const r = Math.max(5, (o.a ?? 0) / 120 * RAD * this.scale); this.hits.push({ x: p[0], y: p[1], r: Math.min(r, 40), t: { kind: 'dso', o, dir: o.dir }, w: m + 1 }); if (L.names && m < show && !hid(h) && this.fov < 80) out.push({ x: p[0], y: p[1], s: o.m ? `M${o.m}` : o.id.replace(/^NGC /, ''), pr: 36 - m * 2 + (o.m ? 5 : 0), c: 'rgba(150,200,190,.92)', f: `500 11.5px ${font}`, dx: Math.min(r, 60) * 0.75 + 5, dy: -4 }); } }
     if (L.names && L.lines) for (const [id, c] of this.conMid) { const h = this.toH(apparent(f, c)), p = this.xy(h); if (!inside(p) || hid(h)) continue; this.hits.push({ x: p[0], y: p[1], r: 2, t: { kind: 'con', id, dir: c }, w: 9 }); if (this.fov > 12) out.push({ x: p[0], y: p[1], s: conName(id, this.lang), pr: 44, c: `rgba(120,150,200,${0.95 - day * 0.55})`, f: `600 ${this.fov < 60 ? 14 : 12.5}px ${font}`, dx: 0, dy: 0, mid: true }); }
-    if (L.meteors) for (const r of this.radiants) if (r.active) { const h = this.toH(apparent(f, r.dir)), p = this.xy(h); if (!inside(p) || hid(h)) continue; g.strokeStyle = 'rgba(255,196,120,.85)'; g.lineWidth = 1.3; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.moveTo(p[0] + Math.cos(a) * 4, p[1] + Math.sin(a) * 4); g.lineTo(p[0] + Math.cos(a) * 9, p[1] + Math.sin(a) * 9); } g.stroke(); this.hits.push({ x: p[0], y: p[1], r: 9, t: { kind: 'meteor', code: r.code, dir: r.dir }, w: 2 }); out.push({ x: p[0], y: p[1], s: r.name, pr: 47, c: '#ffc478', f: `500 12px ${font}`, dx: 13, dy: 4 }); }
+    if (L.meteors && day < 0.02) for (const r of this.radiants) if (r.active) { const h = this.toH(apparent(f, r.dir)), p = this.xy(h); if (!inside(p) || hid(h)) continue; g.strokeStyle = 'rgba(255,196,120,.85)'; g.lineWidth = 1.3; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.moveTo(p[0] + Math.cos(a) * 4, p[1] + Math.sin(a) * 4); g.lineTo(p[0] + Math.cos(a) * 9, p[1] + Math.sin(a) * 9); } g.stroke(); this.hits.push({ x: p[0], y: p[1], r: 9, t: { kind: 'meteor', code: r.code, dir: r.dir }, w: 2 }); out.push({ x: p[0], y: p[1], s: r.name, pr: 47, c: '#ffc478', f: `500 12px ${font}`, dx: 13, dy: 4 }); }
     for (const m of this.marks) { const p = this.xy(this.toH(apparent(f, m.dir))); if (inside(p)) { g.strokeStyle = '#6cb6ff'; g.lineWidth = 1.5; g.beginPath(); g.arc(p[0], p[1], 13, 0, 7); g.stroke(); } }
     // directions on the horizon
     const N = { en: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], pl: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], de: ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'] }[this.lang]; N.forEach((s, i) => { const p = this.xy(sph(-i * 45, 0)); if (inside(p) && (i % 2 === 0 || this.fov < 100)) { g.font = `700 ${i % 2 ? 12 : 15}px ${font}`; g.textAlign = 'center'; g.fillStyle = i % 2 ? 'rgba(236,180,150,.8)' : '#ff9d78'; g.fillText(s, p[0], p[1] + 18); out.push({ x: p[0], y: p[1] + 14, s: '', pr: 999, c: '', f: g.font, dx: -10, dy: 0, must: true }); } });

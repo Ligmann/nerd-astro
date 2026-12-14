@@ -32,8 +32,8 @@ void main() {
   float x = uLim - m;
   if (p.z < -.6 || x < -.4) { gl_Position = vec4(3., 3., 0., 1.); gl_PointSize = 0.; return; }
   gl_Position = vec4(p.xy, 0., 1.);
-  float s = clamp(x + .4, 0., 12.), r = .62 + .24 * s + .02 * s * s;      // core radius in css px
-  vR = r * uBoost; vA = clamp(.16 + s * .24, 0., 1.);
+  float s = clamp(x + .4, 0., 12.), r = .74 + .27 * s + .026 * s * s;      // core radius in css px
+  vR = r * uBoost; vA = clamp(.26 + s * .3, 0., 1.);
   vCol = mix(vec3(1.), tint(aCi), clamp(.35 + s * .12, 0., 1.));
   gl_PointSize = (vR * 4.6 + 2.) * uPx;
 }`;
@@ -41,7 +41,7 @@ export const STAR_F = `${HEAD}
 in vec3 vCol; in float vA, vR; out vec4 o; uniform float uPx;
 void main() {
   float d = length(gl_PointCoord - .5) * (vR * 4.6 + 2.), q = d / vR;
-  float core = exp(-q * q * 1.5), halo = .16 * exp(-q * 1.5) * smoothstep(1.2, 3., vR), a = (core + halo) * smoothstep(vR * 2.3 + 1., vR * 1.7, d) * vA;
+  float core = exp(-q * q * 1.5), halo = .2 * exp(-q * 1.4) * smoothstep(1.2, 3., vR), a = (core + halo) * smoothstep(vR * 2.3 + 1., vR * 1.7, d) * vA;
   o = vec4(mix(vCol, vec3(1.), core * core * .55) * a, 0.);
 }`;
 
@@ -72,7 +72,7 @@ void main() {
   vec2 u = flat2(toHor(aPos + n * 2e-3)).xy * uPxSize - c.xy * uPxSize; float s = length(u) / 2e-3; u = normalize(u);
   vec2 r = normalize(flat2(toHor(aPos + e * 2e-3)).xy * uPxSize - c.xy * uPxSize), maj = normalize(u * cos(aSize.z) + r * sin(aSize.z)), mn = vec2(-maj.y, maj.x);   // position angle: north through east
   vec2 half2 = max(aSize.xy * s * .5, vec2(4.2 * uPx)); if (aSize.x * s * .5 > 4.2 * uPx) half2.y = max(aSize.y * s * .5, half2.x * .18);
-  vec2 q = aQ * (half2 + 5. * uPx);
+  vec2 q = aQ * (half2.yx + 5. * uPx);
   gl_Position = vec4(c.xy + (mn * q.x + maj * q.y) / uPxSize, 0., 1.); vP = q; vS = vec2(half2.y, half2.x); vK = aKind; vA = smoothstep(uLim + .5, uLim - .5, m);
 }`;
 export const DSO_F = `${HEAD}
@@ -133,8 +133,8 @@ in vec2 vN; uniform mat3 uHor, uView; uniform vec2 uScale; uniform vec3 uSunH, u
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec2 q = vN / uScale; float k = 4. / (4. + dot(q, q)); vec3 v = vec3(q * k, 2. * k - 1.), h = v * uView;          // inverse of the projection
-  vec3 c = vec3(.0065, .0085, .0155); float alt = h.z, up = max(alt, 0.), low = pow(1. - up, 5.);
-  if (uMw > 0.) { vec3 e = h * uHor; vec2 uv = vec2(.5 - atan(e.y, e.x) / 6.2831853, .5 - asin(clamp(e.z, -1., 1.)) / 3.14159265); vec3 t = textureGrad(uMilky, uv, dFdx(e.xy) * .16, dFdy(e.xy) * .16).rgb; t = max(t - .13, 0.); c += (t * t * vec3(.78, .86, 1.12) * 1.05 + t * .05) * uMw * (uAir > .5 ? smoothstep(-.02, .35, alt) : 1.); }
+  float alt = h.z, up = max(alt, 0.), low = pow(1. - up, 5.); vec3 c = uAir > .5 ? vec3(.011, .018, .036) * (.75 + 1.1 * low) : vec3(.0065, .0085, .0155);
+  if (uMw > 0.) { vec3 e = h * uHor; vec2 uv = vec2(.5 - atan(e.y, e.x) / 6.2831853, .5 - asin(clamp(e.z, -1., 1.)) / 3.14159265); vec3 t = textureGrad(uMilky, uv, dFdx(e.xy) * .16, dFdy(e.xy) * .16).rgb; t = max(t - .13, 0.); c += (t * t * vec3(.80, .86, 1.08) * 1.9 + t * .09) * uMw * (uAir > .5 ? smoothstep(-.02, .35, alt) : 1.); }
   c += vec3(.062, .049, .038) * uPol * (.28 + 1.9 * low) ;
   if (uAir > .5) {
     float s = uSunAlt, g = max(dot(h, uSunH), -1.), az = dot(normalize(h.xy + 1e-5), normalize(uSunH.xy + 1e-5)) * .5 + .5;
@@ -156,7 +156,7 @@ void main() {
   vec2 q = vN / uScale; float k = 4. / (4. + dot(q, q)); vec3 h = vec3(q * k, 2. * k - 1.) * uView; float alt = degrees(asin(clamp(h.z, -1., 1.))), w = fwidth(alt) * .8 + 1e-4;
   float az = fract(atan(-h.y, h.x) / 6.2831853 + 1.); vec2 l = textureLod(uLine, vec2(az, .5), 0.).rg;
   float near = smoothstep(l.r + w, l.r - w, alt), far = smoothstep(l.g + w, l.g - w, alt); if (max(near, far) < .002) discard;
-  float depth = clamp((l.r - alt) / 30., 0., 1.); vec3 nc = mix(vec3(.016, .019, .021), vec3(.008, .009, .011), depth), fc = vec3(.024, .029, .037);
+  float depth = clamp((l.r - alt) / 30., 0., 1.); vec3 nc = mix(vec3(.010, .013, .016), vec3(.019, .022, .025), depth), fc = vec3(.015, .021, .031);
   nc += (vec3(.12, .13, .10) * mix(1., .55, depth)) * uLight; fc += vec3(.25, .30, .35) * uLight; nc += uWarm * .25 * (1. - depth); fc += uWarm * .6;
   float a = max(near, far) * uAlpha; o = vec4(mix(fc, nc, near) * a, a);
 }`;

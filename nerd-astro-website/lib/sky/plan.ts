@@ -122,3 +122,10 @@ export function bestOf(p: Place, t: number, list: Cand[], o: { ground: (az: numb
 /** Dark hours without the Moon for every night of a month or more: for the calendar. */
 export const darkHours = (n: Night) => n.dark.reduce((s, [a, b]) => s + (b - a) / H, 0);
 export { refract };
+/* ---------- planets of one night */
+export type PlanetNight = { name: SolarName; t: number; alt: number; az: number; mag: number; from: number; to: number; rise: number | null; set: number | null };
+export function planetsOf(p: Place, t: number): PlanetNight[] {
+  const N = night(p, t), w = N.civil; if (!w) return []; const n = Math.max(2, Math.ceil((w[1] - w[0]) / 9e5)), F = Array.from({ length: n + 1 }, (_, i) => frame(w[0] + (w[1] - w[0]) * i / n, p)), out: PlanetNight[] = [];
+  for (const name of PL) { let a = 0, b = 0, top = -90, tt = 0, az = 0; for (const f of F) { const h = altaz(f, solar(f, name, false).dir); if (h.alt < 4) continue; if (!a) a = f.ms; b = f.ms; if (h.alt > top) { top = h.alt; tt = f.ms; az = h.az; } } if (!a) continue; const mag = solar(frame(tt, p), name, false).mag; if (name === 'Mercury' && top < 6) continue; const r = riseSet(p, { kind: 'solar', name }, t); out.push({ name, t: tt, alt: top, az, mag, from: a, to: b, rise: r.rise, set: r.set }); }
+  return out;
+}

@@ -12,7 +12,7 @@ const HINTS = ['Moon', 'Jupiter', 'M 31', 'M 42', 'Albireo', 'Orion', 'ISS'];
 /** Search with suggestions: a combobox driven by the keyboard too. */
 export default function Search({ e, cat, lang, t, onPick, onClose }: { e: SkyEngine | null; cat: Catalog | null; lang: Lang; t: SkyText; onPick: (x: Target) => void; onClose: () => void }) {
   const [q, setQ] = useState(''), [r, setR] = useState<{ q: string; list: Entry[]; fuzzy: boolean }>({ q: '', list: [], fuzzy: false }), [hints, setHints] = useState<Entry[]>([]), [i, setI] = useState(0), box = useRef<HTMLInputElement>(null), no = useRef(0);
-  useEffect(() => { box.current?.focus(); }, []);
+  useEffect(() => { box.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => { if (!cat) return; let on = true; void Promise.all(HINTS.map((h) => cat.find(h, 1))).then((x) => { if (on) setHints(x.flatMap((y) => y.list)); }); return () => { on = false; }; }, [cat]);
   useEffect(() => { if (!cat) return; const k = ++no.current, v = q.trim(); if (!v) { setR({ q: '', list: [], fuzzy: false }); return; } const id = setTimeout(() => { void cat.find(v).then((x) => { if (k === no.current) { setR({ q: v, ...x }); setI(0); } }); }, 60); return () => clearTimeout(id); }, [q, cat]);
   const list = q.trim() ? r.list : hints, pick = (x: Entry | undefined) => { if (x) onPick(x.make()); };
