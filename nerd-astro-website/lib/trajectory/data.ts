@@ -25,7 +25,7 @@ interface Index { made: string; from: number; to: number; craft: Record<string, 
 export interface Moment { kind: Kind; body?: string; km?: number; /** km is measured from the surface */ up?: boolean; t: number; text: string; plan?: boolean }
 export interface Mission extends Entry {
   launch: number; rocket: string; f: Flight; legs: Leg[]; moments: Moment[];
-  /** last day of interest: end of the mission, or the end of the known path for flights that go on */
+  /** end of the mission; Infinity for flights that go on */
   end: number; over: boolean; /** times in orbit around or on the surface of a body */
   stays: { body: string; from: number; to: number }[];
 }
@@ -54,15 +54,18 @@ function mission(c: Entry, ix: Index): Mission {
   }
   moments.sort((a, b) => a.t - b.t);
   const past = moments.filter((m) => !m.plan), over = c.state === 'ended', last = past[past.length - 1];
-  const end = c.result === 'fail' ? launch : over ? (c.events.length ? last.t : f.to ?? launch) : Math.max(f.until ?? 0, f.to ?? 0, Date.now());
+  const end = c.result === 'fail' ? launch : over ? (c.events.length ? last.t : f.to ?? launch) : Infinity;
   const stays: Mission['stays'] = [];
   for (const m of past) if ((m.kind === 'orbit' || m.kind === 'land') && !stays.some((s) => s.body === m.body)) {
     const gone = past.find((x) => x.t > m.t && x.kind === 'depart' && x.body === m.body);
     stays.push({ body: m.body!, from: m.t, to: gone?.t ?? (over ? Math.max(end, m.t) : Infinity) });
   }
+  // only the rocket stage has a known path: it stands for the crew until they reach the Moon
+  if (f.stage) f.to = Math.min(f.to!, stays[0]?.from ?? moments.find((m) => m.body === 'moon')?.t ?? Infinity);
   return { ...c, launch, rocket, f, legs: ix.calc[c.id] ?? [], moments, end, over, stays };
 }
 
+const trim = (p: Path, f: Flight): Path => { if (!f.stage) return p; const n = Math.min(p.t.length, seek(p.t, tdb(f.to!)) + 1); return { t: p.t.slice(0, n), p: p.p.slice(0, 3 * n), v: p.v.slice(0, 3 * n) }; };
 export async function loadWorld(): Promise<World> {
   const r = await fetch(`${BASE}index.json`);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -72,13 +75,13 @@ export async function loadWorld(): Promise<World> {
   for (const k of ['mercury', 'venus', 'emb', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto']) grids[k] = readGrid(p, BODY_UNIT.sun);
   grids.moon = readGrid(m, BODY_UNIT.earth);
   const missions = CATALOG.map((c) => mission(c, ix)), by = new Map(missions.map((x) => [x.id, x])), rough = new Map<string, Path>();
-  for (const id of ix.bundle) rough.set(id, readPath(all, ROUGH[ix.flights[id].view!]));
+  for (const id of ix.bundle) rough.set(id, trim(readPath(all, ROUGH[ix.flights[id].view!]), ix.flights[id]));
   return { made: v, from: ix.from, to: ix.to, missions, by, rough, fine: new Map(), grids, small: ix.small };
 }
 export async function loadPath(w: World, id: string): Promise<void> {
   const f = w.by.get(id)?.f;
   if (!f?.view || w.fine.has(id)) return;
-  const path = readPath(await unpack(`${id}.bin.gz`, w.made), UNIT[f.view]), key = SHARED[id];
+  const path = trim(readPath(await unpack(`${id}.bin.gz`, w.made), UNIT[f.view]), f), key = SHARED[id];
   w.fine.set(id, path);
   // the server renews the file of the telescopes page more often: both pages then show the same numbers
   if (key) try { w.fine.set(id, await renewed(path, key)); } catch { /* the saved path is enough */ }

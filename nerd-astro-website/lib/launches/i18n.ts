@@ -3,7 +3,7 @@ import type { Status } from './data.mjs';
 
 // Interface texts of the rocket launches section. Mission descriptions stay in English, as the source gives them.
 const en = {
-  nav: { next: 'Upcoming', archive: 'Archive', agencies: 'Agencies and rockets', trajectories: 'Solar system' },
+  nav: { next: 'Upcoming', archive: 'Archive', agencies: 'Agencies and rockets', trajectories: 'Solar System' },
   meta: {
     next: ['Rocket launches', 'Next rocket launches with a countdown, live streams and what each rocket carries. Times in your time zone.'],
     archive: ['Launch archive', 'Every rocket launch since 2020 with search, payloads, results and recordings.'],

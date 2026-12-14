@@ -23,7 +23,7 @@ async function satellite(net: number): Promise<number | null> {
 /** In the details of a launch: the way to its flight path, to the live orbit, or a plain word that there is none. Nothing for failed and future launches without a mission. */
 export default function TrajectoryLink({ l, lang, now }: { l: Launch; lang: Lang; now: number }) {
   const [found, setFound] = useState<Row[] | null>(null), [sat, setSat] = useState<number | null>(null), t = T[lang];
-  const orbit = typeof l.orbit === 'string' ? l.orbit : '', flown = l.net * 1000 < now && l.status === 'success';
+  const orbit = typeof l.orbit === 'string' ? l.orbit : '', flown = l.net < now && l.status === 'success';
   useEffect(() => {
     let off = false; setFound(null); setSat(null);
     (rows ??= import('@/data/trajectory/launches.json').then((m) => m.default as unknown as Row[])).then((r) => {
@@ -33,7 +33,7 @@ export default function TrajectoryLink({ l, lang, now }: { l: Launch; lang: Lang
     return () => { off = true; };
   }, [l.id, l.net, orbit, flown]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!found) return null;
-  if (found.length) return <p className="tj-go">{found.map((r) => <a key={r[0]} href={u(`/${lang}/launches/trajectories/?m=${r[0]}`)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.6" /><path d="M4 18C1 12 8 4 15 4.5M20 6c3 6-4 14-11 13.5" /></svg>{r[4] ? t.view : t.record}{found.length > 1 && `: ${r[1]}`}</a>)}</p>;
+  if (found.length) return <p className="tj-go">{found.length > 1 && <span>{t.view}:</span>}{found.map((r) => <a key={r[0]} href={u(`/${lang}/launches/trajectories/?m=${r[0]}`)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.6" /><path d="M4 18C1 12 8 4 15 4.5M20 6c3 6-4 14-11 13.5" /></svg>{found.length > 1 ? r[1] : r[4] ? t.view : t.record}</a>)}</p>;
   if (!flown || !orbit || orbit === 'Unknown') return null;
   return <p className="tj-go">{SHORT.test(orbit) ? t.sub : DEEP.test(orbit) ? t.none : t.near}{sat && <> <a href={u(`/${lang}/orbit/?sat=${sat}`)}>{t.live}</a></>}</p>;
 }

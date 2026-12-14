@@ -37,7 +37,8 @@ async function get(url, key, days, parse = (t) => t) {
       const r = await fetch(url, { signal: AbortSignal.timeout(180_000) });
       const t = await r.text();
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const out = parse(t);
+      // a refusal that names the limits of the data is an answer too
+      let out; try { out = parse(t); } catch (e) { if (e.final && e.limits) writeFileSync(file, t); throw e; }
       writeFileSync(file, t); asked++;
       await sleep(250);
       return out;
@@ -51,7 +52,7 @@ async function horizons(command, center, time, { elements = false, days = 0, qui
   const query = new URLSearchParams(q).toString();
   return get(`https://ssd.jpl.nasa.gov/api/horizons.api?${query}`, query, days, (t) => {
     const a = t.indexOf('$$SOE'), b = t.indexOf('$$EOE');
-    if (a < 0) { const m = /No ephemeris for target[^\n]*/.exec(t)?.[0] ?? t.slice(-400); const e = new Error(m.trim()); if (!/busy|unavailable|try again/i.test(t)) e.final = true; if (quiet) e.text = t; throw e; }
+    if (a < 0) { const m = /No ephemeris for target[^\n]*/.exec(t)?.[0] ?? t.slice(-400); const e = new Error(m.trim()); if (!/busy|unavailable|try again/i.test(t)) e.final = true; e.limits = /No ephemeris for target/.test(t); if (quiet) e.text = t; throw e; }
     const rows = t.slice(a + 5, b).trim().split('\n').map((l) => l.split(','));
     if (elements) return rows.map((c) => ({ t: (Number(c[0]) - JD0) * DAY, e: +c[2], i: +c[4], o: +c[5], w: +c[6], n: +c[8], M: +c[9], a: +c[11] }));
     const n = rows.length, path = { t: new Float64Array(n), p: new Float64Array(3 * n), v: new Float64Array(3 * n) };
@@ -134,7 +135,20 @@ function thin(s, tol) {
 }
 const closest = (s, i, view) => { let d = Infinity; for (const k of view === 'sun' ? PLANETS : ['moon', 'earth']) d = Math.min(d, dist(s, i, bodyAt(k, s.t[i], view))); return d; };
 /** The path as the page draws it for one flight: never more than a few millionths of the distance away from the samples. */
-const fine = (s, view) => thin(s, Float64Array.from(s.t, (_, i) => { const d = closest(s, i, view); return view === 'sun' ? Math.max(150, Math.min(dist(s, i, [0, 0, 0]) * 4e-6, d * 1e-3)) : Math.max(4, Math.min(150, d * 1e-3)); }));
+const allowed = (s, i, view) => { const d = closest(s, i, view); return view === 'sun' ? Math.max(150, Math.min(dist(s, i, [0, 0, 0]) * 4e-6, d * 1e-3)) : Math.max(4, Math.min(150, d * 1e-3)); };
+const fine = (s, view) => thin(s, Float64Array.from(s.t, (_, i) => allowed(s, i, view)));
+/** Stretches where the samples are too far apart: a sample left out is missed by the curve through its neighbours (a curve twice as short is 16 times better). */
+function sparse(s, view) {
+  const out = [], o = [0, 0, 0];
+  for (let i = 1; i < s.t.length - 1; i++) {
+    const a = s.t[i - 1], b = s.t[i + 1]; if (b - a <= 4) continue;
+    between(s, i - 1, i + 1, s.t[i], o);
+    if (dist(s, i, o) / 8 < allowed(s, i, view)) continue;
+    const step = Math.max(1, Math.floor(Math.min(s.t[i] - a, b - s.t[i]) / 4)), w = out[out.length - 1];
+    if (w && a <= w[1]) { w[1] = b; w[2] = Math.min(w[2], step); } else out.push([a, b, step]);
+  }
+  return out;
+}
 /** The same path with a few points only, for views with all flights at once. */
 function rough(path, view) {
   const t = new Set(path.t), n = path.t.length, s = [];
@@ -186,7 +200,13 @@ async function flight(m, launch) {
       if (best.d < PASS[k]) passes.push({ body: k, t: new Date(Math.round(utc(best.t) / 60000) * 60000).toISOString().slice(0, 16), km: Math.round(best.d - RADIUS[k]) });
     }
   }
-  const full = merge(parts), path = fine(full, m.view);
+  let full = merge(parts);
+  for (let round = 0; round < 4; round++) {
+    const holes = sparse(full, m.view); if (!holes.length) break;
+    if (process.env.VERBOSE) console.log(`  ${m.id}: more samples in ${holes.length} places`);
+    for (const [from, to, step] of holes) for (let x = from; x < to; x += 3000 * step) full = merge([full, await grab(x, Math.min(to, x + 3000 * step), step)]);
+  }
+  const path = fine(full, m.view);
   const orbits = [];
   if (dock && m.orbit) {
     const from = ref + 2 * DAY, to = Math.min(b, known) - 60, now = tdb(NOW), ts = new Set();
@@ -208,7 +228,6 @@ async function gcat() {
   return (cospar) => { const c = at.get(cospar); const m = c && /^(\d{4}) (\w{3}) +(\d+)(?: (\d\d)(\d\d)(?::(\d\d))?)?/.exec(c[2]); return m ? { ms: Date.parse(`${m[3]} ${m[2]} ${m[1]} ${m[4] ?? '00'}:${m[5] ?? '00'}:${m[6] ?? '00'} UTC`), rocket: c[3], tag: c[0] } : null; };
 }
 
-if (arg('check')) await check(); else await build();
 
 /** A flight from the SPICE samples: the same steps as for Horizons. */
 function fromSpice(x, from, to) {
@@ -292,7 +311,7 @@ function lookups(index, launchOf) {
 async function check() {
   const p = open('planets.bin.gz'); for (const k of Object.keys(GRID)) grids[k] = readGrid(p, BODY_UNIT.sun);
   grids.moon = readGrid(open('moon.bin.gz'), BODY_UNIT.earth);
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let seed = Number(arg("seed")?.split("=")[1] ?? 7); const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const show = (name, e, extra = '') => { e.sort((x, y) => x - y); console.log(`${name}\tmedian ${e[e.length >> 1].toFixed(0)} km\tmax ${e[e.length - 1].toFixed(0)} km${extra}`); };
   for (const k of [...Object.keys(GRID), 'earth', 'moon']) {
     const ts = Array.from({ length: 40 }, () => Math.round(BEGIN + rnd() * (END - BEGIN))).sort((x, y) => x - y);
@@ -307,7 +326,10 @@ async function check() {
     const ts = [...new Set(Array.from({ length: 40 }, (_, i) => { if (i % 2) return a + rnd() * (b - a); const j = Math.floor(rnd() * (path.t.length - 1)); return (path.t[j] + path.t[j + 1]) / 2; }).map((t) => Math.round(t)))].sort((x, y) => x - y);
     const h = await horizons(m.h, m.view === 'sun' ? '500@10' : '500@399', list(ts), { days: 0.0001 });
     const e = ts.map((t, i) => dist(h, i, at(path, t))), rel = Math.max(...ts.map((t, i) => e[i] / dist(h, i, [0, 0, 0])));
-    all.push(...e); show(m.id, e, `\t${(rel * 1e6).toFixed(1)} millionths of the distance`);
+    const worst = new Date(utc(ts[e.indexOf(Math.max(...e))])).toISOString().slice(0, 16);
+    all.push(...e); show(m.id, e, `\t${(rel * 1e6).toFixed(1)} millionths of the distance, worst at ${worst}`);
   }
   show('all flights', all);
 }
+
+if (arg('check')) await check(); else await build();

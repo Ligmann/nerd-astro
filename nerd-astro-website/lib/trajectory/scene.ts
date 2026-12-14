@@ -16,7 +16,7 @@ interface Line { id: string; calc: boolean; t: Float64Array; p: Float32Array; a:
 interface Hit { x: number; y: number; r: number; pick: Pick }
 interface Box { x: number; y: number; w: number; h: number }
 
-export const GAMMA = 0.38;
+export const GAMMA = 0.32;
 const DAY = 864e5, R = Math.PI / 180, SIZE: Record<string, number> = { sun: 9, mercury: 3.4, venus: 4.8, earth: 5.2, mars: 4.2, jupiter: 9, saturn: 7.4, uranus: 6, neptune: 6, pluto: 2.6, moon: 4 };
 const RINGS = [0.5, 1, 2, 5, 10, 20, 50, 100, 200];
 const INK = ['bg', 'grid', 'ink', 'muted', 'orbit', 'craft', 's0', 's1', 's2', 's3', 's4', 's5', 'sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'moon', 'small', 'star'] as const;
@@ -34,6 +34,7 @@ export class Scene {
   private g = GAMMA; private gTo = GAMMA; private lines: Line[] = []; private built = ''; private ink: Record<string, string> = {};
   private hits: Hit[] = []; private boxes: Box[] = []; private dirty = true; private raf = 0; private last = 0; private told = 0; private fitted = false; private auto = true;
   private orbits = new Map<string, { at: number; p: Float64Array }>(); private gone = false; private ro: ResizeObserver; private mo: MutationObserver; private stars: number[] = [];
+  /** corners covered by buttons: no names there */ taken: Box[] = [];
   private o: Vec = [0, 0, 0]; private q: [number, number] = [0, 0];
 
   constructor(private c: HTMLCanvasElement, private world: World, state: SceneState) {
@@ -108,18 +109,20 @@ export class Scene {
       if (!list.length || list.some((m) => !m.f.view)) ball(4.3);
       let long = !list.length;
       this.build();
-      for (const l of this.lines) for (let i = 0; i < l.t.length; i += 3) { add([l.p[3 * i], l.p[3 * i + 1], l.p[3 * i + 2]]); }
+      for (const l of this.lines) for (let i = 0, n = l.t.length - 1; i <= n; i = i < n ? Math.min(n, i + 3) : n + 1) add([l.p[3 * i], l.p[3 * i + 1], l.p[3 * i + 2]]);
+      if (list.some((m) => m.dest === 'moon')) add(this.unit(bodyAt(this.world, 'moon', min, 'earth'), min, u));
       if (list.length) add([0, 0, 0], 0.2);
       for (const m of list) if (['space', 'sun'].includes(m.dest) && m.end - m.launch > 200 * DAY) long = true;
       if (long) { for (const m of this.world.missions) if (!list.length && m.f.view === 'earth' && flying(m, t)) { const w = whereIs(this.world, m, t); if (w?.center === 'earth') add(this.unit(w.pos, min, u)); } for (const x of [-15.6, 15.6]) { const c = Math.cos(-this.cam.yaw), s = Math.sin(-this.cam.yaw); if (this.s.frame === 'sun') add([x * c, x * s, 0]); } }
     } else {
       const k = 1e4, r = RADIUS[view] / k; ball(r * 1.6);
       const all = this.closeup().orbits.map((x) => x.orbit[1] * (1 + x.orbit[2]) / k).sort((a, b) => a - b);
-      if (all.length) ball(Math.min(all[all.length - 1], Math.max(all[Math.floor(all.length * 0.6)] * 1.25, r * 6)));
+      if (all.length) ball(Math.min(all[all.length - 1], Math.max(all[Math.floor(all.length * 0.6)] * 1.15, r * 5)));
     }
     this.g = g;
-    const bw = Math.max(1e-6, box[2] - box[0]), bh = Math.max(1e-6, box[3] - box[1]), pad = this.w < 560 ? 26 : 54;
-    this.to((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, Math.min((this.w - 2 * pad) / bw, (this.h - 2 * pad) / bh), smooth);
+    const bw = Math.max(1e-6, box[2] - box[0]), bh = Math.max(1e-6, box[3] - box[1]), [l, rt, tp, bt] = this.w < 560 ? [22, 60, view === 'sun' ? 52 : 24, 40] : [46, 70, view === 'sun' ? 40 : 34, 40];   // buttons lie at the top and on the right
+    const z = Math.min((this.w - l - rt) / bw, (this.h - tp - bt) / bh);
+    this.to((box[0] + box[2]) / 2 + (rt - l) / 2 / z, (box[1] + box[3]) / 2 + (bt - tp) / 2 / z, z, smooth);
   }
   get angle() { return this.cam.pitch; }
   zoom(f: number, px = this.w / 2, py = this.h / 2, smooth = false) {
@@ -231,11 +234,13 @@ export class Scene {
   private label(text: string, x: number, y: number, o: { color?: string; bold?: boolean; size?: number; gap?: number; must?: boolean; pill?: string } = {}) {
     const c = this.x, size = o.size ?? 12; c.font = `${o.bold ? 600 : 500} ${size}px Geist, system-ui, sans-serif`;
     const w = c.measureText(text).width + (o.pill ? c.measureText(o.pill).width + 16 : 0), gap = o.gap ?? 8;
-    const at = [[x + gap, y - size / 2], [x - gap - w, y - size / 2], [x - w / 2, y - gap - size], [x - w / 2, y + gap]];
-    for (const [bx, by] of at) {
+    const at = [[x + gap, y - size / 2], [x - gap - w, y - size / 2], [x - w / 2, y - gap - size], [x - w / 2, y + gap], [x + gap * 0.7, y - gap * 0.7 - size], [x + gap * 0.7, y + gap * 0.7], [x - gap * 0.7 - w, y - gap * 0.7 - size], [x - gap * 0.7 - w, y + gap * 0.7], [x - w / 2, y - gap - 2.1 * size], [x - w / 2, y + gap + 1.1 * size]];
+    for (let i = 0; i < at.length; i++) {
+      const [bx, by] = at[i];
       const b = { x: bx - 2, y: by - 1, w: w + 4, h: size + 2 };
       if (b.x < 2 || b.x + b.w > this.w - 2 || b.y < 2 || b.y + b.h > this.h - 2) continue;
       if (this.boxes.some((k) => b.x < k.x + k.w && b.x + b.w > k.x && b.y < k.y + k.h && b.y + b.h > k.y)) continue;
+      if (i > 7) { c.strokeStyle = this.ink.muted; c.lineWidth = 1; c.beginPath(); c.moveTo(x, i === 8 ? y - gap + 3 : y + gap - 3); c.lineTo(x, i === 8 ? by + size : by); c.stroke(); }
       this.boxes.push(b); c.textBaseline = 'top'; c.textAlign = 'left'; c.lineJoin = 'round'; c.strokeStyle = this.ink.bg; c.lineWidth = 3.5; c.strokeText(text, bx, by); c.fillStyle = o.color ?? this.ink.ink; c.fillText(text, bx, by);
       if (o.pill) { const pw = c.measureText(o.pill).width + 10, px = bx + w - pw; c.fillStyle = this.ink.craft; c.beginPath(); c.roundRect(px, by - 2, pw, size + 4, 8); c.fill(); c.fillStyle = this.ink.bg; c.fillText(o.pill, px + 5, by + 0.5); }
       return;
@@ -259,7 +264,7 @@ export class Scene {
   }
   private draw() {
     const c = this.x, ink = this.ink, { view } = this.s;
-    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.fillStyle = ink.bg; c.fillRect(0, 0, this.w, this.h); this.hits = []; this.boxes = [];
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.fillStyle = ink.bg; c.fillRect(0, 0, this.w, this.h); this.hits = []; this.boxes = this.taken.slice();
     if (ink.star !== 'none') { c.fillStyle = ink.star; for (let i = 0; i < this.stars.length; i += 3) { c.globalAlpha = 0.15 + this.stars[i + 2] * 0.5; const r = this.stars[i + 2] > 0.85 ? 1.5 : 1; c.fillRect(this.stars[i] * this.w, this.stars[i + 1] * this.h, r, r); } c.globalAlpha = 1; } else {
       c.strokeStyle = ink.grid; c.lineWidth = 1; c.beginPath(); for (let x = 0.5; x < this.w; x += 16) { c.moveTo(x, 0); c.lineTo(x, this.h); } for (let y = 0.5; y < this.h; y += 16) { c.moveTo(0, y); c.lineTo(this.w, y); } c.stroke();
     }
@@ -304,7 +309,8 @@ export class Scene {
     // orbits of the planets, one lap around this moment
     for (const k of PLANETS) {
       const year = yearOf(k); let o = this.orbits.get(k);
-      const step = Math.round(min / 1440 / (year / 2));
+      const step = year > 3e4 ? 0 : Math.round(min / 1440 / (year / 2));
+      if (!o && year > 3e4) { o = { at: 0, p: this.ellipse(k) }; this.orbits.set(k, o); }
       if (!o || o.at !== step) { const n = 180, p = new Float64Array(3 * n + 3), mid = step * year / 2 * 1440, lo = tdb(w.from) + 1440, hi = tdb(w.to) - 1440; for (let i = 0; i <= n; i++) { const x = Math.max(lo, Math.min(hi, mid + (i / n - 0.5) * year * 1440)); p.set(bodyAt(w, k, x, 'sun'), 3 * i); } o = { at: step, p }; this.orbits.set(k, o); }
       c.strokeStyle = ink.orbit; c.lineWidth = 1; c.beginPath(); let started = false, lx = 0, ly = 0, lz = 0;
       for (let i = 0; i < o.p.length; i += 3) { if (started && o.p[i] === lx && o.p[i + 1] === ly && o.p[i + 2] === lz) continue; lx = o.p[i]; ly = o.p[i + 1]; lz = o.p[i + 2]; this.unit([lx, ly, lz], 0, u); const q = this.screen(u[0], u[1], u[2]); if (started) c.lineTo(q[0], q[1]); else { c.moveTo(q[0], q[1]); started = true; } }
@@ -325,7 +331,10 @@ export class Scene {
       if (p.how === 'body') { const b = p.body === 'moon' ? 'earth' : p.body!; at.set(b, (at.get(b) ?? 0) + 1); if (w.small[b]) { this.unit(p.pos, min, u); const q = this.screen(u[0], u[1], u[2]); dots.push({ m, x: q[0], y: q[1], calc: false }); } continue; }
       this.unit(p.pos, min, u); const q = this.screen(u[0], u[1], u[2]), x = q[0], y = q[1]; dots.push({ m, x, y, calc: p.how === 'calc' });
       const path = sel.includes(m.id) ? null : pathOf(w, m.id);
-      if (path && p.how === 'path') { c.strokeStyle = ink.craft; c.lineWidth = 1.3; const from = Math.max(path.t[0], min - 300 * 1440), o: Vec = [0, 0, 0]; let lx = 0, ly = 0; for (let i = 0; i <= 14; i++) { const x1 = from + (min - from) * i / 14, j = Math.min(path.t.length - 2, seek(path.t, x1)); between(path, j, j + 1, x1, o); this.unit(o, x1, u); const r = this.screen(u[0], u[1], u[2]); if (i) { c.globalAlpha = 0.06 + 0.4 * i / 14; c.beginPath(); c.moveTo(lx, ly); c.lineTo(r[0], r[1]); c.stroke(); } lx = r[0]; ly = r[1]; } c.globalAlpha = 1; }
+      if (path && p.how === 'path') { c.strokeStyle = ink.craft; c.lineWidth = 1.3; const from = Math.max(path.t[0], min - Math.min(300, 95 * Math.pow(Math.hypot(p.pos[0], p.pos[1], p.pos[2]) / AU, 1.5)) * 1440), o: Vec = [0, 0, 0]; let lx = 0, ly = 0, first = true;
+        const put = (j: number, x1: number) => { between(path, j, j + 1, x1, o); this.unit(o, x1, u); const r = this.screen(u[0], u[1], u[2]); if (!first) { c.globalAlpha = 0.04 + 0.42 * (x1 - from) / (min - from || 1); c.beginPath(); c.moveTo(lx, ly); c.lineTo(r[0], r[1]); c.stroke(); } first = false; lx = r[0]; ly = r[1]; };
+        for (let j = seek(path.t, from); j < path.t.length - 1 && path.t[j] < min; j++) { const a = Math.max(from, path.t[j]), b = Math.min(min, path.t[j + 1]), n = Math.min(60, Math.max(2, Math.ceil(this.parts(path, j, 1) / 2))); for (let i = 0; i < n; i++) put(j, a + (b - a) * i / n); if (b === min) put(j, min); }
+        c.globalAlpha = 1; }
     }
     // planets
     const bodies: { k: string; x: number; y: number; r: number }[] = [];
@@ -333,9 +342,20 @@ export class Scene {
     dots.sort((a, b) => Number(sel.includes(a.m.id)) - Number(sel.includes(b.m.id)));
     for (const d of dots) { if (d.x > -20 && d.y > -20 && d.x < this.w + 20 && d.y < this.h + 20) { this.craft(d.m, d.x, d.y, d.calc); this.boxes.push({ x: d.x - 4, y: d.y - 4, w: 8, h: 8 }); } }
     for (const d of dots) if (sel.includes(d.m.id) || hover === `craft:${d.m.id}`) this.label(d.m.name, d.x, d.y, { bold: true, size: 13, gap: 13, must: true });
-    for (const b of bodies) { const n = at.get(b.k) ?? 0, main = !['pluto'].includes(b.k) || z > 60; if (main || w.small[b.k]) this.label(this.s.name(b.k), b.x, b.y, { gap: b.r + (b.k === 'saturn' ? 9 : 5), color: ink.ink, bold: !!n, pill: n > 0 && !w.small[b.k] ? String(n) : undefined, must: hover === `body:${b.k}` }); }
-    for (const r of RINGS) { const R0 = Math.pow(r, this.g) * z; if (R0 > 46 && R0 < Math.max(this.w, this.h) * 4) this.ring(Math.pow(r, this.g), `${r.toLocaleString()} ${this.s.au}`); }
+    for (const b of bodies) { const n = at.get(b.k) ?? 0, main = b.k !== 'pluto' || this.w > 560 || z > 120; if (main) this.label(this.s.name(b.k), b.x, b.y, { gap: b.r + (b.k === 'saturn' ? 9 : 5), color: ink.ink, bold: !!n, pill: n > 0 && !w.small[b.k] ? String(n) : undefined, must: hover === `body:${b.k}` }); }
+    for (const r of RINGS) { const R0 = Math.pow(r, this.g) * z; if (R0 > 46 && R0 < Math.max(this.w, this.h) * 4) this.ring(Math.pow(r, this.g), `${r.toLocaleString(document.documentElement.lang || 'en')} ${this.s.au}`); }
     if (!sel.length || this.w > 700) for (const d of dots) if (!sel.includes(d.m.id) && hover !== `craft:${d.m.id}`) this.label(d.m.name.replace(/ \(.*/, '').replace('Nancy Grace ', ''), d.x, d.y, { size: 11, gap: 7, color: ink.muted });
+  }
+  /** The whole orbit of a planet whose year is longer than the data: the ellipse around the Sun through three known places. */
+  private ellipse(k: string) {
+    const w = this.world, [a, b, c] = [0.02, 0.5, 0.98].map((f) => [...bodyAt(w, k, tdb(w.from + (w.to - w.from) * f), 'sun')]), len = (v: Vec) => Math.hypot(v[0], v[1], v[2]), dot = (u: Vec, v: Vec) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+    const X = a.map((v) => v / len(a)), q = dot(c, X), y = c.map((v, i) => v - q * X[i]), Y = y.map((v) => v / len(y));
+    // r = p - g * x - h * y holds for every point of an orbit with the Sun in the focus
+    const row = (v: Vec) => [1, -dot(v, X), -dot(v, Y), len(v)], m = [row(a), row(b), row(c)];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== j) { const f = m[j][i] / m[i][i]; for (let n = 0; n < 4; n++) m[j][n] -= f * m[i][n]; }
+    const [P, g, h] = m.map((v, i) => v[3] / v[i]), out = new Float64Array(3 * 181);
+    for (let i = 0; i <= 180; i++) { const t = i * 2 * R, d = P / (1 + g * Math.cos(t) + h * Math.sin(t)); for (let n = 0; n < 3; n++) out[3 * i + n] = d * (Math.cos(t) * X[n] + Math.sin(t) * Y[n]); }
+    return out;
   }
   private cache: { day: number; list: Mission[] } = { day: -1, list: [] };
   private moving(t: number) { const day = Math.floor(t / 36e5) + this.s.sel.join().length / 1e3; if (this.cache.day !== day) this.cache = { day, list: this.world.missions.filter((m) => flying(m, t) || (this.s.sel.includes(m.id) && m.result !== 'fail' && m.result !== 'stuck')) }; return this.cache.list; }
@@ -368,10 +388,14 @@ export class Scene {
     const p = bodyAt(this.world, view, tdb(t), 'sun'), q = this.turn(-p[0], -p[1], -p[2]), light: [number, number] = [q[0], q[1]], u: Vec = [0, 0, 0], tops: { m: Mission; x: number; y: number; o: Orbit }[] = [];
     const half = (front: boolean) => { for (const { m, orbit } of list) {
       const i = sel.indexOf(m.id), hot = hover === `craft:${m.id}`, el = orbit.slice(1) as unknown as Elements; c.strokeStyle = i >= 0 ? ink[`s${i}`] : ink.craft; c.globalAlpha = i >= 0 || hot ? 1 : 0.55; c.lineWidth = i >= 0 ? 2.4 : 1.3;
-      c.beginPath(); let open = false; const cs = Math.cos(this.cam.yaw), sn = Math.sin(this.cam.yaw);
-      for (let a = 0; a <= 180; a++) { onOrbit(el, a * 2 * R, u); const f = -(u[0] * sn + u[1] * cs) * Math.cos(this.cam.pitch) + u[2] * Math.sin(this.cam.pitch); if ((f > 0) !== front) { open = false; continue; } const s = this.screen(u[0] / k, u[1] / k, u[2] / k); if (open) c.lineTo(s[0], s[1]); else { c.moveTo(s[0], s[1]); open = true; } }
+      c.beginPath(); let open = false, px = 0, py = 0; const cs = Math.cos(this.cam.yaw), sn = Math.sin(this.cam.yaw);
+      for (let a = 0; a <= 180; a++) { onOrbit(el, a * 2 * R, u); const f = -(u[0] * sn + u[1] * cs) * Math.cos(this.cam.pitch) + u[2] * Math.sin(this.cam.pitch); const s = this.screen(u[0] / k, u[1] / k, u[2] / k), x1 = s[0], y1 = s[1]; if ((f > 0) === front) { if (!open) c.moveTo(a ? px : x1, a ? py : y1); c.lineTo(x1, y1); open = true; } else open = false; px = x1; py = y1; }
       c.stroke(); c.globalAlpha = 1;
-      if (front) { onOrbit(el, Math.PI, u); const s = this.screen(u[0] / k, u[1] / k, u[2] / k); tops.push({ m, x: s[0], y: s[1], o: orbit }); }
+      if (front) for (const a of [180, 150, 210, 120, 240, 90, 270, 60, 300]) { // the name stands at the far end of the orbit, or where the orbit is in the picture
+        onOrbit(el, a * R, u); const s = this.screen(u[0] / k, u[1] / k, u[2] / k), px = s[0], py = s[1];
+        if (a !== 300 && (px < 20 || py < 20 || px > this.w - 130 || py > this.h - 30 || Math.hypot(px - x, py - y) < R0 + 3 || tops.some((b) => Math.hypot(b.x - px, b.y - py) < 24))) continue;
+        tops.push({ m, x: px, y: py, o: orbit }); break;
+      }
     } };
     half(false); this.ball(view, x, y, R0, light); this.boxes.push({ x: x - R0, y: y - R0, w: 2 * R0, h: 2 * R0 }); half(true);
     tops.sort((a, b) => Number(sel.includes(b.m.id)) - Number(sel.includes(a.m.id)));

@@ -10,8 +10,8 @@ import { u, type Lang } from '@/lib/site';
 export function place(w: World, m: Mission, t: number, lang: Lang, x: Text): string {
   if (t < m.launch) return x.where.before;
   const p = whereIs(w, m, t);
-  if (m.over && t > m.end && m.result !== 'ok') return x.result[m.result];
-  if (m.over && t > m.end) return x.where.over;
+  if (m.over && t >= m.end && m.result !== 'ok') return x.result[m.result];
+  if (m.over && t >= m.end && !p) return x.where.over;
   const stay = m.stays.find((s) => t >= s.from && t <= s.to);
   if (p?.how === 'body' && p.body) return p.ground && !m.f.orbits ? x.where.ground(body(lang, p.body, lang === 'en' ? 1 : lang === 'pl' ? 2 : 0)) : ['eml2', 'l1', 'l2'].includes(p.body) ? x.where.at(body(lang, p.body, 1)) : m.f.orbits || isHost(p.body) ? x.where.orbit(body(lang, p.body, 2)) : cap1(x.where.at(body(lang, p.body, 1)));
   if (stay && !p) return cap1(x.where.at(body(lang, stay.body, 1)));
@@ -20,7 +20,7 @@ export function place(w: World, m: Mission, t: number, lang: Lang, x: Text): str
   const n = numbers(w, m, t)!, f = far(lang, x, n.earth);
   // simplified paths are good to about 1%: fewer digits until the exact one is loaded
   const r = w.fine.has(m.id) || n.earth > 2e6 ? f : far(lang, x, Number(n.earth.toPrecision(2)));
-  return `${x.num.earth}: ${n.earth > 2e6 ? f[2] : `${r[0]} ${r[1]}`}`;
+  return `${x.num.earth}: ${n.earth > 6e7 ? f[2] : `${r[0]} ${r[1]}`}`;
 }
 
 const Close = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>;
@@ -37,7 +37,7 @@ export default function MissionPanel({ lang, x, w, m, k, t, about, archive, foll
   const share = async () => { try { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { window.prompt(P.share, location.href); } };
   const host = m.stays.map((q) => q.body).find(isHost), late = f.to && f.view && t > f.to;
   const state = m.state === 'active' ? x.states.active : m.state === 'unknown' ? x.states.unknown : x.result[m.result];
-  const stat = (label: string, v: [string, string] | null, sub?: string) => <div><dt>{label}</dt><dd>{v ? <><b>{v[0]}</b> {v[1]}</> : <span className="tj-dim">{x.num.none}</span>}{sub && <small>{sub}</small>}</dd></div>;
+  const stat = (label: string, v: [string, string] | null, sub?: string) => <div><dt>{label}</dt><dd>{v ? <><b>{v[0]}</b> {v[1]}</> : <span className="tj-dim" aria-label={x.num.none}>–</span>}{sub && <small>{sub}</small>}</dd></div>;
   return (
     <article className={`tj-panel tj-c${k}`} aria-labelledby="tj-panel-t">
       <header>
@@ -47,7 +47,7 @@ export default function MissionPanel({ lang, x, w, m, k, t, about, archive, foll
         <p className="tj-place">{moving ? place(w, m, t, lang, x) : x.result[m.result]}</p>
       </header>
       <p className="tj-about">{about ?? x.auto[m.result]}</p>
-      {moving && <dl className="tj-nums" aria-live="off">{stat(x.num.earth, e && [e[0], e[1]], e?.[2])}{stat(x.num.sun, s && [s[0], s[1]], s?.[2])}{stat(x.num.speed, n?.speed != null ? [kms(lang, n.speed), x.unit.kms] : null, n?.speed != null ? (f.view === 'earth' ? x.num.speedEarth : x.num.speedSun) : undefined)}{stat(x.num.light, r && [r[0], r[1]])}</dl>}
+      {n && <dl className="tj-nums" aria-live="off">{stat(x.num.earth, e && [e[0], e[1]], e?.[2])}{stat(x.num.sun, s && [s[0], s[1]], s?.[2])}{stat(x.num.speed, n?.speed != null ? [kms(lang, n.speed), x.unit.kms] : null, n?.speed != null ? (f.view === 'earth' ? x.num.speedEarth : x.num.speedSun) : undefined)}{stat(x.num.light, r && [r[0], r[1]])}</dl>}
       <div className="tj-acts">
         {canFollow && <button type="button" className="tj-btn" aria-pressed={follow} onClick={() => setFollow(!follow)}>{P.follow}</button>}
         {host && (f.orbits || m.state !== 'ended') && <button type="button" className="tj-btn" onClick={() => openHost(host)}>{P.orbitAt(body(lang, host, 2))}</button>}

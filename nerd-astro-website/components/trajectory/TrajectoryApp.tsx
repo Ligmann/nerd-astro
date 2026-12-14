@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HOSTS, flying, isHost, loadPath, loadWorld, type Host, type Mission, type World } from '@/lib/trajectory/data';
+import { HOSTS, flying, isHost, loadPath, loadWorld, utc, whereIs, type Host, type Mission, type World } from '@/lib/trajectory/data';
 import { count } from '@/lib/trajectory/format';
 import { Scene, atBody, type Frame, type Pick, type View } from '@/lib/trajectory/scene';
 import { body, moment, text } from '@/lib/trajectory/text';
@@ -15,7 +15,7 @@ const iso = (t: number) => new Date(t).toISOString().slice(0, 16);
 function rangeOf(w: World, sel: string[], now: number): [number, number] {
   const list = sel.map((id) => w.by.get(id)).filter((m): m is Mission => !!m);
   if (!list.length) return [FIRST, now];
-  const end = (m: Mission) => { const path = m.f.view ? m.f.to ?? 0 : 0; return m.over ? Math.max(m.end, Math.min(path, now)) : Math.max(now, m.stays.some((s) => s.to === Infinity) ? 0 : path); };
+  const end = (m: Mission) => { const path = (m.f.view && m.f.to) || -Infinity; return m.over ? Math.max(m.end, Math.min(path, now)) : Math.max(now, m.stays.some((s) => s.to === Infinity) ? -Infinity : path); };
   const a = Math.min(...list.map((m) => m.launch)), b = Math.max(...list.map(end));
   return [a, Math.max(b, a + DAY)];
 }
@@ -62,6 +62,14 @@ export default function TrajectoryApp({ lang, about, archive }: { lang: Lang; ab
     return () => { s.destroy(); scene.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world]);
+  useEffect(() => { // on a phone the open tab may lie outside the bar
+    for (const e of document.querySelectorAll<HTMLElement>('.lx-tabs [aria-current], .tj-head [aria-current]')) { const b = e.parentElement!; b.scrollLeft = e.offsetLeft - b.offsetLeft - (b.clientWidth - e.offsetWidth) / 2; }
+  }, []);
+  useEffect(() => { // buttons over the map: the drawing keeps names away from them
+    const s = scene.current, stage = canvas.current?.parentElement; if (!s || !stage) return;
+    const f = () => { const o = stage.getBoundingClientRect(); s.taken = [...stage.querySelectorAll('.tj-tools, .tj-scale, .tj-note')].map((e) => e.getBoundingClientRect()).filter((b) => b.width).map((b) => ({ x: b.left - o.left - 4, y: b.top - o.top - 4, w: b.width + 8, h: b.height + 8 })); s.set({}, false); };
+    const id = requestAnimationFrame(f), ro = new ResizeObserver(f); ro.observe(stage); return () => { cancelAnimationFrame(id); ro.disconnect(); };
+  }, [world, view, squeezed]);
   useEffect(() => { const f = () => setFull(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
 
   /* ---------- actions ---------- */
@@ -75,7 +83,9 @@ export default function TrajectoryApp({ lang, about, archive }: { lang: Lang; ab
     stop(); setFilm(false); setFollow(false); setSel(ids); setMain(lead?.id ?? ''); load(list);
     const r = rangeOf(world, list, now.current); setSpeed(tempo(r));
     const going = !lead || list.some((id) => !world.by.get(id)!.over);
-    const when = at ?? (going ? Date.now() : r[1]), lives = at === undefined && going;
+    // a finished flight opens at its last known place
+    const last = (m: Mission) => (whereIs(world, m, r[1]) ? r[1] : Math.min(r[1], Math.max((m.f.view && m.f.to) || -Infinity, ...m.legs.map((l) => utc(l[1]) - 6e4)))), placed = lead ? last(lead) : r[1];
+    const when = at ?? (going ? Date.now() : Number.isFinite(placed) ? placed : r[1]), lives = at === undefined && going;
     setLive(lives); setT(when);
     const to = v ?? (lead ? homeView(lead) : view === 'earth' ? 'earth' : 'sun'), fr = lead && to === 'earth' ? homeFrame(lead) : frame;
     setView(to); setFrame(fr);
@@ -148,25 +158,26 @@ export default function TrajectoryApp({ lang, about, archive }: { lang: Lang; ab
     let a = null as (typeof marks)[number] | null; for (const q of marks) { if (q.t > t) break; a = q; }
     return a && (chosen.length || t - a.t < 400 * DAY) ? `${chosen.length === 1 ? '' : `${a.m.name}: `}${moment(lang, a.e, a.m)}` : '';
   }, [world, live, marks, t, chosen.length, lang]);
-  const under = useMemo(() => (world && !chosen.length ? world.missions.filter((q) => flying(q, t)).length : 0), [world, chosen.length, Math.floor(t / DAY)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const under = useMemo(() => (world && !chosen.length ? world.missions.filter((q) => q.id !== 'roadster' && flying(q, t)).length : 0), [world, chosen.length, Math.floor(t / DAY)]); // eslint-disable-line react-hooks/exhaustive-deps
   const here = useMemo(() => (world && isHost(view) ? atBody(world, view, t) : null), [world, view, Math.floor(t / DAY)]); // eslint-disable-line react-hooks/exhaustive-deps
   const onMap = m && ((view === 'sun' && homeView(m) === 'sun') || (view === 'earth' && m.f.view === 'earth')), k = Math.max(0, sel.indexOf(main));
   const V = x.views, tabs: [View, string][] = [['sun', V.sun], ['earth', V.earth]];
 
   return (
-    <div className={`tj${full ? ' is-full' : ''}`} ref={frameEl}>
+    <div className={`tj${full ? ' is-full' : ''}`} ref={frameEl} onClick={(e) => { // after a click with the mouse the space bar belongs to the film again
+      if (e.detail > 0) (e.target as HTMLElement).closest('button')?.blur(); }}>
       <div className="tj-main">
         <div className="tj-bar">
           <div className="tj-seg tj-seg--views" role="group" aria-label={V.label}>
             {tabs.map(([v, label]) => <button key={v} type="button" aria-pressed={view === v} onClick={() => look(v)}>{label}</button>)}
             {isHost(view) && <button type="button" aria-pressed="true">{body(lang, view)}</button>}
           </div>
-          {view === 'sun' && <div className="tj-seg" role="group" aria-label={x.scale.label}><button type="button" aria-pressed={squeezed} onClick={() => setScale(true)} title={x.scale.squeezedNote}>{x.scale.squeezed}</button><button type="button" aria-pressed={!squeezed} onClick={() => setScale(false)} title={x.scale.realNote}>{x.scale.real}</button></div>}
           {view === 'earth' && <label className="tj-frame"><span>{x.frame.label}</span><select value={frame} onChange={(e) => { const f = e.target.value as Frame; setFrame(f); scene.current?.set({ frame: f }); }}>{(['stars', 'sun', 'moon'] as const).map((f) => <option key={f} value={f}>{x.frame[f]}</option>)}</select></label>}
         </div>
         <div className="tj-stage">
           <canvas ref={canvas} tabIndex={0} role="img" aria-label={x.map} />
           {!world && <div className="tj-load" role="status">{error ? <><p>{x.failed}</p><button type="button" className="tj-btn" onClick={() => setTries(tries + 1)}>{x.retry}</button></> : <><i aria-hidden="true" /><p>{x.loading}</p></>}</div>}
+          {view === 'sun' && <div className="tj-seg tj-scale" role="group" aria-label={x.scale.label}><button type="button" aria-pressed={squeezed} onClick={() => setScale(true)} title={x.scale.squeezedNote}>{x.scale.squeezed}</button><button type="button" aria-pressed={!squeezed} onClick={() => setScale(false)} title={x.scale.realNote}>{x.scale.real}</button></div>}
           {world && <div className="tj-tools">
             <Tool label={x.tools.in} d="M12 5v14M5 12h14" run={() => scene.current?.zoom(1.6, undefined, undefined, true)} /><Tool label={x.tools.out} d="M5 12h14" run={() => scene.current?.zoom(1 / 1.6, undefined, undefined, true)} />
             <Tool label={x.tools.fit} d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" run={() => scene.current?.fit()} /><Tool label={x.tools.tilt} d="M3 12c0-2.8 4-5 9-5s9 2.2 9 5-4 5-9 5-9-2.2-9-5zM12 3v18" run={() => scene.current?.tilt()} />
