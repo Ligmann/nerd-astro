@@ -31,10 +31,11 @@ const T = {
     addHere: 'Add this spot', cancel: 'Cancel', bortle: 'Sky (Bortle)', bortleHint: 'suggested from the atlas, change it if you know better',
     sqm: 'SQM reading (optional)', sqmPh: 'e.g. 21.4', name: 'Name, surname or nickname', place: 'Place name', placePh: 'e.g. Bieszczady, Wetlina pass',
     target: 'What did you shoot (optional)', targetPh: 'e.g. M31, Milky Way', note: 'Note (access, horizon, tips)', photo: 'Astro photo (optional)',
-    photoHint: 'JPG/PNG. Location data is removed from the file.', send: 'Publish on the map', sending: 'Uploading…', sent: 'Done, your spot is on the map.',
-    errs: { name: 'Enter a name or nickname (min. 2 characters).', where: 'The spot must be in Poland.', rate: 'Too many spots from you in the last hour, try later.', photo: 'This photo could not be read. Try a JPG.', any: 'Something went wrong, try again.' },
+    photoHint: 'JPG/PNG. Location data is removed from the file.', send: 'Send for approval', sending: 'Uploading…', sent: 'Thank you. Your spot is waiting for approval and will appear on the map once it is approved.',
+    errs: { name: 'Enter a name or nickname (min. 2 characters).', where: 'The spot must be in Poland.', rate: 'Too many spots from you in the last hour, try later.', photo: 'This photo could not be read. Try a JPG.', full: 'Too many spots are waiting for approval right now, try again in a few days.', any: 'Something went wrong, try again.' },
     outside: 'This place is outside Poland. The map collects spots in Poland only.',
-    pub: 'Everything you send is public. Please add only places that are legal to visit.',
+    home: 'We store and show the position rounded to about 100 m. Do not add your own home or garden, and do not put an exact address in the text.',
+    pub: 'We check every spot before it is published. After approval, everything you send here is public. Please add only places that are legal to visit.',
     bortleNames: ['', 'excellent dark sky', 'truly dark', 'rural', 'rural/suburban', 'suburban', 'bright suburban', 'suburban/urban', 'city', 'inner city'],
     by: 'by', shot: 'Shot',
   },
@@ -52,10 +53,11 @@ const T = {
     addHere: 'Dodaj tę miejscówkę', cancel: 'Anuluj', bortle: 'Niebo (Bortle)', bortleHint: 'podpowiedź z atlasu, zmień, jeśli wiesz lepiej',
     sqm: 'Pomiar SQM (opcjonalnie)', sqmPh: 'np. 21,4', name: 'Imię, nazwisko lub pseudonim', place: 'Nazwa miejsca', placePh: 'np. Bieszczady, Przełęcz Wyżna',
     target: 'Co było na zdjęciu (opcjonalnie)', targetPh: 'np. M31, Droga Mleczna', note: 'Notatka (dojazd, horyzont, wskazówki)', photo: 'Zdjęcie astro (opcjonalnie)',
-    photoHint: 'JPG/PNG. Dane o lokalizacji są usuwane z pliku.', send: 'Opublikuj na mapie', sending: 'Wysyłam…', sent: 'Gotowe, Twoja miejscówka jest na mapie.',
-    errs: { name: 'Wpisz imię lub pseudonim (min. 2 znaki).', where: 'Miejscówka musi być w Polsce.', rate: 'Za dużo miejscówek w ostatniej godzinie, spróbuj później.', photo: 'Nie da się odczytać zdjęcia. Spróbuj JPG.', any: 'Coś poszło nie tak, spróbuj jeszcze raz.' },
+    photoHint: 'JPG/PNG. Dane o lokalizacji są usuwane z pliku.', send: 'Wyślij do zatwierdzenia', sending: 'Wysyłam…', sent: 'Dziękujemy. Twoja miejscówka czeka na zatwierdzenie i pojawi się na mapie, gdy ją zaakceptujemy.',
+    errs: { name: 'Wpisz imię lub pseudonim (min. 2 znaki).', where: 'Miejscówka musi być w Polsce.', rate: 'Za dużo miejscówek w ostatniej godzinie, spróbuj później.', photo: 'Nie da się odczytać zdjęcia. Spróbuj JPG.', full: 'Teraz zbyt wiele miejscówek czeka na zatwierdzenie, spróbuj za kilka dni.', any: 'Coś poszło nie tak, spróbuj jeszcze raz.' },
     outside: 'To miejsce jest poza Polską. Mapa zbiera miejscówki tylko z Polski.',
-    pub: 'Wszystko, co wyślesz, jest publiczne. Dodawaj tylko miejsca, do których można legalnie wejść.',
+    home: 'Pozycję zapisujemy i pokazujemy w zaokrągleniu do około 100 m. Nie dodawaj własnego domu ani ogrodu i nie wpisuj dokładnego adresu.',
+    pub: 'Każdą miejscówkę sprawdzamy przed publikacją. Po zatwierdzeniu wszystko, co tu wyślesz, jest publiczne. Dodawaj tylko miejsca, do których można legalnie wejść.',
     bortleNames: ['', 'idealnie ciemne niebo', 'naprawdę ciemne', 'wiejskie', 'wieś/przedmieścia', 'przedmieścia', 'jasne przedmieścia', 'przedmieścia/miasto', 'miasto', 'centrum miasta'],
     by: 'dodał(a)', shot: 'Na zdjęciu',
   },
@@ -72,14 +74,18 @@ const T = {
     addHere: 'Diesen Platz hinzufügen', cancel: 'Abbrechen', bortle: 'Himmel (Bortle)', bortleHint: 'Vorschlag aus dem Atlas, ändere ihn, wenn du es besser weißt',
     sqm: 'SQM-Messung (optional)', sqmPh: 'z. B. 21,4', name: 'Name, Nachname oder Nickname', place: 'Ortsname', placePh: 'z. B. Bieszczady, Wetlina-Pass',
     target: 'Was hast du fotografiert (optional)', targetPh: 'z. B. M31, Milchstraße', note: 'Notiz (Anfahrt, Horizont, Tipps)', photo: 'Astrofoto (optional)',
-    photoHint: 'JPG/PNG. Standortdaten werden aus der Datei entfernt.', send: 'Auf der Karte veröffentlichen', sending: 'Wird hochgeladen…', sent: 'Fertig, dein Platz ist auf der Karte.',
-    errs: { name: 'Gib einen Namen oder Nickname ein (min. 2 Zeichen).', where: 'Der Platz muss in Polen liegen.', rate: 'Zu viele Plätze in der letzten Stunde, versuch es später.', photo: 'Das Foto ist nicht lesbar. Versuch ein JPG.', any: 'Etwas ist schiefgelaufen, versuch es noch mal.' },
+    photoHint: 'JPG/PNG. Standortdaten werden aus der Datei entfernt.', send: 'Zur Freigabe senden', sending: 'Wird hochgeladen…', sent: 'Danke. Dein Platz wartet auf die Freigabe und erscheint danach auf der Karte.',
+    errs: { name: 'Gib einen Namen oder Nickname ein (min. 2 Zeichen).', where: 'Der Platz muss in Polen liegen.', rate: 'Zu viele Plätze in der letzten Stunde, versuch es später.', photo: 'Das Foto ist nicht lesbar. Versuch ein JPG.', full: 'Gerade warten zu viele Plätze auf die Freigabe, versuch es in ein paar Tagen.', any: 'Etwas ist schiefgelaufen, versuch es noch mal.' },
     outside: 'Dieser Ort liegt außerhalb Polens. Die Karte sammelt nur Plätze in Polen.',
-    pub: 'Alles, was du sendest, ist öffentlich. Bitte nur Orte eintragen, die man legal betreten darf.',
+    home: 'Wir speichern und zeigen die Position auf etwa 100 m gerundet. Trage nicht dein Zuhause oder deinen Garten ein und schreibe keine genaue Adresse in den Text.',
+    pub: 'Wir prüfen jeden Platz vor der Veröffentlichung. Nach der Freigabe ist alles, was du hier sendest, öffentlich. Bitte nur Orte eintragen, die man legal betreten darf.',
     bortleNames: ['', 'perfekt dunkel', 'wirklich dunkel', 'ländlich', 'ländlich/Vorort', 'Vorort', 'heller Vorort', 'Vorort/Stadt', 'Stadt', 'Innenstadt'],
     by: 'von', shot: 'Motiv',
   },
 } as const;
+
+/** About 100 m: three decimals. */
+const about = (v: number) => Math.round(v * 1000) / 1000;
 
 const dms = (v: number, pos: string, neg: string) => {
   const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), sec = Math.round(((a - d) * 60 - m) * 60) % 60;
@@ -135,9 +141,10 @@ export default function SpotMap({ lang }: { lang: Lang }) {
   const apiUrl = () => new URL(API, window.location.href);
   const fileUrl = (rel?: string) => (rel ? new URL(rel, apiUrl()).toString() : '');
 
-  // choose a place: pin + atlas lookup
   // choose a place: pin + atlas lookup + a readable name (from the search result, or reverse geocoded)
-  const choose = useCallback((lat: number, lng: number, known?: Place) => {
+  // The pin jumps to the rounded position: the exact one is not used, sent or stored (the server rounds too).
+  const choose = useCallback((exactLat: number, exactLng: number, known?: Place) => {
+    const lat = about(exactLat), lng = about(exactLng);
     const same = (p: Pick | null) => !!p && p.lat === lat && p.lng === lng;
     setPick({ lat, lng, zone: 'loading', place: known ?? 'loading' });
     setErr(''); setStatus(''); setLocMsg('');
@@ -249,7 +256,7 @@ export default function SpotMap({ lang }: { lang: Lang }) {
     const add = (tag: string, cls: string, text: string) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; root.appendChild(e); return e; };
     add('b', 'sp__place', s.place || `${s.lat.toFixed(3)}, ${s.lng.toFixed(3)}`);
     add('span', 'sp__by', `${t.by} ${s.name} · ${new Date(s.created).toLocaleDateString(lang)}`);
-    add('span', 'sp__pos', `${dms(s.lat, 'N', 'S')}  ${dms(s.lng, 'E', 'W')}`);
+    add('span', 'sp__pos', `≈ ${dms(s.lat, 'N', 'S')}  ${dms(s.lng, 'E', 'W')} (±100 m)`);
     const meta: string[] = [];
     if (s.bortle) meta.push(`Bortle ${s.bortle} · ${t.bortleNames[s.bortle]}`);
     if (s.sqm) meta.push(`SQM ${s.sqm.toFixed(2)}`);
@@ -333,10 +340,6 @@ export default function SpotMap({ lang }: { lang: Lang }) {
         setErr(t.errs[k] ?? t.errs.any); setStatus(''); return;
       }
       setStatus('sent');
-      if (j.spot) {
-        setSpots((s) => [j.spot as Spot, ...(s ?? [])]);
-        setTimeout(() => { markers.current.get(j.spot.id)?.openPopup(); }, 200);
-      }
       setForm(false); setAdding(false); setPick(null); setPhoto(null); setPreview(''); setPlace(''); placeTouched.current = false; formRef.current?.reset();
     } catch { setErr(t.errs.any); setStatus(''); }
   };
@@ -380,6 +383,7 @@ export default function SpotMap({ lang }: { lang: Lang }) {
         {form && pick ? (
           <form ref={formRef} className="spots__form" onSubmit={submit} noValidate>
             <Picked pick={pick} t={t} />
+            <p className="spots__home">{t.home}</p>
             <label className="field"><span>{t.name}</span><input name="name" maxLength={40} autoComplete="nickname" required /></label>
             <label className="field"><span>{t.place}</span><input name="place" maxLength={60} placeholder={t.placePh} value={place} onChange={(e) => { placeTouched.current = true; setPlace(e.target.value); }} /></label>
             <div className="spots__row">
@@ -469,7 +473,7 @@ function Picked({ pick, t, bare }: { pick: Pick; t: (typeof T)[Lang]; bare?: boo
       {pl === 'loading' ? <b className="spots__pname spots__sky--wait">…</b> : pl ? (
         <span className="spots__pname"><b>{pl.main}</b>{pl.sub && <em>{pl.sub}</em>}</span>
       ) : null}
-      <span className="spots__coords">{t.coords}: {pick.lat.toFixed(4)}, {pick.lng.toFixed(4)}</span>
+      <span className="spots__coords">{t.coords}: ≈ {pick.lat.toFixed(3)}, {pick.lng.toFixed(3)} (±100 m)</span>
       <Sky zone={pick.zone} t={t} />
     </>
   );

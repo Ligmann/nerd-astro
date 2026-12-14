@@ -1,0 +1,141 @@
+# CMS miejscówek: co dodać w repo serwera
+
+Adres: `https://nerdlife.pl/sirilapp/nerd-astro-cms/`. Kod CMS wdraża się z tego repo, a obraz z bibliotekami, kontener i hasło są w repo serwera.
+
+## Zmiany w repo serwera
+
+1. **Obraz.** Skopiuj `Dockerfile` i `requirements.txt` z `server/cms/` do `ansible/roles/apps/files/cms/`, wgraj do `/opt/stacks/_cms/` i zbuduj `vps-cms` tak jak `vps-php`.
+   Po każdej zmianie `requirements.txt` skopiuj plik ponownie.
+
+2. **Sieć.** Osobna sieć bez wyjścia do internetu (rola `docker`), a w roli `caddy` dopisz `nerd-astro-cms` do listy `sieci` obok `grafana`:
+
+   ```yaml
+   - name: Utworz siec CMS miejscowek, bez internetu
+     community.docker.docker_network:
+       name: web_nerd-astro-cms
+       internal: true
+   ```
+
+3. **Prawa, hasło i kontener** (rola `apps`, po zadaniu „Uruchom stosy”). Plik `compose.yml` z tego katalogu idzie do `ansible/roles/apps/files/cms-compose.yml`:
+
+   ```yaml
+   # PHP (33) i CMS (10001, grupa 33) zapisuja w tych samych katalogach
+   - name: Prawa do danych miejscowek
+     ansible.builtin.file:
+       path: "/srv/apps/nerd-astro-spots/{{ item.d }}"
+       state: directory
+       owner: "33"
+       group: "33"
+       mode: "{{ item.m }}"
+     loop: [{ d: data, m: "2770" }, { d: photos, m: "2775" }]
+
+   - name: Utworz katalogi CMS
+     ansible.builtin.file:
+       path: "{{ item.p }}"
+       state: directory
+       owner: "{{ item.o }}"
+       group: root
+       mode: "{{ item.m }}"
+     loop:
+       - { p: /srv/apps/nerd-astro-cms, o: root, m: "0755" }
+       - { p: /opt/stacks/nerd-astro-cms, o: root, m: "0750" }
+       - { p: /opt/stacks/nerd-astro-cms/sekret, o: "10001", m: "0500" }
+
+   # Bez pliku nikt sie nie zaloguje. Haslo: ./klucz-cms.sh
+   - name: Wgraj skrot hasla CMS
+     ansible.builtin.copy:
+       dest: /opt/stacks/nerd-astro-cms/sekret/haslo
+       content: "{{ vault_cms_haslo }}\n"
+       owner: "10001"
+       group: root
+       mode: "0400"
+     when: vault_cms_haslo is defined
+     no_log: true
+
+   - name: Wgraj compose CMS
+     ansible.builtin.copy:
+       src: cms-compose.yml
+       dest: /opt/stacks/nerd-astro-cms/compose.yml
+       mode: "0644"
+
+   # Na nowym serwerze kod pojawia sie dopiero po pierwszym wdrozeniu nerd-astro
+   - name: Sprawdz, czy jest kod CMS
+     ansible.builtin.stat: { path: /srv/apps/nerd-astro-cms/app.py }
+     register: cms_kod
+
+   - name: Uruchom CMS
+     community.docker.docker_compose_v2:
+       project_src: /opt/stacks/nerd-astro-cms
+       state: present
+       wait: true
+       wait_timeout: 120
+     when: cms_kod.stat.exists
+   ```
+
+4. **Caddy**, blok `nerdlife.pl`, przed ostatnim `handle`:
+
+   ```
+   	redir /sirilapp/nerd-astro-cms /sirilapp/nerd-astro-cms/ 308
+   	handle /sirilapp/nerd-astro-cms/* {
+   		header X-Robots-Tag "noindex, nofollow"
+   		reverse_proxy nerd-astro-cms:8080 {
+   			header_up X-Forwarded-For {client_ip}
+   		}
+   	}
+   ```
+
+5. **`vps-deploy`**, projekt `nerd-astro`. `api.php` musi iść przed stroną: formularz nie może obiecywać zatwierdzania, zanim API zacznie go wymagać.
+
+   ```bash
+   SYNC=("nerd-astro-website/server/spots/api.php|/srv/apps/nerd-astro-spots/api.php"
+         "nerd-astro-website/server/spots/.htaccess|/srv/apps/nerd-astro-spots/.htaccess"
+         "nerd-astro-website/out|/srv/apps/nerd-astro"
+         "nerd-astro-website/scripts/fetch-orbit-data.mjs|/srv/vps-orbit/fetch-orbit-data.mjs"
+         "nerd-astro-website/server/cms|/srv/apps/nerd-astro-cms")
+   ```
+
+   Python czyta kod tylko przy starcie, więc po zmianie plików potrzebny jest restart (wylogowuje z CMS). Dodaj funkcję:
+
+   ```bash
+   # Restart CMS tylko wtedy, gdy zmienil sie jego kod
+   cms_suma() { find /srv/apps/nerd-astro-cms -type f -exec sha256sum {} + 2>/dev/null | sort | sha256sum; }
+   cms_restart() { # suma sprzed zmiany
+     [ "$APP" = nerd-astro ] && [ "$1" != "$(cms_suma)" ] && docker container inspect nerd-astro-cms >/dev/null 2>&1 || return 0
+     docker restart nerd-astro-cms >/dev/null
+     odpowiada https://nerdlife.pl/sirilapp/nerd-astro-cms/login || { log "CMS nie odpowiada"; return 1; }
+   }
+   ```
+
+   Przed pętlą kopiującą: `local suma; suma=$(cms_suma)`. Po niej: `cms_restart "$suma" || zle=1`. W gałęzi przywracania przed pętlą `suma=$(cms_suma)`, a po niej `cms_restart "$suma"`.
+
+6. **`vps-backup`**. Wpis przechodzi między dwoma plikami JSON, więc kopia ma powstać pod tą samą blokadą. Przed `tar` całego `/srv/apps` dodaj:
+
+   ```bash
+   # Miejscowki: spojna kopia, w trakcie nikt nie zapisuje
+   flock -w 60 /srv/apps/nerd-astro-spots/data/.lock tar -czf "$T/nerd-astro-spots.tar.gz" -C /srv/apps nerd-astro-spots
+   ```
+
+   Sprawdź, czy wysyłka do R2 obejmuje nowy plik.
+
+7. **`vps-images`**. Obok `vps-php` buduj co tydzień `vps-cms` (`docker build -q --pull --no-cache -t vps-cms /opt/stacks/_cms`) i dodaj adres `/sirilapp/nerd-astro-cms/login` do `STRONY`.
+
+8. **Monitoring**: `https://nerdlife.pl/sirilapp/nerd-astro-cms/zdrowie` w `prometheus.yml`. 200 = dane da się odczytać i zapisać, 503 = problem. Blokada `web-login` w fail2ban obejmuje `/login` bez zmian.
+
+9. **Hasło**: `klucz-cms.sh` do głównego katalogu repo serwera.
+
+## Kolejność
+
+Żaden krok nie pokazuje niezatwierdzonych wpisów: nowe API zapisuje je do osobnego pliku, którego stare API nie zna.
+
+1. Kopia: `sudo vps-backup`.
+2. `./deploy.sh --tags docker,apps,caddy,backup,deploy`. CMS jeszcze nie startuje, bo nie ma kodu. Nie publikuj wtedy innych zmian nerd-astro: nowy `vps-deploy` wymaga katalogu `server/cms`.
+3. Push tego repo na `main`. Od tej chwili nowe wpisy czekają, a 5 obecnych jest na mapie z zaokrągloną pozycją.
+4. `./deploy.sh --tags apps`: startuje CMS. Nikt się jeszcze nie zaloguje.
+5. Zaokrąglenie pozycji w pliku (robi kopię, drugi raz nic nie zmienia): `sudo docker exec nerd-astro-cms python migracja.py`. Oczekiwany wynik: `Zaokrąglono pozycje: 5`.
+6. Sprawdź, że lista publiczna ma nadal 5 wpisów, i usuń kopię z dokładnymi pozycjami: `sudo docker exec nerd-astro-cms python migracja.py usun-kopie`. W kopiach serwera znikną one po okresie ich przechowywania.
+7. Właściciel ustawia hasło: `./klucz-cms.sh`.
+
+## Gdy coś się zepsuje
+
+- Powrót do starego `api.php`: mapa działa, czekające pozostają ukryte, ale **nowe wpisy znów są publikowane od razu**.
+- „Nie da się odczytać pliku…”: CMS i formularz celowo niczego nie zapisują. Przywróć `spots.json` i `moderation.json` razem, z tej samej kopii.

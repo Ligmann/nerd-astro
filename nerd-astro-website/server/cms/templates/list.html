@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}{{ names[state] }}{% endblock %}
+{% block main %}
+{% include '_tabs.html' %}
+{% if state == 'bin' and spots %}<p class="muted">Wpisy z kosza znikają na zawsze po {{ bin_days }} dniach.</p>{% endif %}
+<ul class="list">
+{% for s in spots %}
+  <li><a href="{{ url_for('show', spot_id=s.id) }}">
+    {% if s.thumb %}<img src="{{ url_for('photo', spot_id=s.id, size='miniatura') }}" alt="" loading="lazy" width="72" height="72">{% else %}<span class="noimg">bez<br>zdjęcia</span>{% endif %}
+    <span class="text"><b>{{ title(s) }}</b><span>{{ s.name }}{% if s.bortle %} · Bortle {{ s.bortle }}{% endif %}</span><small>{{ s.created|when }}</small></span>
+  </a></li>
+{% else %}
+  <li class="empty">{{ {'waiting': 'Nic nie czeka na zatwierdzenie.', 'published': 'Na mapie nie ma jeszcze żadnej miejscówki.', 'rejected': 'Nie ma odrzuconych wpisów.', 'bin': 'Kosz jest pusty.'}[state] }}</li>
+{% endfor %}
+</ul>
+{% endblock %}
