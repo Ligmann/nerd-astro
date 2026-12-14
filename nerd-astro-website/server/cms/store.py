@@ -13,6 +13,7 @@ Fields that this program does not know stay as they are.
 """
 import contextlib
 import fcntl
+import glob
 import json
 import logging
 import math
@@ -26,7 +27,7 @@ log = logging.getLogger('cms')
 ID = re.compile(r'[a-f0-9]{12}')
 PHOTO_FILE = re.compile(r'([a-f0-9]{12})(_t)?\.jpg')
 STATES = ('waiting', 'published', 'rejected', 'bin')
-PLACES = 3                              # decimals of a position, about 100 m
+PLACES = 6                              # decimals of a position, about 10 cm: only cuts meaningless digits
 BOX = (48.5, 55.3, 13.5, 24.7)          # lat min/max, lng min/max, the same as in api.php
 LIMITS = {'name': 40, 'place': 60, 'target': 60, 'note': 300}
 BIN_DAYS = 30
@@ -54,10 +55,9 @@ def clean(value, limit: int) -> str:
     return re.sub(r'\s+', ' ', s).strip()[:limit].strip()
 
 
-def about(value) -> float:
-    """About 100 m. Halves go up, as in PHP and in the browser."""
-    k = 10 ** PLACES
-    return math.floor(float(value) * k + 0.5) / k
+def was_rounded_to(value) -> float:
+    """What the migration of 2026-12-14 made of a position: three decimals, halves up. Only restore_positions() needs it."""
+    return math.floor(float(value) * 1000 + 0.5) / 1000
 
 
 def rev(spot: dict) -> int:
@@ -353,45 +353,43 @@ class Store:
         limit = (datetime.now(timezone.utc) - timedelta(days=BIN_DAYS)).strftime('%Y-%m-%dT%H:%M:%S+00:00')
         self.purge(db, {s['id'] for s in db.listing('bin') if str(s.get('changed') or '9') < limit}, 'expired')
 
-    def round_positions(self):
+    def restore_positions(self) -> dict:
         """
-        One time migration: positions stored before the CMS had 4 decimals (about 10 m). Makes a copy
-        of spots.json first and checks the result. Returns (number of changed spots, name of the copy).
+        One time: gives back the positions that the migration of 2026-12-14 rounded to about 100 m, from its
+        copy (which stays). Only where the position is still exactly the rounded one; everything else is kept.
         """
+        copies = sorted(glob.glob(os.path.join(glob.escape(self.data), 'spots-przed-zaokragleniem-*.json')))
+        if not copies:
+            raise StoreError('Nie ma kopii z dokładnymi pozycjami. Nic nie zostało zmienione.')
         with self.open() as db:
-            before = json.loads(json.dumps(db.spots))
-            for s in db.spots:
+            exact = {}
+            for c in copies:  # the oldest copy wins
+                for s in check(read(c, list), os.path.basename(c)):
+                    exact.setdefault(s['id'], s)
+            count = {'restored': 0, 'exact': 0, 'moved': 0, 'gone': 0}
+            for spot_id, old in exact.items():
+                spot = db.find(spot_id)
+                if not spot:
+                    count['gone'] += 1
+                    continue
                 try:
-                    s['lat'], s['lng'] = about(s['lat']), about(s['lng'])
+                    good = [float(old['lat']), float(old['lng'])]
+                    rounded = [was_rounded_to(v) for v in good]
                 except (KeyError, TypeError, ValueError, OverflowError) as e:
-                    raise StoreError(f'Wpis {s["id"]} nie ma poprawnej pozycji. Nic nie zostało zmienione.') from e
-            changed = sum(a != b for a, b in zip(before, db.spots))
-            if not changed:
-                return 0, None
-            with open(self.spots_file, 'rb') as f:
-                original = f.read()
-            copy = os.path.join(self.data, f'spots-przed-zaokragleniem-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}.json')
-            try:
-                self.write(copy, original, 0o600)
-                with open(copy, 'rb') as f:
-                    if f.read() != original:
-                        raise OSError('copy differs')
-            except OSError as e:
-                raise StoreError('Nie udało się zrobić kopii. Nic nie zostało zmienione.') from e
-            try:
+                    raise StoreError(f'Wpis {spot_id} w kopii nie ma poprawnej pozycji. Nic nie zostało zmienione.') from e
+                here = [spot.get('lat'), spot.get('lng')]
+                if here == good:
+                    count['exact'] += 1
+                elif here != rounded:
+                    count['moved'] += 1
+                else:
+                    changes = [[k, a, b] for k, a, b in zip(('lat', 'lng'), here, good) if a != b]
+                    spot['lat'], spot['lng'] = good
+                    # an edit form opened before this must not save the rounded position again
+                    spot['rev'] = rev(spot) + 1
+                    spot['changed'] = now() if db.state(spot) != 'bin' else spot.get('changed')
+                    db.note(spot, 'exact', changes)
+                    count['restored'] += 1
+            if count['restored']:
                 self.commit(db)
-            except Unfinished:
-                pass  # spots.json is replaced first, and it is checked below
-            except StoreError:
-                os.unlink(copy)
-                raise
-            after = read(self.spots_file, list)
-            rest = [{k: v for k, v in s.items() if k not in ('lat', 'lng')} for s in before]
-            good = rest == [{k: v for k, v in s.items() if k not in ('lat', 'lng')} for s in after] and all(
-                abs(float(a[k]) - float(b[k])) <= 0.000501 for a, b in zip(before, after) for k in ('lat', 'lng'))
-            if not good:
-                tmp = self.spots_file + '.cms.tmp'
-                self.write(tmp, original, 0o640)
-                os.replace(tmp, self.spots_file)
-                raise StoreError('Wynik się nie zgadza, przywrócono poprzedni plik.')
-            return changed, os.path.basename(copy)
+            return count

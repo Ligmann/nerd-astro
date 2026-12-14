@@ -14,12 +14,12 @@
     <dl>
       <dt>Dodał(a)</dt><dd>{{ spot.name }}</dd>
       <dt>Wysłano</dt><dd>{{ spot.created|when }}</dd>
-      <dt>Pozycja</dt><dd>≈ {{ spot.lat }}, {{ spot.lng }} (±100 m)</dd>
+      <dt>Pozycja</dt><dd class="pos">{{ spot.lat }}, {{ spot.lng }}</dd>
       <dt>Niebo</dt><dd>{% if spot.bortle %}Bortle {{ spot.bortle }}{% else %}nie podano{% endif %}{% if spot.sqm %} · SQM {{ spot.sqm }}{% endif %}</dd>
       {% if spot.target %}<dt>Na zdjęciu</dt><dd>{{ spot.target }}</dd>{% endif %}
       {% if spot.note %}<dt>Notatka</dt><dd>{{ spot.note }}</dd>{% endif %}
     </dl>
-    {% if state == 'waiting' %}<p class="muted">Sprawdź, czy to nie czyjś dom i czy w tekście nie ma dokładnego adresu.</p>{% endif %}
+    {% if state == 'waiting' %}<p class="muted">Po zatwierdzeniu dokładny punkt będzie publiczny. Sprawdź, czy to nie czyjś dom albo prywatny teren.</p>{% endif %}
     <div class="actions">
       {% if state in ('waiting', 'rejected') %}{{ button(spot, 'zatwierdz', 'Zatwierdź', 'main') }}{% endif %}
       {% if state == 'waiting' %}{{ button(spot, 'odrzuc', 'Odrzuć') }}{% endif %}

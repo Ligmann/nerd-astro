@@ -53,6 +53,7 @@ DONE = {
     'publish': 'Opublikowano na mapie', 'reject': 'Odrzucono', 'unpublish': 'Wycofano z mapy', 'edit': 'Zapisano zmiany',
     'restore': 'Przywrócono do czekających', 'bin': 'Przeniesiono do kosza', 'purge': 'Usunięto na zawsze',
     'expired': 'Usunięto z kosza po 30 dniach', 'same': 'Nic się nie zmieniło',
+    'exact': 'Przywrócono dokładną pozycję',
 }
 FIELDS = {'name': 'Dodał(a)', 'place': 'Nazwa miejsca', 'target': 'Na zdjęciu', 'note': 'Notatka', 'bortle': 'Bortle', 'sqm': 'SQM',
           'lat': 'Szerokość', 'lng': 'Długość'}
@@ -154,8 +155,7 @@ def static_map(spot, zoom=13, width=720, height=400):
     tiles = [{'url': f'{TILES}/{zoom}/{i}/{j}.png', 'x': round(i * 256 - left, 1), 'y': round(j * 256 - top, 1)}
              for i in range(int(left // 256), int((left + width) // 256) + 1)
              for j in range(int(top // 256), int((top + height) // 256) + 1)]
-    metre = size / (40075016.7 * math.cos(math.radians(lat)))
-    return {'tiles': tiles, 'w': width, 'h': height, 'r': round(100 * metre, 1), 'lat': lat, 'lng': lng, 'zoom': zoom}
+    return {'tiles': tiles, 'w': width, 'h': height, 'lat': lat, 'lng': lng, 'zoom': zoom}
 
 
 @app.context_processor
@@ -287,8 +287,8 @@ def edited(form):
             v[k] = math.nan
     low_lat, high_lat, low_lng, high_lng = data.BOX
     if not (low_lat <= v['lat'] <= high_lat and low_lng <= v['lng'] <= high_lng):
-        return v, 'Pozycja musi być w Polsce, na przykład 52.286 i 17.133.'
-    v['lat'], v['lng'] = data.about(v['lat']), data.about(v['lng'])
+        return v, 'Pozycja musi być w Polsce, na przykład 52.285712 i 17.132504.'
+    v['lat'], v['lng'] = round(v['lat'], data.PLACES), round(v['lng'], data.PLACES)
     if v['sqm'] is not None:
         if not 15 <= v['sqm'] <= 22.5:
             return v, 'SQM to liczba od 15 do 22,5. Pole może też być puste.'
