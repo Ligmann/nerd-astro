@@ -3,7 +3,7 @@ import { Reader, type Vec } from '../trajectory/path.mjs';
 
 const R = Math.PI / 180, K = 0.01720209894999, T = 2 * Math.PI;      // K = square root of GM of the Sun in au and days
 /** t = day these elements are for, tp = day of the closest point to the Sun (both days TDB since 1950), q = distance there in au, angles in degrees, ecliptic J2000 */
-export interface El { t: number; q: number; e: number; i: number; o: number; w: number; tp: number }
+export interface El { t: number; q: number; e: number; i: number; o: number; w: number; tp: number; /** directions in space, kept after the first use */ f?: ReturnType<typeof frame> }
 
 /** Directions of the orbit in space: to the perihelion (P) and a quarter ahead (Q). */
 export function frame(el: El): [number, number, number, number, number, number] {
@@ -29,7 +29,7 @@ export function plane(q: number, e: number, dt: number, out: number[], vel?: num
 const s2 = [0, 0], v2 = [0, 0];
 /** Position (au) and velocity (au a day) at a day. */
 export function kepler(el: El, t: number, out: Vec = [0, 0, 0], vel?: Vec): Vec {
-  const f = frame(el); plane(el.q, el.e, t - el.tp, s2, vel ? v2 : undefined);
+  const f = (el.f ??= frame(el)); plane(el.q, el.e, t - el.tp, s2, vel ? v2 : undefined);
   for (let k = 0; k < 3; k++) { out[k] = f[k] * s2[0] + f[k + 3] * s2[1]; if (vel) vel[k] = f[k] * v2[0] + f[k + 3] * v2[1]; }
   return out;
 }
