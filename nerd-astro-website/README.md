@@ -101,3 +101,24 @@ The tabs above both pages are in `lib/orbit/views.ts`. The "Solar System" tab is
 Sources: CelesTrak (elements, satellite catalogue); NASA Blue Marble and Black Marble through NASA GIBS (public domain, credit NASA); star positions from the
 Bright Star Catalogue, 5th edition, precessed to 2026.95 (`stars-v1.bin`: right ascension, declination, magnitude, B-V as 16-bit numbers). When a picture changes, change the
 version in its file name: pictures are cached for a year.
+
+## Planets, small bodies, meteors (`/<lang>/solar-system/`)
+Three pages on the drawing engine of the trajectories (`lib/trajectory/engine.ts`): planets with their events, asteroids and comets
+(`small-bodies/`), meteors with fireballs and meteorites (`meteors/`). Code in `components/solar/` and `lib/solar/`, texts in
+`planets-text.ts`, `small-text.ts`, `meteors-text.ts` and `impacts.ts`. Planets, the Moon and the moons of Jupiter are calculated in the
+browser by `astronomy-engine` (MIT).
+
+Files in `public/data/`, loaded only by the page and the tab that needs them:
+- `planets/events.bin.gz`: `node scripts/make-planet-events.mjs` (no network, 1700 to 2200; needed again only when the rules change);
+- `planets/moons.json`: `node scripts/make-moons.mjs` (orbits fitted to Horizons, 1950 to 2050);
+- `smallbodies/`: `npm run smallbodies` (`scripts/fetch-smallbodies.mjs`, NASA/JPL SBDB, CNEOS, Horizons; one request at a time, answers
+  kept in `.cache/smallbodies/`, can be stopped and continued). The list of bodies is `data/smallbodies/catalog.mjs`. Run it a few times
+  a year, and when a comet or an asteroid is added. After a change of the files raise `V` in `lib/solar/small.ts`;
+- `smallbodies/meteorites.json`: `node scripts/make-meteorites.mjs`.
+
+Daily news (passes, risk list, new comets, fireballs): `node scripts/fetch-smallbodies-live.mjs <dir>` writes `smallbodies.json.gz`
+(45 KB, about 20 requests). The browser looks for it next to the file named in `NEXT_PUBLIC_ORBIT_DATA`; without it the page shows the
+copy `public/data/smallbodies/live.json.gz`. The script shares nothing with `fetch-orbit-data.mjs`.
+
+`scripts/check-solar-system.mts` compares positions, passes and event times with Horizons (the command is in the file).
+Meteor showers (`lib/solar/showers.ts`) follow the yearly calendar of the IMO: check the list once a year.

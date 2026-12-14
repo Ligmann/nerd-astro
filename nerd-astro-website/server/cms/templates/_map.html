@@ -4,13 +4,18 @@
 <figure class="map"{% if edit %} data-edit{% endif %} data-lat="{{ m.lat }}" data-lng="{{ m.lng }}" data-zoom="{{ m.zoom }}">
   <svg viewBox="0 0 {{ m.w }} {{ m.h }}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Mapa okolicy">
     <g class="tiles">{% for t in m.tiles %}<image href="{{ t.url }}" x="{{ t.x }}" y="{{ t.y }}" width="256.5" height="256.5"/>{% endfor %}</g>
-    <circle class="area" cx="{{ m.w / 2 }}" cy="{{ m.h / 2 }}" r="{{ m.r }}"/>
-    <circle class="dot" cx="{{ m.w / 2 }}" cy="{{ m.h / 2 }}" r="5"/>
+    <circle class="dot" cx="{{ m.w / 2 }}" cy="{{ m.h / 2 }}" r="10"/>
   </svg>
   <div class="zoom" hidden><button type="button" data-zoom-by="1" aria-label="Przybliż">+</button><button type="button" data-zoom-by="-1" aria-label="Oddal">−</button></div>
   <figcaption>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></figcaption>
 </figure>
 {% else %}<p class="warn">Ten wpis nie ma poprawnej pozycji.</p>{% endif %}
+{% endmacro %}
+{% macro sky(id) %}
+{% set k = star_sky(id) %}
+<svg class="sky" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Rysunek gwiaździstego nieba">
+  <rect width="320" height="180" fill="#16203f"/><g fill="#e9edff">{% for x, y, r in k.stars %}<circle cx="{{ x }}" cy="{{ y }}" r="{{ r }}"/>{% endfor %}</g><path d="{{ k.hill }}" fill="#0a0f22"/>
+</svg>
 {% endmacro %}
 {% macro button(spot, action, text, kind='') %}
 <form method="post" action="{{ url_for('act', spot_id=spot.id, action=action) }}">

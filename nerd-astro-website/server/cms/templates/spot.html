@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_map.html' import map, button, changes with context %}
+{% from '_map.html' import map, button, changes, sky with context %}
 {% block title %}{{ title(spot) }}{% endblock %}
 {% block head %}<script src="{{ url_for('static', filename='map.js') }}" defer></script>{% endblock %}
 {% block main %}
@@ -7,19 +7,19 @@
 <h1>{{ title(spot) }}</h1>
 <div class="cols">
   <div>
-    {% if spot.photo %}<a href="{{ url_for('photo', spot_id=spot.id, size='zdjecie') }}" target="_blank"><img class="photo" src="{{ url_for('photo', spot_id=spot.id, size='zdjecie') }}" alt="Zdjęcie od gościa"></a>{% else %}<p class="muted">Bez zdjęcia.</p>{% endif %}
+    {% if spot.photo %}<a href="{{ url_for('photo', spot_id=spot.id, size='zdjecie') }}" target="_blank"><img class="photo" src="{{ url_for('photo', spot_id=spot.id, size='zdjecie') }}" alt="Zdjęcie od gościa"></a>{% else %}<div class="noimg big">{{ sky(spot.id) }}<small>brak zdjęcia</small></div>{% endif %}
     {{ map(spot) }}
   </div>
   <div>
     <dl>
       <dt>Dodał(a)</dt><dd>{{ spot.name }}</dd>
       <dt>Wysłano</dt><dd>{{ spot.created|when }}</dd>
-      <dt>Pozycja</dt><dd>≈ {{ spot.lat }}, {{ spot.lng }} (±100 m)</dd>
+      <dt>Pozycja</dt><dd class="pos">{{ spot.lat }}, {{ spot.lng }}</dd>
       <dt>Niebo</dt><dd>{% if spot.bortle %}Bortle {{ spot.bortle }}{% else %}nie podano{% endif %}{% if spot.sqm %} · SQM {{ spot.sqm }}{% endif %}</dd>
       {% if spot.target %}<dt>Na zdjęciu</dt><dd>{{ spot.target }}</dd>{% endif %}
       {% if spot.note %}<dt>Notatka</dt><dd>{{ spot.note }}</dd>{% endif %}
     </dl>
-    {% if state == 'waiting' %}<p class="muted">Sprawdź, czy to nie czyjś dom i czy w tekście nie ma dokładnego adresu.</p>{% endif %}
+    {% if state == 'waiting' %}<p class="muted">Po zatwierdzeniu dokładny punkt będzie publiczny. Sprawdź, czy to nie czyjś dom albo prywatny teren.</p>{% endif %}
     <div class="actions">
       {% if state in ('waiting', 'rejected') %}{{ button(spot, 'zatwierdz', 'Zatwierdź', 'main') }}{% endif %}
       {% if state == 'waiting' %}{{ button(spot, 'odrzuc', 'Odrzuć') }}{% endif %}

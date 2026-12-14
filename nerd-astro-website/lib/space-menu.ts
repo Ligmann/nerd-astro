@@ -7,7 +7,7 @@ export const SPACE: Entry[] = [
   { path: '/orbit/', icon: 'orbit', accent: '#39c5bb', ready: true, name: { en: 'Live orbit', pl: 'Orbita na żywo', de: 'Orbit live' }, text: { en: 'Satellites, stations, telescopes', pl: 'Satelity, stacje, teleskopy', de: 'Satelliten, Stationen, Teleskope' } },
   { path: '/launches/', icon: 'rocket', accent: '#e5534b', ready: true, name: { en: 'Rocket launches', pl: 'Starty rakiet', de: 'Raketenstarts' }, text: { en: 'Countdown, schedule, archive', pl: 'Odliczanie, plan, archiwum', de: 'Countdown, Zeitplan, Archiv' } },
   { path: '/launches/trajectories/', icon: 'solar', accent: '#d4a72c', ready: true, name: { en: 'Solar system', pl: 'Układ Słoneczny', de: 'Sonnensystem' }, text: { en: 'Paths of space missions', pl: 'Trasy misji kosmicznych', de: 'Bahnen der Raumsonden' } },
-  { path: '/solar-system/', icon: 'asteroid', accent: '#ab7df8', ready: false, name: { en: 'Asteroids and planets', pl: 'Planetoidy i planety', de: 'Asteroiden und Planeten' }, text: { en: 'Close approaches, events', pl: 'Bliskie przeloty, zjawiska', de: 'Nahe Vorbeiflüge, Ereignisse' } },
+  { path: '/solar-system/', icon: 'asteroid', accent: '#ab7df8', ready: true, name: { en: 'Asteroids and planets', pl: 'Planetoidy i planety', de: 'Asteroiden und Planeten' }, text: { en: 'Close approaches, events', pl: 'Bliskie przeloty, zjawiska', de: 'Nahe Vorbeiflüge, Ereignisse' } },
   { path: '/moon/', icon: 'moon', accent: '#9aa7b6', ready: false, name: { en: 'Moon', pl: 'Księżyc', de: 'Mond' }, text: { en: 'Phase, map and calendar', pl: 'Faza, mapa i kalendarz', de: 'Phase, Karte und Kalender' } },
 ];
 export const SPACE_MENU = SPACE.filter((x) => x.ready);

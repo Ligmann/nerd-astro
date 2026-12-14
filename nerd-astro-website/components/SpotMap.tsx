@@ -5,6 +5,7 @@ import type * as Leaflet from 'leaflet';
 import type { Lang } from '@/lib/site';
 import { LP_ATTRIB, LP_TILES, ZONES, bortleColor, zoneAt, type Zone } from '@/lib/lightpollution';
 import { reversePlace, type Place } from '@/lib/geocode';
+import { starSky } from '@/lib/starsky';
 import PlaceSearch from './PlaceSearch';
 
 type Spot = {
@@ -34,10 +35,10 @@ const T = {
     photoHint: 'JPG/PNG. Location data is removed from the file.', send: 'Send for approval', sending: 'Uploading…', sent: 'Thank you. Your spot is waiting for approval and will appear on the map once it is approved.',
     errs: { name: 'Enter a name or nickname (min. 2 characters).', where: 'The spot must be in Poland.', rate: 'Too many spots from you in the last hour, try later.', photo: 'This photo could not be read. Try a JPG.', full: 'Too many spots are waiting for approval right now, try again in a few days.', any: 'Something went wrong, try again.' },
     outside: 'This place is outside Poland. The map collects spots in Poland only.',
-    home: 'We store and show the position rounded to about 100 m. Do not add your own home or garden, and do not put an exact address in the text.',
+    home: 'After approval the exact point is public, so others can find the spot. Do not add your own home, or private land without the owner’s permission.',
     pub: 'We check every spot before it is published. After approval, everything you send here is public. Please add only places that are legal to visit.',
     bortleNames: ['', 'excellent dark sky', 'truly dark', 'rural', 'rural/suburban', 'suburban', 'bright suburban', 'suburban/urban', 'city', 'inner city'],
-    by: 'by', shot: 'Shot',
+    by: 'by', shot: 'Shot', noPhoto: 'no photo', drawing: 'Drawing of a starry sky',
   },
   pl: {
     hud: { cursor: 'Kursor', zoom: 'Zoom', sky: 'Niebo tutaj', hint: 'kliknij, żeby wybrać · przeciągnij pinezkę, żeby poprawić' },
@@ -56,10 +57,10 @@ const T = {
     photoHint: 'JPG/PNG. Dane o lokalizacji są usuwane z pliku.', send: 'Wyślij do zatwierdzenia', sending: 'Wysyłam…', sent: 'Dziękujemy. Twoja miejscówka czeka na zatwierdzenie i pojawi się na mapie, gdy ją zaakceptujemy.',
     errs: { name: 'Wpisz imię lub pseudonim (min. 2 znaki).', where: 'Miejscówka musi być w Polsce.', rate: 'Za dużo miejscówek w ostatniej godzinie, spróbuj później.', photo: 'Nie da się odczytać zdjęcia. Spróbuj JPG.', full: 'Teraz zbyt wiele miejscówek czeka na zatwierdzenie, spróbuj za kilka dni.', any: 'Coś poszło nie tak, spróbuj jeszcze raz.' },
     outside: 'To miejsce jest poza Polską. Mapa zbiera miejscówki tylko z Polski.',
-    home: 'Pozycję zapisujemy i pokazujemy w zaokrągleniu do około 100 m. Nie dodawaj własnego domu ani ogrodu i nie wpisuj dokładnego adresu.',
+    home: 'Po zatwierdzeniu dokładny punkt będzie publiczny, żeby inni mogli tam trafić. Nie dodawaj własnego domu ani prywatnego terenu bez zgody właściciela.',
     pub: 'Każdą miejscówkę sprawdzamy przed publikacją. Po zatwierdzeniu wszystko, co tu wyślesz, jest publiczne. Dodawaj tylko miejsca, do których można legalnie wejść.',
     bortleNames: ['', 'idealnie ciemne niebo', 'naprawdę ciemne', 'wiejskie', 'wieś/przedmieścia', 'przedmieścia', 'jasne przedmieścia', 'przedmieścia/miasto', 'miasto', 'centrum miasta'],
-    by: 'dodał(a)', shot: 'Na zdjęciu',
+    by: 'dodał(a)', shot: 'Na zdjęciu', noPhoto: 'brak zdjęcia', drawing: 'Rysunek gwiaździstego nieba',
   },
   de: {
     hud: { cursor: 'Cursor', zoom: 'Zoom', sky: 'Himmel hier', hint: 'klicken zum Wählen · Pin ziehen zum Korrigieren' },
@@ -77,15 +78,15 @@ const T = {
     photoHint: 'JPG/PNG. Standortdaten werden aus der Datei entfernt.', send: 'Zur Freigabe senden', sending: 'Wird hochgeladen…', sent: 'Danke. Dein Platz wartet auf die Freigabe und erscheint danach auf der Karte.',
     errs: { name: 'Gib einen Namen oder Nickname ein (min. 2 Zeichen).', where: 'Der Platz muss in Polen liegen.', rate: 'Zu viele Plätze in der letzten Stunde, versuch es später.', photo: 'Das Foto ist nicht lesbar. Versuch ein JPG.', full: 'Gerade warten zu viele Plätze auf die Freigabe, versuch es in ein paar Tagen.', any: 'Etwas ist schiefgelaufen, versuch es noch mal.' },
     outside: 'Dieser Ort liegt außerhalb Polens. Die Karte sammelt nur Plätze in Polen.',
-    home: 'Wir speichern und zeigen die Position auf etwa 100 m gerundet. Trage nicht dein Zuhause oder deinen Garten ein und schreibe keine genaue Adresse in den Text.',
+    home: 'Nach der Freigabe ist der genaue Punkt öffentlich, damit andere den Platz finden. Trage nicht dein Zuhause ein und kein Privatgelände ohne Erlaubnis des Eigentümers.',
     pub: 'Wir prüfen jeden Platz vor der Veröffentlichung. Nach der Freigabe ist alles, was du hier sendest, öffentlich. Bitte nur Orte eintragen, die man legal betreten darf.',
     bortleNames: ['', 'perfekt dunkel', 'wirklich dunkel', 'ländlich', 'ländlich/Vorort', 'Vorort', 'heller Vorort', 'Vorort/Stadt', 'Stadt', 'Innenstadt'],
-    by: 'von', shot: 'Motiv',
+    by: 'von', shot: 'Motiv', noPhoto: 'kein Foto', drawing: 'Zeichnung eines Sternenhimmels',
   },
 } as const;
 
-/** About 100 m: three decimals. */
-const about = (v: number) => Math.round(v * 1000) / 1000;
+/** Six decimals (about 10 cm): only cuts meaningless digits. */
+const six = (v: number) => +v.toFixed(6);
 
 const dms = (v: number, pos: string, neg: string) => {
   const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), sec = Math.round(((a - d) * 60 - m) * 60) % 60;
@@ -142,9 +143,8 @@ export default function SpotMap({ lang }: { lang: Lang }) {
   const fileUrl = (rel?: string) => (rel ? new URL(rel, apiUrl()).toString() : '');
 
   // choose a place: pin + atlas lookup + a readable name (from the search result, or reverse geocoded)
-  // The pin jumps to the rounded position: the exact one is not used, sent or stored (the server rounds too).
-  const choose = useCallback((exactLat: number, exactLng: number, known?: Place) => {
-    const lat = about(exactLat), lng = about(exactLng);
+  const choose = useCallback((la: number, lo: number, known?: Place) => {
+    const lat = six(la), lng = six(lo);
     const same = (p: Pick | null) => !!p && p.lat === lat && p.lng === lng;
     setPick({ lat, lng, zone: 'loading', place: known ?? 'loading' });
     setErr(''); setStatus(''); setLocMsg('');
@@ -207,7 +207,7 @@ export default function SpotMap({ lang }: { lang: Lang }) {
         }, 90);
       });
       spotLayer.current = lf.layerGroup().addTo(m);
-      m.on('click', (e: Leaflet.LeafletMouseEvent) => choose(+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)));
+      m.on('click', (e: Leaflet.LeafletMouseEvent) => choose(e.latlng.lat, e.latlng.lng));
       map.current = m;
       setReady(true);
     })();
@@ -252,11 +252,16 @@ export default function SpotMap({ lang }: { lang: Lang }) {
       const a = document.createElement('a'); a.href = fileUrl(s.photo); a.target = '_blank'; a.rel = 'noopener'; a.className = 'sp__img';
       const im = document.createElement('img'); im.src = fileUrl(s.thumb || s.photo); im.alt = s.target || s.place || s.name;
       a.appendChild(im); root.appendChild(a);
+    } else {
+      const d = document.createElement('div'); d.className = 'sp__img sp__img--none';
+      const im = document.createElement('img'); im.src = starSky(s.id); im.alt = t.drawing;
+      const l = document.createElement('span'); l.textContent = t.noPhoto;
+      d.append(im, l); root.appendChild(d);
     }
     const add = (tag: string, cls: string, text: string) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; root.appendChild(e); return e; };
     add('b', 'sp__place', s.place || `${s.lat.toFixed(3)}, ${s.lng.toFixed(3)}`);
     add('span', 'sp__by', `${t.by} ${s.name} · ${new Date(s.created).toLocaleDateString(lang)}`);
-    add('span', 'sp__pos', `≈ ${dms(s.lat, 'N', 'S')}  ${dms(s.lng, 'E', 'W')} (±100 m)`);
+    add('span', 'sp__pos', `${s.lat}, ${s.lng}`);
     const meta: string[] = [];
     if (s.bortle) meta.push(`Bortle ${s.bortle} · ${t.bortleNames[s.bortle]}`);
     if (s.sqm) meta.push(`SQM ${s.sqm.toFixed(2)}`);
@@ -283,7 +288,7 @@ export default function SpotMap({ lang }: { lang: Lang }) {
       const el = document.createElement('div'); el.className = 'pick-pin';
       el.innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle class="pp-spin" cx="32" cy="32" r="27"/><circle cx="32" cy="32" r="17"/><path d="M32 2v12M32 50v12M2 32h12M50 32h12"/><circle class="pp-dot" cx="32" cy="32" r="2.6"/></svg>';
       pinRef.current = lf.marker([pick.lat, pick.lng], { draggable: true, icon: lf.divIcon({ html: el, className: '', iconSize: [64, 64], iconAnchor: [32, 32] }), zIndexOffset: 1000 }).addTo(m);
-      pinRef.current.on('dragend', () => { const p = pinRef.current!.getLatLng(); choose(+p.lat.toFixed(5), +p.lng.toFixed(5)); });
+      pinRef.current.on('dragend', () => { const p = pinRef.current!.getLatLng(); choose(p.lat, p.lng); });
     } else pinRef.current.setLatLng([pick.lat, pick.lng]);
   }, [pick, choose]);
 
@@ -297,7 +302,7 @@ export default function SpotMap({ lang }: { lang: Lang }) {
     navigator.geolocation.getCurrentPosition(
       (p) => {
         setLocating(false);
-        const lat = +p.coords.latitude.toFixed(5), lng = +p.coords.longitude.toFixed(5);
+        const { latitude: lat, longitude: lng } = p.coords;
         choose(lat, lng); map.current?.flyTo([lat, lng], 12, { duration: 1 });
       },
       (e) => { setLocating(false); setLocMsg(e.code === 1 ? t.loc.denied : e.code === 3 ? t.loc.timeout : t.loc.unavailable); },
@@ -312,7 +317,7 @@ export default function SpotMap({ lang }: { lang: Lang }) {
       else m.flyTo([p.lat, p.lng], 13, { duration: 1 });
     }
     setAdding(true);
-    choose(+p.lat.toFixed(5), +p.lng.toFixed(5), p);
+    choose(p.lat, p.lng, p);
   };
 
   const reset = () => {
@@ -451,8 +456,8 @@ export default function SpotMap({ lang }: { lang: Lang }) {
                       map.current?.flyTo([s.lat, s.lng], Math.max(map.current.getZoom(), 10), { duration: 0.8 });
                       setTimeout(() => markers.current.get(s.id)?.openPopup(), 850);
                     }}>
-                      {s.thumb ? <img src={fileUrl(s.thumb)} alt="" loading="lazy" /> : <span className="spots__dot" style={{ ['--c' as string]: bortleColor(s.bortle) }} />}
-                      <span><b>{s.place || `${s.lat.toFixed(2)}, ${s.lng.toFixed(2)}`}</b><small>{s.name}{s.bortle ? ` · Bortle ${s.bortle}` : ''}</small></span>
+                      <img src={s.thumb ? fileUrl(s.thumb) : starSky(s.id)} alt="" loading="lazy" />
+                      <span><b>{s.place || `${s.lat.toFixed(2)}, ${s.lng.toFixed(2)}`}</b><small>{s.name}{s.bortle ? ` · Bortle ${s.bortle}` : ''}{s.thumb ? '' : ` · ${t.noPhoto}`}</small></span>
                     </button>
                   </li>
                 ))}
@@ -473,7 +478,7 @@ function Picked({ pick, t, bare }: { pick: Pick; t: (typeof T)[Lang]; bare?: boo
       {pl === 'loading' ? <b className="spots__pname spots__sky--wait">…</b> : pl ? (
         <span className="spots__pname"><b>{pl.main}</b>{pl.sub && <em>{pl.sub}</em>}</span>
       ) : null}
-      <span className="spots__coords">{t.coords}: ≈ {pick.lat.toFixed(3)}, {pick.lng.toFixed(3)} (±100 m)</span>
+      <span className="spots__coords">{t.coords}: <b>{pick.lat}, {pick.lng}</b></span>
       <Sky zone={pick.zone} t={t} />
     </>
   );

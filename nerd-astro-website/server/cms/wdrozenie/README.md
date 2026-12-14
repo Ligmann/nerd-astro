@@ -129,11 +129,68 @@ Adres: `https://nerdlife.pl/sirilapp/nerd-astro-cms/`. Kod CMS wdraża się z te
 
 1. Kopia: `sudo vps-backup`.
 2. `./deploy.sh --tags docker,apps,caddy,backup,deploy`. CMS jeszcze nie startuje, bo nie ma kodu. Nie publikuj wtedy innych zmian nerd-astro: nowy `vps-deploy` wymaga katalogu `server/cms`.
-3. Push tego repo na `main`. Od tej chwili nowe wpisy czekają, a 5 obecnych jest na mapie z zaokrągloną pozycją.
+3. Push tego repo na `main`. Od tej chwili nowe wpisy czekają, a opublikowane zostają na mapie.
 4. `./deploy.sh --tags apps`: startuje CMS. Nikt się jeszcze nie zaloguje.
-5. Zaokrąglenie pozycji w pliku (robi kopię, drugi raz nic nie zmienia): `sudo docker exec nerd-astro-cms python migracja.py`. Oczekiwany wynik: `Zaokrąglono pozycje: 5`.
-6. Sprawdź, że lista publiczna ma nadal 5 wpisów, i usuń kopię z dokładnymi pozycjami: `sudo docker exec nerd-astro-cms python migracja.py usun-kopie`. W kopiach serwera znikną one po okresie ich przechowywania.
-7. Właściciel ustawia hasło: `./klucz-cms.sh`.
+5. Właściciel ustawia hasło: `./klucz-cms.sh`.
+
+## Drugi krok logowania: kod z maila
+
+Po dobrym haśle CMS wysyła 6-cyfrowy kod na adres właściciela. Włącza to plik `sekret/poczta` z adresem i hasłem skrzynki:
+
+- nie ma pliku: wystarcza hasło, a CMS pokazuje, że drugi krok jest wyłączony;
+- jest plik: kod jest wymagany zawsze, także gdy wysyłka nie działa albo plik jest uszkodzony. Włączenie wylogowuje wszystkich.
+
+CMS nadal nie ma internetu. Mały kontener `nerd-astro-cms-poczta` przekazuje samo TCP do `ssl0.ovh.net:465`, a certyfikat i nazwę serwera sprawdza CMS.
+
+Zmiany w repo serwera:
+
+1. `compose.yml` z tego katalogu do `ansible/roles/cms/files/compose.yml`. Doszły: cztery zmienne `CMS_MAIL_FILE` i `CMS_SMTP_*`, usługa `poczta`, sieci `poczta` (bez internetu) i `wyjscie`. Obraz się nie zmienia.
+2. W roli `cms`, po zadaniu „Wgraj skrot hasla CMS”:
+
+   ```yaml
+   # Wlacza kody z maila. Obie wartosci naraz, bo niepelny plik zamyka logowanie.
+   - name: Wgraj ustawienia poczty CMS
+     ansible.builtin.copy:
+       dest: /opt/stacks/nerd-astro-cms/sekret/poczta
+       content: "{{ {'adres': vault_cms_adres, 'haslo': vault_smtp_haslo_b64 | b64decode} | to_json }}"
+       owner: "10001"
+       group: root
+       mode: "0400"
+     when: vault_cms_adres is defined and vault_smtp_haslo_b64 is defined
+     no_log: true
+   ```
+
+   Zadanie „Sprawdz, czy jest kod CMS” ma sprawdzać `przekaznik.py` zamiast `app.py`: bez tego pliku Docker utworzyłby w jego miejscu katalog.
+3. `klucz-cms-adres.sh` do głównego katalogu. W `klucz-poczta.sh` zmień `wdroz apps,monitoring` na `wdroz apps,monitoring,cms`.
+4. `vps-deploy`: po zmianie kodu restartuj też przekaźnik: `docker restart nerd-astro-cms nerd-astro-cms-poczta`. Dopiero gdy drugi kontener istnieje.
+5. fail2ban: bez zmian. Adres drugiego kroku to `/sirilapp/nerd-astro-cms/kod/login`, więc liczy go reguła `web-login` (10 wysłanych formularzy w 10 minut = blokada na godzinę).
+
+Kolejność:
+
+1. Push tego repo. Nic się jeszcze nie zmienia dla właściciela, poza jednym wylogowaniem i informacją w CMS.
+2. Zmiany w repo serwera i `./deploy.sh --tags cms,deploy`.
+3. Właściciel: `./klucz-cms-adres.sh` i `./klucz-poczta.sh`, w dowolnej kolejności. Drugi krok włącza się po obu.
+4. Od razu zalogować się i sprawdzić, czy kod przyszedł (także folder Spam).
+
+**Wejście awaryjne**, gdy mail nie przychodzi. Hasło nadal jest potrzebne, a kod z tego polecenia działa raz, przez 10 minut:
+
+```bash
+sudo docker exec nerd-astro-cms python awaria.py
+```
+
+Wyłączenie drugiego kroku tylko świadomie, na serwerze: usunięcie `/opt/stacks/nerd-astro-cms/sekret/poczta`. Następne `./deploy.sh` włączy go znowu.
+
+## Dokładne pozycje
+
+Mapa zapisuje i pokazuje dokładny punkt (do 6 miejsc po przecinku). 14.12.2026 pozycje 5 pierwszych wpisów zaokrąglono do około 100 m, a kopia sprzed zmiany leży w `data/spots-przed-zaokragleniem-*.json`.
+
+Przywrócenie, raz, po wdrożeniu tej wersji:
+
+```bash
+sudo docker exec nerd-astro-cms python migracja.py przywroc
+```
+
+Zmienia tylko pozycje, które nadal są równe zaokrąglonym, także we wpisach czekających, odrzuconych i w koszu. Pozycji poprawionych w CMS nie rusza, a drugie uruchomienie nic nie zmienia. Kopia zostaje. Gdy nie będzie już potrzebna: `migracja.py usun-kopie`.
 
 ## Gdy coś się zepsuje
 
