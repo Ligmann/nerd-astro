@@ -1,12 +1,8 @@
 // The views of the live orbit section and the bar that switches between them.
 import type { Lang } from '../site';
 
-/**
- * Address of the "Solar System" view (page path without the language).
- * Empty = the tab is hidden, so there is never a dead link. When /<lang>/launches/trajectories/ is on the site, set:
- *   export const SOLAR_SYSTEM: string = '/launches/trajectories/';
- */
-export const SOLAR_SYSTEM: string = '';
+/** Address of the "Solar System" view (page path without the language); empty hides the tab. */
+export const SOLAR_SYSTEM: string = '/launches/trajectories/';
 
 export const TELESCOPES = '/orbit/telescopes/';
 
