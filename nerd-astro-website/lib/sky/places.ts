@@ -13,7 +13,8 @@ const nameOf = (t: Towns, i: number, l: Lang) => t.alt[i]?.split('|')[IX[l]] || 
 const countries = new Map<Lang, Intl.DisplayNames>();
 const country = (cc: string, l: Lang) => { let d = countries.get(l); if (!d) countries.set(l, d = new Intl.DisplayNames(l, { type: 'region' })); try { return d.of(cc) ?? cc; } catch { return cc; } };
 export const townPlace = (t: Towns, i: number, l: Lang): Place => ({ lat: t.raw.la[i] / 1000, lon: t.raw.lo[i] / 1000, alt: Math.max(-430, t.raw.el[i]), name: nameOf(t, i, l), tz: t.raw.tz[t.raw.t[i]] });
-export const townLine = (t: Towns, i: number, l: Lang) => [t.raw.a[i] >= 0 ? t.raw.a1[t.raw.a[i]] : '', country(t.raw.cc[t.raw.c[i]], l)].filter(Boolean).join(', ');
+const SAME = { en: '', pl: 'US CA AU', de: 'US CA AU DE AT CH' };           // region names in the file are English: shown only where they read the same
+export const townLine = (t: Towns, i: number, l: Lang) => { const cc = t.raw.cc[t.raw.c[i]], la = t.raw.la[i] / 1000, lo = t.raw.lo[i] / 1000, d = (x: number) => Math.abs(x).toLocaleString(l, { maximumFractionDigits: 1 }); return [l === 'en' || SAME[l].includes(cc) ? t.raw.a[i] >= 0 && t.raw.a1[t.raw.a[i]] : '', country(cc, l), `${d(la)}° ${la < 0 ? 'S' : 'N'} ${d(lo)}° ${lo < 0 ? 'W' : l === 'de' ? 'O' : 'E'}`].filter(Boolean).join(', '); };
 /** Towns are sorted by size, so the first matches are the biggest. */
 export function findTowns(t: Towns, q: string, max = 8): number[] {
   const [a, b] = q.split(',').map((x) => fold(x.trim())); if (!a) return []; const start: number[] = [], part: number[] = [], ok = (i: number) => !b || (['en', 'pl', 'de'] as const).some((l) => fold(townLine(t, i, l)).includes(b));

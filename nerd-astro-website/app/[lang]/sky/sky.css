@@ -143,7 +143,8 @@ html.sk-lock, html.sk-lock body { overflow: hidden; }
 .sk-items li { padding: 4px 0; border-bottom: 1px solid var(--line); } .sk-items li > div { display: flex; align-items: center; gap: 4px; } .sk-items__n { flex: 1; min-width: 0; min-height: 40px; padding: 0; border: 0; background: none; text-align: left; } .sk-items__n b { font-weight: 500; } .sk-items__n:hover b { text-decoration: underline; } .sk-items p { margin: 0 0 8px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; } .sk-items .sk-check { font-size: 12.5px; gap: 6px; } .sk-items [aria-expanded="true"] svg { transform: rotate(180deg); }
 .sk-new { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin: 14px 0 6px; } .sk-new .sk-do { margin-bottom: 10px; }
 
-@media (max-width: 1280px) and (min-width: 861px) { .sk-bar span { display: none; } }
+@media (max-width: 1120px) and (min-width: 861px) { .sk-bar span { display: none; } }
+@media (max-width: 1320px) and (min-width: 1121px) { .sk-bar button { padding: 0 8px; gap: 6px; } .sk-foot { gap: 6px; } }
 @media (max-width: 860px) {
   .sk { grid-template-rows: minmax(0, 1fr) auto auto; }
   .sk-foot { grid-area: 3 / 1; display: grid; gap: 6px; padding: 8px 10px max(6px, env(safe-area-inset-bottom)); }
@@ -153,12 +154,12 @@ html.sk-lock, html.sk-lock body { overflow: hidden; }
   .sk-side .sk-head { position: sticky; top: 0; z-index: 2; margin: -14px -16px 8px; padding: 14px 16px 8px; background: #0c1119; }
   .sk-search__box { position: sticky; top: 10px; z-index: 2; background: #1a212c; }
   .sk-bar { display: grid; grid-template-columns: repeat(5, 1fr); } .sk-bar button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 50px; padding: 2px 0; font-size: 12px; min-width: 0; }
-  .sk-clock { min-width: 0; padding: 2px 4px; } .sk-clock b { font-size: 17px; } .sk-clock span { font-size: 11.5px; }
-  .sk-time { gap: 4px; } .sk-live { min-width: 0; font-size: 12.5px; } .sk-nowb { min-width: 0; padding: 0 9px; }
+  .sk-side--find { grid-area: 1 / 1; align-self: start; max-height: 100%; border-width: 0 0 1px; border-radius: 0 0 14px 14px; }   /* at the top: the keyboard covers the bottom */
+  .sk-time { flex-wrap: wrap; gap: 4px 6px; } .sk-clock { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; min-height: 40px; padding: 8px 4px; } .sk-clock b { font-size: 18px; } .sk-clock span { font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+  .sk-ribbon { order: 3; flex: 1 0 100%; height: 38px; } .sk-live { min-width: 0; font-size: 12.5px; } .sk-nowb { min-width: 0; padding: 0 9px; }
   .sk-pop { position: fixed; left: 12px; right: 12px; bottom: 12px; width: auto; max-height: calc(100dvh - 24px); overflow-y: auto; z-index: 70; }
   .sk-acts .sk-do { flex: 1 1 auto; padding: 0 9px; }
 }
-@media (max-width: 860px) { .sk-ribbon i:nth-of-type(odd) { display: none; } }
 @media (max-width: 420px) { .sk-place > span:not(.sr-only) { display: none; } .sk-tabs nav a { padding: 0 8px; font-size: 14px; } .sk-tabs nav a:first-child { margin-left: -8px; } .sk-place > span:not(.sr-only) { max-width: 9ch; } .sk-tabs__in { gap: 6px; } }
 @media (max-height: 560px) and (orientation: landscape) { .sk { min-height: 300px; } }
 @media (prefers-reduced-motion: reduce) { .sk-load i { animation-duration: 4s; } .sk-tools { transition: none; } }
