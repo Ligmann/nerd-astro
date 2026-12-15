@@ -211,3 +211,9 @@ html[data-theme] .tour__tab:hover { color: var(--text); background: var(--bg2); 
 html[data-theme] .hh__title { line-height: 1; }
 /* pills become square tags, as on nerdlife.pl (toggles and progress bars keep their round shape) */
 html[data-theme] :is(.jump a, .sdemo .stab, .hx__tab, .lx-active button, .mn-sides, .mn-chips button, .orb .orb__quick button, .orb .orb-l__chips button, .orb .orb__twins button, .orb-pass__tag, .tj .tj-now, .tj-chips button, .tj-on li, .tj-badge, .sbar__tag, .ba__tag, .code--inline, .pdemo__tag, .pixtag) { border-radius: var(--r) !important; }
+html[data-theme] .sk-seg button[aria-pressed="true"] { background: var(--now) !important; border-color: var(--now) !important; color: var(--on-now) !important; }
+.sk-calc progress { accent-color: var(--now); }
+html[data-theme] .so-page { --lx-link: var(--acc); }
+html[data-theme="dark"] .so-page { --lx-link: #8cc4ea; }
+html[data-theme] .tel__group button[aria-pressed="true"], html[data-theme] .tel .tel-video__pick button[aria-pressed="true"] { background: rgba(255, 210, 31, .1) !important; box-shadow: inset 3px 0 0 var(--now) !important; border-color: transparent !important; border-radius: 2px; }
+html[data-theme] .tel a:not([class]) { color: #8cc4ea; }
