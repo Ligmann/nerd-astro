@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   };
 }
 
-export const viewport: Viewport = { themeColor: '#05060d', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: [{ media: '(prefers-color-scheme: light)', color: '#f3f6f7' }, { media: '(prefers-color-scheme: dark)', color: '#0a0c0f' }], width: 'device-width', initialScale: 1 };
 
 export default async function LangLayout({ children, params }: { children: ReactNode; params: Promise<{ lang: string }> }) {
   const { lang } = await params;
