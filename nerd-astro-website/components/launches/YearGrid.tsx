@@ -24,7 +24,7 @@ export default function YearGrid({ years, lang, on = '', pick }: { years: YearSu
               <Link className="lx-grid__d" {...link(`${d}s`)} aria-label={`${t.decade(d)}: ${nLaunches(lang, sum)}`}><b>{t.decadeShort(d)}</b><small>{nLaunches(lang, sum)}</small></Link>
               {Array.from({ length: 10 }, (_, k) => at.get(d + k) ?? d + k).map((y) => (typeof y === 'number'
                 ? <i key={y} aria-hidden="true" />
-                : <Link key={y.year} className="lx-grid__y" data-n={level(y.total)} {...link(String(y.year))} aria-label={`${y.year}: ${nLaunches(lang, y.total)}, ${y.failed} ${t.heat.failures}`} title={`${y.year}: ${nLaunches(lang, y.total)}, ${y.failed} ${t.heat.failures}`}>
+                : <Link key={y.year} className="lx-grid__y" data-n={level(y.total)} {...link(String(y.year))} aria-label={`${y.year}: ${nLaunches(lang, y.total)}, ${t.heat.failures}: ${y.failed}`} title={`${y.year}: ${nLaunches(lang, y.total)}, ${t.heat.failures}: ${y.failed}`}>
                   <small>{`’${String(y.year).slice(2)}`}</small><b>{y.total}</b>
                 </Link>))}
             </li>
