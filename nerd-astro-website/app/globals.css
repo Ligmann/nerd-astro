@@ -1306,7 +1306,7 @@ html[data-night] .redlight { opacity: 1; }
   --line2: #e6eaef;
   --text: #1f2328;
   --muted: #59636e;
-  --acc: var(--acc);
+  --acc: #0969da;
   --oiii: #0f8f84;
   --acc-ink: #ffffff;
   --green: #1f883d;
