@@ -17,6 +17,7 @@ import Phase from './Phase';
 import Place from './Place';
 import Landings from './Landings';
 import Bodies from './Bodies';
+import { blocked } from '@/lib/moon/labels';
 import { CRAFT, UNTRACKED, loadCraft, pathAt, placeAt, span, type CraftData } from '@/lib/moon/craft';
 import { BODIES, PLANET, type BodyId } from '@/lib/moon/bodies';
 import { MORE } from '@/lib/moon/text-more';
@@ -83,11 +84,12 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
       const used: [number, number, number][] = [], width = stage.current?.clientWidth ?? 0, out: typeof boxes.current = [];
       // widths are read once per label, before anything is moved, so that the browser does not lay out the page for every label
       for (const p of list) { if (!widths.current.has(p.id)) { const el = labels.current.get(p.id); if (el) widths.current.set(p.id, el.offsetWidth); } }
+      const block = blocked(stage.current, '.mn-tools, .mn-sides, .mn-find, .mn-walkbar, .mn-hud, .mn-stick, .mn-study');
       for (const p of list) {
         const el = labels.current.get(p.id);
         if (!el) continue;
         const w = widths.current.get(p.id) ?? 80, flip = p.x + w > width - 4 && p.x - w > 0 && !el.classList.contains('is-sel'), left = flip ? p.x - w : p.x;
-        const clash = p.visible && used.some(([a, b, c]) => Math.abs(p.y - b) < 17 && left - 3 < a + c && left + w + 3 > a);
+        const clash = p.visible && (used.some(([a, b, c]) => Math.abs(p.y - b) < 17 && left - 3 < a + c && left + w + 3 > a) || (!el.classList.contains('is-sel') && block(left, p.y, w)));
         if (p.visible && !clash) { used.push([left, p.y, w]); out.push([p.id, left, p.y, w]); el.toggleAttribute('data-flip', flip); el.style.transform = `translate(${left.toFixed(1)}px, ${p.y.toFixed(1)}px)`; el.style.visibility = 'visible'; } else el.style.visibility = 'hidden';
       }
       boxes.current = out;
@@ -222,7 +224,8 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
     const c = craftNow.find((q) => q.id === id), sc = scene.current;
     if (!c) return;
     setSel({ kind: 'craft', id, lat: c.lat, lon: c.lon, alt: c.alt }); setTab('info'); follow.current = false; setFar(false);
-    if (sc) { sc.fly({ lat: c.lat, lon: c.lon, range: clamp(c.km / RM * 2.2, 3.2, 38), tilt: 0, heading: 0, roll: 0 }); setInWalk(null); }
+    // a high orbit is seen from the side, a low one from above
+    if (sc) { const high = c.alt > 1500; sc.fly({ lat: high ? clamp(c.lat * 0.5, -60, 60) : c.lat, lon: high ? c.lon + 75 : c.lon, range: high ? clamp(c.km / RM * 2.6, 4, 38) : 3.2, tilt: 0, heading: 0, roll: 0 }); setInWalk(null); }
   };
   const pick = useRef<(lat: number, lon: number, reach: number) => void>(() => {});
   pick.current = (lat, lon, reach) => {
@@ -397,6 +400,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
                   <ul className="mn-next">{next.map((q) => <li key={q.t}><button type="button" onClick={() => { jump(q.t); home(true); }}><Phase phase={q.q * 90} size={24} south={!!site && site.lat < 0} /><b>{x.phases[q.q * 2]}</b><span>{dayTime(lang, q.t)}</span></button></li>)}</ul>
                   <dl className="mn-rows">{aps.map((a) => <div key={a.t}><dt>{x.now.apsis[a.near ? 'near' : 'far']}</dt><dd>{dayTime(lang, a.t)}<small>{num(lang, a.km)} km</small></dd></div>)}</dl>
                   <p className="mn-small">{fill(x.now.zone, { z: zoneName() })}</p>
+                  {craftOn && CraftList()}
                   <Link className="mn-btn" href={`/${lang}/moon/events/`} prefetch={false}>{x.now.events}</Link>
                 </> : <p className="mn-small">{x.loading}</p>)}
 
@@ -462,7 +466,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
         <div><dt>{y.craft.up}</dt><dd>{day(lang, Date.parse(`${c.up}T12:00:00Z`))}</dd></div>
         <div><dt>{y.craft.arrived}</dt><dd>{day(lang, Date.parse(`${c.orbit}T12:00:00Z`))}</dd></div>
         <div><dt>{y.craft.state}</dt><dd><a href={c.src} rel="noopener">{c.srcName}</a></dd></div>
-        {tr && craft && <div><dt>{y.craft.data}</dt><dd className="mn-origin">{fill(y.craft.dataNote, { s: tr.spk, n: tr.step, d: day(lang, Date.parse(`${craft.made}T12:00:00Z`)) })}</dd></div>}
+        {tr && craft && <div><dt>{y.craft.data}</dt><dd className="mn-origin">{fill(y.craft.dataNote, { s: tr.spk, n: tr.step, e: num(lang, tr.step <= 30 ? 0.5 : 2, tr.step <= 30 ? 1 : 0), d: day(lang, Date.parse(`${craft.made}T12:00:00Z`)) })}</dd></div>}
       </dl>
       <div className="mn-acts"><button type="button" className="mn-btn" onClick={() => showCraft(id)}>{x.info.fly}</button><button type="button" className="mn-btn" onClick={() => setSel(null)}>{x.err.close}</button></div>
       <h3>{y.craft.untracked}</h3>

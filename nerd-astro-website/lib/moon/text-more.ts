@@ -6,7 +6,7 @@ const en = {
   craft: {
     tool: 'Spacecraft in orbit', title: 'Spacecraft around the Moon now', none: 'For this moment we have no orbit data (we have {a} to {b}).', alt: 'Height above the mean surface', pos: 'Below it', speed: 'One revolution', orbit: 'Orbit (this moment)',
     peri: 'lowest {lo} km, highest {hi} km', who: 'Operator', up: 'Launched', arrived: 'In lunar orbit since', state: 'State at the end of 2026', data: 'Orbit data',
-    dataNote: 'JPL Horizons trajectory “{s}”, rows every {n} minutes, two-body motion between rows (error about 1 km). Downloaded {d}.', untracked: 'Also in lunar orbit, not drawn', min: '{n} min', h: '{n} h',
+    dataNote: 'JPL Horizons trajectory “{s}”, rows every {n} minutes, two-body motion between rows (error at most about {e} km, checked against the rows). Downloaded {d}.', untracked: 'Also in lunar orbit, not drawn', min: '{n} min', h: '{n} h',
     list: 'Tap a spacecraft or its name on the globe.', far: 'Zoom out to see the high orbits of ARTEMIS.', show: 'Show',
   },
   body: {
@@ -22,7 +22,7 @@ const pl: MoreText = {
   craft: {
     tool: 'Sondy na orbicie', title: 'Sondy krążące teraz wokół Księżyca', none: 'Dla tej chwili nie mamy danych o orbitach (mamy od {a} do {b}).', alt: 'Wysokość nad średnią powierzchnią', pos: 'Pod sondą', speed: 'Jedno okrążenie', orbit: 'Orbita (w tej chwili)',
     peri: 'najniżej {lo} km, najwyżej {hi} km', who: 'Operator', up: 'Start', arrived: 'Na orbicie Księżyca od', state: 'Stan pod koniec 2026', data: 'Dane orbity',
-    dataNote: 'Trajektoria JPL Horizons „{s}”, wiersz co {n} minut, między wierszami ruch dwóch ciał (błąd ok. 1 km). Pobrano {d}.', untracked: 'Też na orbicie, bez rysunku', min: '{n} min', h: '{n} h',
+    dataNote: 'Trajektoria JPL Horizons „{s}”, wiersz co {n} minut, między wierszami ruch dwóch ciał (błąd najwyżej ok. {e} km, sprawdzony na wierszach). Pobrano {d}.', untracked: 'Też na orbicie, bez rysunku', min: '{n} min', h: '{n} h',
     list: 'Dotknij sondy albo jej nazwy na globusie.', far: 'Oddal widok, aby zobaczyć wysokie orbity sond ARTEMIS.', show: 'Pokaż',
   },
   body: {
@@ -37,7 +37,7 @@ const de: MoreText = {
   craft: {
     tool: 'Sonden im Orbit', title: 'Sonden, die jetzt den Mond umkreisen', none: 'Für diesen Zeitpunkt haben wir keine Bahndaten (wir haben {a} bis {b}).', alt: 'Höhe über der mittleren Oberfläche', pos: 'Darunter', speed: 'Ein Umlauf', orbit: 'Bahn (dieser Moment)',
     peri: 'tiefster Punkt {lo} km, höchster {hi} km', who: 'Betreiber', up: 'Start', arrived: 'Im Mondorbit seit', state: 'Stand Ende 2026', data: 'Bahndaten',
-    dataNote: 'JPL-Horizons-Bahn „{s}“, alle {n} Minuten ein Wert, dazwischen Zweikörperbewegung (Fehler etwa 1 km). Abgerufen am {d}.', untracked: 'Ebenfalls im Mondorbit, nicht gezeichnet', min: '{n} min', h: '{n} h',
+    dataNote: 'JPL-Horizons-Bahn „{s}“, alle {n} Minuten ein Wert, dazwischen Zweikörperbewegung (Fehler höchstens etwa {e} km, an den Werten geprüft). Abgerufen am {d}.', untracked: 'Ebenfalls im Mondorbit, nicht gezeichnet', min: '{n} min', h: '{n} h',
     list: 'Tippe auf eine Sonde oder ihren Namen auf dem Globus.', far: 'Zoome heraus, um die hohen Bahnen von ARTEMIS zu sehen.', show: 'Zeigen',
   },
   body: {

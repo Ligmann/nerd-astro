@@ -392,6 +392,8 @@ export class MoonScene {
       }
     };
     on('pointerup', up); on('pointercancel', up); on('contextmenu', (e) => e.preventDefault());
+    // Safari on iPhone: a pinch on the globe must not zoom the page
+    for (const g of ['gesturestart', 'gesturechange']) on(g as keyof HTMLElementEventMap, (e) => e.preventDefault(), { passive: false });
     on('wheel', (e) => {
       // a page must scroll past the globe: the wheel zooms only after the globe was used, or with Ctrl / a trackpad pinch
       if (!e.ctrlKey && document.activeElement !== c) return;

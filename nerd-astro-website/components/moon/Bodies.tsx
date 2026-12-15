@@ -8,6 +8,7 @@ import { coord, fill, num } from '@/lib/moon/format';
 import { MORE } from '@/lib/moon/text-more';
 import { MOON_TEXT } from '@/lib/moon/text';
 import type { Lang } from '@/lib/site';
+import { blocked } from '@/lib/moon/labels';
 
 const RAD = Math.PI / 180;
 const apart = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => Math.acos(Math.min(1, Math.sin(a.lat * RAD) * Math.sin(b.lat * RAD) + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.cos((a.lon - b.lon) * RAD))) / RAD;
@@ -17,7 +18,7 @@ type Sel = { kind: 'f'; f: BodyFeature } | { kind: 'p'; lat: number; lon: number
 export default function Bodies({ lang, id }: { lang: Lang; id: Body['id'] }) {
   const b = BODIES.find((x) => x.id === id)!, x = MORE[lang].body, mx = MOON_TEXT[lang];
   const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), scene = useRef<BodyScene | null>(null), labels = useRef(new Map<string, HTMLElement>()), widths = useRef(new Map<string, number>()), boxes = useRef<[string, number, number, number][]>([]);
-  const [ready, setReady] = useState(false), [failed, setFailed] = useState(false), [loading, setLoading] = useState(true), [names, setNames] = useState<BodyNames | null>(null), [view, setView] = useState<BodyView>({ lat: 10, lon: 0, range: 3.2 }), [sel, setSel] = useState<Sel | null>(null), [show, setShow] = useState(true);
+  const [ready, setReady] = useState(false), [failed, setFailed] = useState(false), [loading, setLoading] = useState(true), [names, setNames] = useState<BodyNames | null>(null), [view, setView] = useState<BodyView>({ lat: 10, lon: 0, range: 4.4 }), [sel, setSel] = useState<Sel | null>(null), [show, setShow] = useState(true);
   const tap = useRef<(x: number, y: number, h: { lat: number; lon: number } | null) => void>(() => {});
 
   useEffect(() => {
@@ -25,9 +26,10 @@ export default function Bodies({ lang, id }: { lang: Lang; id: Body['id'] }) {
     const onFrame = (list: Placed[]) => {
       const used: [number, number, number][] = [], out: typeof boxes.current = [];
       for (const p of list) { const el = labels.current.get(p.id); if (el && !widths.current.has(p.id)) widths.current.set(p.id, el.offsetWidth); }
+      const block = blocked(stage.current, '.mn-tools, .mn-bodylight');
       for (const p of list) {
         const el = labels.current.get(p.id); if (!el) continue;
-        const w = widths.current.get(p.id) ?? 60, clash = p.visible && used.some(([a, y, c]) => Math.abs(p.y - y) < 17 && p.x - 4 < a + c && p.x + w + 4 > a);
+        const w = widths.current.get(p.id) ?? 60, clash = p.visible && (used.some(([a, y, c]) => Math.abs(p.y - y) < 17 && p.x - 4 < a + c && p.x + w + 4 > a) || (!el.classList.contains('is-sel') && block(p.x, p.y, w)));
         if (p.visible && !clash) { used.push([p.x, p.y, w]); out.push([p.id, p.x - 6, p.y, w + 6]); el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`; el.style.visibility = 'visible'; } else el.style.visibility = 'hidden';
       }
       boxes.current = out;
@@ -46,7 +48,7 @@ export default function Bodies({ lang, id }: { lang: Lang; id: Body['id'] }) {
   useEffect(() => {
     const s = scene.current; if (!s) return;
     const r = b.abc ? b.abc.map((v) => v / b.r) as [number, number, number] : [1, 1, 1] as [number, number, number];
-    s.shape(r); s.setView({ lat: 10, lon: 0, range: 3.2 }); setSel(null); setNames(null); setLoading(true); setFailed(false); widths.current.clear();
+    s.shape(r); s.setView({ lat: 10, lon: 0, range: 4.4 * Math.max(...r) });   // the whole globe in view setSel(null); setNames(null); setLoading(true); setFailed(false); widths.current.clear();
     s.load(mapOf(b.id)).then(() => setLoading(false), () => { setLoading(false); setFailed(true); });
     loadBodyNames(b.id).then(setNames, () => {});
   }, [b, ready]);

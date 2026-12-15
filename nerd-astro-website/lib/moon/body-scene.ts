@@ -24,7 +24,7 @@ const FRAG = /* glsl */`
 export class BodyScene {
   private r: WebGLRenderer; private scene = new Scene(); private cam = new PerspectiveCamera(FOV, 1, 0.01, 50);
   private mat: ShaderMaterial; private mesh: Mesh; private tex: Texture | null = null;
-  private v: BodyView = { lat: 10, lon: 0, range: 3.2 }; private w = 1; private h = 1;
+  private v: BodyView = { lat: 10, lon: 0, range: 4.4 }; private w = 1; private h = 1;
   private abc: [number, number, number] = [1, 1, 1]; private marks: BodyMark[] = []; private markPos: Vector3[] = [];
   private dirty = true; private raf = 0; private dead = false; private off: (() => void)[] = [];
   constructor(private o: { canvas: HTMLCanvasElement; onFrame: (p: Placed[]) => void; onTap: (x: number, y: number, hit: { lat: number; lon: number } | null) => void; onView?: (v: BodyView) => void }) {
@@ -115,6 +115,8 @@ export class BodyScene {
     });
     const up = (e: PointerEvent) => { if (!pts.delete(e.pointerId)) return; if (pts.size === 0 && e.type === 'pointerup' && moved < 5) this.o.onTap(e.offsetX, e.offsetY, this.hit(e.offsetX, e.offsetY)); };
     on('pointerup', up); on('pointercancel', up);
+    // Safari on iPhone: a pinch on the globe must not zoom the page
+    for (const g of ['gesturestart', 'gesturechange']) on(g as keyof HTMLElementEventMap, (e) => e.preventDefault(), { passive: false });
     on('wheel', (e) => { if (!e.ctrlKey && document.activeElement !== c) return; e.preventDefault(); this.zoom(Math.exp(clamp(e.deltaY * (e.deltaMode ? 20 : 1), -120, 120) * (e.ctrlKey ? 0.01 : 0.0022))); }, { passive: false });
     on('keydown', (e) => {
       const k = 12, act: Record<string, () => void> = { ArrowLeft: () => this.setView({ lon: this.v.lon - k }), ArrowRight: () => this.setView({ lon: this.v.lon + k }), ArrowUp: () => this.setView({ lat: this.v.lat + k }), ArrowDown: () => this.setView({ lat: this.v.lat - k }), '+': () => this.zoom(1 / 1.2), '=': () => this.zoom(1 / 1.2), '-': () => this.zoom(1.2) };
