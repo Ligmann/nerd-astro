@@ -68,10 +68,12 @@ export default function SkyApp({ lang }: { lang: Lang }) {
     const url = `${location.origin}${location.pathname}#${h}`; try { if (touch && navigator.share) { await navigator.share({ url, title: 'SkyNightStar' }); return; } await navigator.clipboard.writeText(url); say(t.shared); } catch (x) { if ((x as Error).name !== 'AbortError') prompt(t.shareFail, url); }
   };
   /* ---------- camera view: the map over the picture of the rear camera */
-  const cam = useCamera(vid, useCallback((er) => say(t.cam.err[er]), [say, t])), camRef = useRef(cam); camRef.current = cam;
+  // camera refused or missing: leave the full window and the compass as they were before the tap
+  const camFail = useRef<() => void>(() => {});
+  const cam = useCamera(vid, useCallback((er) => { say(t.cam.err[er]); camFail.current(); }, [say, t])), camRef = useRef(cam); camRef.current = cam;
   const camOff = useCallback(() => { const c = camRef.current, en = eng.current; if (!c.on) return; if (en?.cam) camSave(en.cam.fl, en.compassOff); c.stop(); setFull(fullBefore.current); }, []);
   const compass = useCompass(eng, useCallback(() => { say(t.compassNo); camOff(); }, [say, t, camOff]));
-  const camStart = () => { const en = eng.current; if (!en) return; if (!s.compass) { en.compassOff = camSaved().off; void compass.start(); } cam.start(); fullBefore.current = full; setFull(true); };   // both permissions inside this one tap (iOS)
+  const camStart = () => { const en = eng.current; if (!en) return; const ownCompass = !s.compass; if (ownCompass) { en.compassOff = camSaved().off; void compass.start(); } camFail.current = () => { if (ownCompass) compass.stop(); setFull(fullBefore.current); }; cam.start(); fullBefore.current = full; setFull(true); };   // both permissions inside this one tap (iOS)
   useEffect(() => { if (e) e.setCam(cam.on ? camSaved().fl : null); }, [e, cam.on]);
   useEffect(() => { if (e?.cam && s.fl) camSave(s.fl, e.compassOff); }, [e, s.fl]);
   const fit = () => { const v = vid.current; if (v && v.videoWidth) eng.current?.camVideo(v.videoWidth, v.videoHeight); };
