@@ -43,7 +43,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
   const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null), side = useRef<HTMLDivElement>(null);
   const scene = useRef<MoonScene | null>(null), labels = useRef(new Map<string, HTMLElement>()), viewRef = useRef<View | null>(null);
   const [t, setT] = useState<number | null>(null), [live, setLive] = useState(true), [playing, setPlaying] = useState(false), [anchor, setAnchor] = useState(0);
-  const [ready, setReady] = useState(false), [failed, setFailed] = useState<'' | 'webgl' | 'lost'>(''), [loading, setLoading] = useState(1), [notice, setNotice] = useState('');
+  const [ready, setReady] = useState(false), [failed, setFailed] = useState<'' | 'webgl' | 'lost' | 'load'>(''), [loading, setLoading] = useState(1), [notice, setNotice] = useState('');
   const [names, setNames] = useState<Names | null>(null), [small, setSmall] = useState<Feature[] | null>(null), [origin, setOrigin] = useState<string[] | null>(null), [patches, setPatches] = useState<Record<string, Patch> | null>(null);
   const [tab, setTab] = useState<Tab>('now'), [sel, setSel] = useState<Sel | null>(null), [tour, setTour] = useState<Tour | null>(null), [study, setStudy] = useState(false), [showNames, setShowNames] = useState(true);
   const [marks, setMarks] = useState<(Mark & { text: string; cls: string })[]>([]), [inWalk, setInWalk] = useState<Patch | null>(null), [walkBusy, setWalkBusy] = useState(false), [hud, setHud] = useState<{ lat: number; lon: number; alt: number; height: number; heading: number } | null>(null), [copied, setCopied] = useState(false), [hint, setHint] = useState(false);
@@ -96,12 +96,12 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
       ro = new ResizeObserver(([e]) => s?.resize(e.contentRect.width, e.contentRect.height)); ro.observe(stage.current);
       io = new IntersectionObserver(([e]) => s?.setPaused(!e.isIntersecting)); io.observe(stage.current);
       setReady(true);
-    }, () => { setFailed('webgl'); setLoading(0); });
+    }, () => { setFailed('load'); setLoading(0); }); // the 3D code did not download (offline, or a deploy removed it)
     return () => { dead = true; clearTimeout(timer); ro?.disconnect(); io?.disconnect(); s?.dispose(); scene.current = null; setReady(false); };
   }, []);
   // names and terrain list after the first picture
   useEffect(() => {
-    if (!ready && failed !== 'webgl') return;
+    if (!ready && failed !== 'webgl' && failed !== 'load') return;
     loadNames(lang).then(setNames, () => setNotice(x.err.names));
     fetch(asset('p/index-v1.json')).then((r) => r.json()).then((d: Record<string, Omit<Patch, 'name'>>) => setPatches(Object.fromEntries(Object.entries(d).map(([k, v]) => [k, { ...v, name: k }]))), () => {});
   }, [ready, failed, lang, x]);
@@ -182,7 +182,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
   /* ---------- address ---------- */
   const opened = useRef(false);
   useEffect(() => {
-    if (opened.current || !names || !m || (!ready && failed !== 'webgl')) return;
+    if (opened.current || !names || !m || (!ready && failed !== 'webgl' && failed !== 'load')) return;
     opened.current = true;
     const q = new URLSearchParams(location.search), obj = q.get('obj'), r = q.get('route') as RouteId | null, when = Date.parse(q.get('t') ?? '');
     if (!Number.isNaN(when) && Math.abs(when) < 5e12) jump(when);
@@ -250,7 +250,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
             <div className="mn-stage" ref={stage}>
               <canvas ref={canvas} tabIndex={0} role="application" aria-label={inWalk ? x.canvasWalk : x.canvas} />
               <div className="mn-marks" aria-hidden="true">{marks.map((k) => <span key={k.id} className={k.cls} ref={(e) => { if (e) labels.current.set(k.id, e); else labels.current.delete(k.id); }}><i />{k.text}</span>)}</div>
-              {failed !== 'webgl' && !ready && <p className="mn-load"><i />{x.loading}</p>}
+              {failed !== 'webgl' && failed !== 'load' && !ready && <p className="mn-load"><i />{x.loading}</p>}
               {ready && loading > 0 && !walkBusy && <p className="mn-busy"><i />{x.finer}</p>}
               {walkBusy && <p className="mn-load"><i />{x.walk.loading}</p>}
               {failed && <p className="mn-msg" role="status">{x.err[failed]}</p>}

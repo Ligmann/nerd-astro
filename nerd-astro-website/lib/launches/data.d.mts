@@ -13,12 +13,23 @@ export type Launch = {
   /** original English text of the mission description, '' when the source has none */
   desc: string; fail: string; videos: Video[]; links: string[]; craft: string[]; crew: string[];
   payloads: { name: string; amount: number; by: string }[]; reused: boolean;
-  /** archive only: number of videos known before the details are loaded, and whether they are loaded */
+  /** archive only: number of videos known before the details are loaded; loaded is false until then */
   videoCount?: number; loaded?: boolean;
+  /** archive only: films.json has a film about this launch */ film?: boolean;
 };
-export type PackedIndex = { agencies: Agency[]; rockets: Rocket[]; pads: Pad[]; types: string[]; orbits: string[]; programs: string[]; rows: unknown[][] };
-export type PackedText = { by: string[]; rows: unknown[][] };
+export type PackedList = {
+  ids: string; missions: string[]; net: number[]; prec: string; status: string; videos: string; type: number[]; orbit: number[]; agency: number[]; rocket: number[]; pad: number[];
+  program: Record<string, number[]>; craft: Record<string, string[]>; agencies: Agency[]; rockets: Rocket[]; pads: Pad[]; types: string[]; orbits: string[]; programs: string[];
+};
+export type YearFile = { by: string[]; rows: Record<string, unknown[]> };
+type Flat = { words: string; at: string };
+export type PackedWords = { size: number; version?: string; names: Flat; texts: Flat };
 export function youtubeId(url: string): string;
+export function yearOf(l: Launch): number;
+export const SPELLINGS: Record<string, string>;
+export function fold(s: string): string;
+export function wordsOf(text: string): string[];
 export function fromApi(record: unknown): Launch;
-export function pack(launches: Launch[]): { index: PackedIndex; text: PackedText };
-export function expand(index: PackedIndex, text?: PackedText | null): Launch[];
+export function pack(launches: Launch[]): { list: PackedList; years: Record<string, YearFile>; words: PackedWords };
+export function expand(list: PackedList): Launch[];
+export function detail(l: Launch, year?: YearFile | null): Launch;

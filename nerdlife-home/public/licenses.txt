@@ -1,0 +1,26 @@
+nerdlife.pl: sources of the data and pictures used on this page
+
+Code of the page: written for nerdlife.pl (same licence as the Nerd Astro repository).
+Font "Nerdlife Sans": a subset of Encode Sans by Impallari Type, Andres Torresi and Jacques Le Bailly, SIL Open Font License 1.1, see /fonts/OFL.txt. Renamed because of the Reserved Font Name rule.
+Coastlines (world-atlas 2.0.2, ISC licence) from Natural Earth, public domain.
+City lights: NASA Earth Observatory, Black Marble, public domain (NASA images, credit NASA).
+Moon surface: NASA Scientific Visualization Studio, CGI Moon Kit, LRO/LROC data, public domain (credit NASA SVS).
+Stars: Yale Bright Star Catalogue, public domain.
+Constellation lines and Milky Way outline: d3-celestial by Olaf Frohn, BSD 3-Clause licence, text below.
+Orbits of satellites: CelesTrak. Launches and station crew: Launch Library 2, The Space Devs. Probes and asteroids: NASA/JPL Horizons and CNEOS. Meteor showers: IMO calendar.
+Photo of M42: taken by the author of this site.
+Not affiliated with NASA. The NASA name is used only to credit sources.
+
+d3-celestial
+Copyright (c) 2015, Olaf Frohn
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

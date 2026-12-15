@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://nerdlife.pl/sitemap.xml
+Sitemap: https://nerdlife.pl/sirilapp/nerd-astro/sitemap.xml

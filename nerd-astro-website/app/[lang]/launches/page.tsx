@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Board from '@/components/launches/Board';
+import YearGrid from '@/components/launches/YearGrid';
 import { dtf } from '@/lib/launches/format';
 import { nLaunches, tx } from '@/lib/launches/i18n';
 import { covered, launchMeta, snapshot, synced, years } from '@/lib/launches/server';
@@ -25,8 +26,10 @@ export default async function LaunchesPage({ params }: { params: Promise<{ lang:
       <section className="hsec lx-sec" id="years">
         <div className="wrap">
           <header className="hh"><p className="hh__eye hh__eye--purple">{t.eye}</p><h2 className="hh__title">{t.title}</h2><p className="hh__text">{t.text}</p></header>
+          <YearGrid years={rows.map(({ year, total, failed }) => ({ year, total, failed }))} lang={lang} />
+          <h3 className="lx-heat__h">{t.weeks} <small>{t.weeksText}</small></h3>
           <div className="lx-heat">
-            {rows.map((r) => (
+            {rows.slice(0, 7).map((r) => (
               <Link key={r.year} href={`/${lang}/launches/archive/?year=${r.year}`} prefetch={false} className="lx-heat__row"
                 aria-label={`${r.year}: ${nLaunches(lang, r.total)}, ${r.failed} ${t.failures}`}>
                 <b>{r.year}</b>

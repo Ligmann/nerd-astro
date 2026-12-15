@@ -1,23 +1,26 @@
-// Downloads the rocket launch archive (2020-01-01 to now, plus everything scheduled) from Launch Library 2
+// Downloads the rocket launch archive (the first launch the source has, up to now, plus everything scheduled) from Launch Library 2
 // (The Space Devs, https://thespacedevs.com) and writes the compact files the website uses:
-//   public/data/launches/  index.json, text.json (loaded by the browser on demand)
+//   public/data/launches/  list.json, words.json, y/<year>.json (loaded by the browser on demand)
 //   data/launches/         snapshot.json, agencies.json, meta.json (built into the pages)
 //
 //   npm run launches            update: only records changed since the last run (usually 1-2 requests)
-//   npm run launches -- --full  download everything again (about 21 requests, a bit over an hour)
+//   npm run launches -- --full  download everything again (about 80 requests, some six hours): first 2020 to now, then
+//                               the older launches, newest first, so that the archive never has a hole in the middle
 //   npm run launches -- --build rebuild the compact files from .cache/launches without using the network
 //
 // The free API allows 15 requests per hour per IP address. The script asks the API how much is left, waits when
 // needed and keeps every page in .cache/launches/, so it can be stopped at any time and continues where it ended.
 // It never runs during `npm run build`: the website builds without network access.
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { expand, fromApi, pack } from '../lib/launches/data.mjs';
+import { detail, expand, fromApi, pack, yearOf } from '../lib/launches/data.mjs';
 
 const API = process.env.LL2_API ?? 'https://ll.thespacedevs.com/2.3.0';
-const FROM = '2020-01-01T00:00:00Z';
+const RECENT = '2020-01-01T00:00:00Z';              // first part of a full download
+const FROM = '1900-01-01T00:00:00Z';                // second part: everything older
 const HEADERS = { accept: 'application/json', 'user-agent': 'launch-archive-script/1.0' };
-const KEEP = 2;                                  // requests per hour left for other things on this connection
+const KEEP = Number(process.env.LL2_KEEP ?? 2);                                  // requests per hour left for other things on this connection
 const root = new URL('../', import.meta.url);
 const cache = new URL('.cache/launches/', root);
 const out = new URL('public/data/launches/', root);
@@ -61,7 +64,7 @@ async function get(url) {
 async function download(state) {
   for (;;) {
     // A cursor on the launch date, not an offset: it survives launches being added or moved between runs.
-    const q = new URLSearchParams({ mode: 'detailed', limit: '100', ordering: 'net', net__gte: state.cursor });
+    const q = new URLSearchParams({ mode: 'detailed', limit: '100', ...(state.older ? { ordering: '-net', net__lte: state.cursor } : { ordering: 'net', net__gte: state.cursor }) });
     if (state.offset) q.set('offset', String(state.offset));
     if (state.since) q.set('last_updated__gte', state.since);
     const d = await get(`${API}/launches/?${q}`);
@@ -84,10 +87,12 @@ const meta = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, 'utf8')) :
 
 if (!args.has('--build')) {
   let state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : null;
-  if (!state || state.done || (args.has('--full') && state.since)) {
-    const since = args.has('--full') || !meta ? null : meta.synced;
+  if (!state || state.done) {
     for (const f of pages()) rmSync(new URL(f, cache));
-    state = { started: new Date().toISOString(), since, cursor: FROM, page: 0, done: false };
+    const started = new Date().toISOString();
+    state = { started, page: 0, done: false, ...(args.has('--full') || !meta ? { since: null, cursor: RECENT }
+      : meta.from > FROM ? { since: null, older: true, cursor: meta.from }     // the older part is still missing
+      : { since: meta.synced, cursor: FROM }) };
     save(state);
   } else log(`continuing from ${state.cursor}`);
   await download(state);
@@ -101,11 +106,17 @@ const write = (name, dir, data) => { const s = JSON.stringify(data); writeFileSy
 const state = read('state.json', cache);
 const raw = pages().flatMap((f) => JSON.parse(gunzipSync(readFileSync(new URL(f, cache)))).results);
 const launches = new Map(), agencies = new Map();
-if (state.since) {
-  for (const l of expand(read('index.json', out), read('text.json', out))) launches.set(l.id, l);
+if (state.since || state.older) {
+  const files = new Map();
+  const year = (y) => { if (!files.has(y)) files.set(y, read(`y/${y}.json`, out)); return files.get(y); };
+  for (const l of expand(read('list.json', out))) launches.set(l.id, detail(l, year(yearOf(l))));
   for (const a of read('agencies.json', own)) agencies.set(a.id, a);
 }
+// Before 2020 the source also lists flights of SpaceShipTwo without its rocket engine: glides (GF), engine off (CF), never released (CC).
+// Those are not launches. The two from 2020 stay, their links have been shared.
+const unpowered = (r) => r.net < RECENT && /\b(GF|CF|CC)\d+$/.test(r.name) && r.name.startsWith('SpaceShipTwo');
 for (const r of raw) {
+  if (unpowered(r)) continue;
   const l = fromApi(r);
   launches.set(l.id, l);
   const a = r.launch_service_provider;
@@ -117,19 +128,34 @@ for (const r of raw) {
 const all = [...launches.values()].sort((a, b) => a.net - b.net);
 if (new Set(raw.map((r) => r.id)).size !== new Set(raw.map((r) => r.id.slice(0, 8))).size) throw new Error('short launch ids collide');
 
-mkdirSync(out, { recursive: true });
+const years = new URL('y/', out);
+mkdirSync(years, { recursive: true });
 mkdirSync(own, { recursive: true });
-const { index, text } = pack(all);
-write('index.json', out, index);
-write('text.json', out, text);
-const now = Date.parse(state.started) / 1000;
+const packed = pack(all);
+// the browser asks for files of one version only: the word index holds positions in the list
+const version = createHash('sha256').update(JSON.stringify(packed)).digest('hex').slice(0, 8);
+write('list.json', out, packed.list);
+write('words.json', out, { version, ...packed.words });
+for (const f of readdirSync(years)) if (!packed.years[f.replace('.json', '')]) rmSync(new URL(f, years));
+let bytes = 0, top = ['', 0];
+for (const [y, data] of Object.entries(packed.years)) {
+  const s = JSON.stringify(data), z = gzipSync(s).length;
+  writeFileSync(new URL(`${y}.json`, years), s + '\n');
+  bytes += s.length;
+  if (z > top[1]) top = [y, z];
+}
+log(`y/: ${Object.keys(packed.years).length} files, ${(bytes / 1024).toFixed(0)} KB, the biggest ${top[0]}: gzip ${(top[1] / 1024).toFixed(0)} KB`);
+const now = Date.parse(state.older ? meta.synced : state.started) / 1000;
 const past = all.filter((l) => l.net <= now), next = all.filter((l) => l.net > now);
 write('snapshot.json', own, [...past.slice(-12), ...next.slice(0, 30)]);
 write('agencies.json', own, [...agencies.values()].filter((a) => all.some((l) => l.agency.id === a.id)));
 write('meta.json', own, {
-  source: 'Launch Library 2, The Space Devs', from: FROM, synced: state.started,
-  // not finished yet: nothing after this date
-  ...(state.done ? {} : { until: state.cursor }),
+  source: 'Launch Library 2, The Space Devs', version,
+  // the archive is complete between `from` and `synced` (or `until`, when the newer part is not finished)
+  from: state.older ? (state.done ? FROM : state.cursor) : state.since ? meta.from : RECENT,
+  synced: state.older ? meta.synced : state.started,
+  ...(state.done || state.older ? {} : { until: state.cursor }),
   past: past.length, upcoming: next.length, first: new Date(all[0].net * 1000).toISOString(), last: past.length ? new Date(past.at(-1).net * 1000).toISOString() : null,
 });
+if (state.done && !state.since && !state.older) log('The part since 2020 is ready. Run the script again for the older launches.');
 log(`${past.length} past and ${next.length} scheduled launches${state.done ? '' : ` (incomplete, up to ${state.cursor})`}`);

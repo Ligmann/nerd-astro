@@ -6,6 +6,7 @@
   "scripts": {
     "prepare-downloads": "node scripts/prepare-downloads.mjs",
     "launches": "node scripts/fetch-launches.mjs",
+    "films": "node scripts/check-films.mjs",
     "trajectories": "node scripts/fetch-trajectories.mjs",
     "smallbodies": "node scripts/fetch-smallbodies.mjs",
     "dev": "node scripts/prepare-downloads.mjs && next dev",
@@ -34,5 +35,8 @@
     "@types/react-dom": "19.1.9",
     "@types/three": "0.187.0",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "postcss": "8.5.34"
   }
 }
