@@ -46,7 +46,7 @@ export default function PlaceSearch({ lang, near, onPick, onLocate, locating, t 
         <div className="psearch__box">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
           <input
-            type="search" value={q} placeholder={t.ph} autoComplete="off" spellCheck={false}
+            type="search" value={q} placeholder={t.ph} aria-label={t.ph} autoComplete="off" spellCheck={false}
             role="combobox" aria-expanded={open && items.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list"
             aria-activedescendant={open && act >= 0 ? `${id}-${act}` : undefined}
             onChange={(e) => { setQ(e.target.value); setOpen(true); }}
