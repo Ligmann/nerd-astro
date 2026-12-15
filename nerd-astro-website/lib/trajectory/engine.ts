@@ -113,6 +113,7 @@ export class Space<S extends SpaceState = SpaceState> {
     this.g = g;
     const bw = Math.max(1e-6, box[2] - box[0]), bh = Math.max(1e-6, box[3] - box[1]), [l, rt, tp, bt] = this.w < 560 ? [22, 60, this.s.view === 'sun' ? 52 : 24, 40] : [46, 70, this.s.view === 'sun' ? 40 : 34, 40];   // buttons lie at the top and on the right
     const z = Math.min((this.w - l - rt) / bw, (this.h - tp - bt) / bh);
+    if (!(z > 0 && Number.isFinite(z))) return;   // hidden canvas (1×1 px): no room, keep the camera (a negative zoom turns it into NaN)
     this.to((box[0] + box[2]) / 2 + (rt - l) / 2 / z, (box[1] + box[3]) / 2 + (bt - tp) / 2 / z, z, smooth);
   }
   get angle() { return this.cam.pitch; }
