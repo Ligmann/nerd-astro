@@ -186,3 +186,13 @@ html[data-theme] .lx { --lx-link: var(--acc); }
 html[data-theme="light"]:not([data-night]) .lx { --lx-link: #1f5f8b; }
 /* rounded boxes in the sections become square */
 .lx-next, .lx-count, .lx-card, .lx-row, .mn-card, .mn-side, .sk-seg button, .sk-btn, .sk-do, .tj-panel, .tel-cards li, .orb-l, .orb-r, .orb__acts button, .mn-btn, .lx-seg, .lx-seg button { border-radius: var(--r) !important; }
+
+/* ---------- home: phone buttons full width, the last call with a few real-looking stars ---------- */
+@media (max-width: 600px) {
+  .hero2__cta { display: grid !important; width: 100%; } .hero2__cta .btn { width: 100%; }
+  .hfinal__in .btn { width: 100%; }
+}
+.hfinal__sky { background:
+    radial-gradient(1.5px 1.5px at 12% 30%, var(--muted), transparent), radial-gradient(1px 1px at 28% 70%, var(--muted), transparent), radial-gradient(1.5px 1.5px at 44% 20%, var(--muted), transparent),
+    radial-gradient(1px 1px at 62% 62%, var(--muted), transparent), radial-gradient(1.5px 1.5px at 78% 28%, var(--now), transparent), radial-gradient(1px 1px at 90% 74%, var(--muted), transparent) !important; }
+html[data-theme] .hfinal h2 { font-size: clamp(42px, 6.4vw, 92px); letter-spacing: -.01em; max-width: 14ch; }
