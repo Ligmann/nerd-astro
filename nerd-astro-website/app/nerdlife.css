@@ -156,3 +156,33 @@ html[data-theme] .footer { background: var(--bg) !important; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .reveal, .rise, .stagger li, .steps li, .hsteps li { opacity: 1 !important; transform: none !important; filter: none !important; }
 }
+
+/* ---------- the sections: one kind of tabs, one kind of "on", square frames ---------- */
+html[data-theme] .orb-tabs a[aria-current], html[data-theme] .lx-tabs a[aria-current], html[data-theme] .mn-tabs a[aria-current], html[data-theme] .sk-tabs nav a[aria-current] { border-color: var(--now) !important; color: var(--text); }
+.orb-tabs a, .lx-tabs a, .mn-tabs a, .sk-tabs nav a { font-family: var(--body); font-stretch: 90%; font-size: 16px !important; }
+html[data-theme] .orb-tabs a:focus-visible, html[data-theme] .mn-tabs a:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+/* solar system: the same line tabs instead of a grey segmented pill */
+html[data-theme] .tj-head .orb-tabs .wrap { background: none !important; padding: 0 !important; border-radius: 0 !important; gap: 4px; border-bottom: 1px solid var(--line) !important; }
+html[data-theme] .tj-head .orb-tabs a { border-radius: 0 !important; padding: 9px 10px !important; border-bottom: 2px solid transparent !important; }
+html[data-theme] .tj-head .orb-tabs a[aria-current] { background: none !important; box-shadow: none !important; border-bottom-color: var(--now) !important; }
+/* pressed and chosen controls: yellow plate with ink, as the main button */
+html[data-theme] .mn-btn--on, html[data-theme] .mn-btn--walk, html[data-theme] .orb .orb__acts button[aria-pressed="true"], html[data-theme] .orb .orb-l__chips button,
+html[data-theme] .tel .tel__acts .is-main, html[data-theme] .tel-seg button[aria-pressed="true"], html[data-theme] .sk-btn.is-on, html[data-theme] .sk-bar button[aria-expanded="true"],
+html[data-theme] .sk-speeds button:not(.sk-btn)[aria-pressed="true"] { background: var(--now) !important; border-color: var(--now) !important; color: var(--on-now) !important; }
+html[data-theme] .tel .tel__acts .is-main:hover { background: color-mix(in srgb, var(--now) 86%, #fff) !important; }
+html[data-theme] .sk-do.is-on { background: color-mix(in srgb, var(--now) 22%, transparent) !important; border-color: var(--now) !important; }
+.sk-check input { accent-color: var(--now) !important; } .sk-calc progress { accent-color: var(--now) !important; }
+html[data-theme] .orb-pass input:focus { outline: 3px solid var(--focus) !important; }
+html[data-theme] .sk :focus-visible, html[data-theme] .sk-dialog :focus-visible, html[data-theme] .sk-plan :focus-visible, html[data-theme] .sk-tabs :focus-visible,
+html[data-theme] .lx :focus-visible, html[data-theme] .so-page :focus-visible { outline: 3px solid var(--focus) !important; outline-offset: 2px; }
+.sk-plan { --acc2: var(--acc) !important; }
+/* the big frames of the tools: thin rule, square corner, no blue edge */
+html[data-theme] .orb, html[data-theme] .tel, html[data-theme] .spots__mapbox { border-left-width: 1px !important; border-left-color: var(--line) !important; border-radius: var(--r) !important; }
+.spots__corner { border-color: var(--now) !important; }
+.spots__lab::before, .spots__picked::before { background: var(--now) !important; border-radius: 0 !important; }
+.spots__empty svg { stroke: var(--muted) !important; }
+/* launches: flame stays for fire, links and live take the shared colours */
+html[data-theme] .lx { --lx-link: var(--acc); }
+html[data-theme="light"]:not([data-night]) .lx { --lx-link: #1f5f8b; }
+/* rounded boxes in the sections become square */
+.lx-next, .lx-count, .lx-card, .lx-row, .mn-card, .mn-side, .sk-seg button, .sk-btn, .sk-do, .tj-panel, .tel-cards li, .orb-l, .orb-r, .orb__acts button, .mn-btn, .lx-seg, .lx-seg button { border-radius: var(--r) !important; }
