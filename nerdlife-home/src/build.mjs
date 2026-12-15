@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import TEXT from './text.mjs';
 
 /** Parts of Nerd Astro that are not published yet: change to true when the page is live and run the build. */
-const READY = { moon: true, sky: true, archive1957: false };
+const READY = { moon: true, sky: true, archive1957: true };
 
 const SITE = 'https://nerdlife.pl', APP = '/sirilapp/nerd-astro', out = new URL('../public/', import.meta.url);
 const LANGS = { pl: ['/', 'Polski', 'pl_PL'], en: ['/en/', 'English', 'en_GB'], de: ['/de/', 'Deutsch', 'de_DE'] };
