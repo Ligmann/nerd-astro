@@ -14,7 +14,7 @@ export type Mark = { id: string; lat: number; lon: number; /** metres over the g
 export type Placed = { id: string; x: number; y: number; visible: boolean };
 export type Options = {
   canvas: HTMLCanvasElement; asset: (name: string) => string; quality: Quality; still: boolean; saveData: boolean;
-  onFrame: (marks: Placed[]) => void; onView: (v: View) => void; onPick: (lat: number, lon: number, reach: number) => void; onMove: (byHand: boolean) => void; onLoading: (n: number) => void; onLost: (lost: boolean) => void;
+  onFrame: (marks: Placed[]) => void; onView: (v: View) => void; onPick: (lat: number, lon: number, reach: number) => void; onMove: (byHand: boolean) => void; onLoading: (n: number) => void; onLost: (lost: boolean) => void; onMissing: () => void;
 };
 const RAD = Math.PI / 180, RM = 1737.4, FOV = 30;
 export const MIN_RANGE = 0.035, MAX_RANGE = 7;
@@ -152,7 +152,7 @@ export class MoonScene {
         relief('base-relief-1k-v1.webp'),
       ]);
       this.baseReady = true;
-    } catch { if (!this.dead) this.o.onLost(true); }
+    } catch { if (!this.dead) this.o.onMissing(); } // the files of the map, not the graphics card
     this.count(-1);
     if (this.dead) return;
     // second step: elevation (shape, shadows, heights) and finer slopes

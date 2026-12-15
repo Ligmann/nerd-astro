@@ -41,6 +41,8 @@ export default function PlanetsApp({ lang }: { lang: Lang }) {
     if (when === 'best') return events.filter((e) => fits(e) && storyOf(lang, e));
     return when === 'next' ? events.slice(i).filter(calm) : events.slice(0, i).filter(calm).reverse();
   }, [events, when, fits, calm, lang]);
+  // the clock of the device is outside the years of the event file: say so instead of an empty list
+  const outside = !!events && !list.length && (now.current < FROM || now.current >= TO);
   const marks = useMemo(() => (events && anchor ? events.slice(nearest(events, range[0]), nearest(events, range[1])).filter(calm).filter((e) => span !== 'all' || ['transit', 'group'].includes(e.kind) || !!storyOf(lang, e)) : []), [events, range, calm, anchor, span, lang]);
   const c = useClock({ map: map as never, range, limits: [FROM, TO - DAY], marks, speed: SPEED.year, root: '.tj' });
   useTabs();
@@ -117,8 +119,8 @@ export default function PlanetsApp({ lang }: { lang: Lang }) {
           <select aria-label={L.kind} value={cat} onChange={(e) => { setCat(e.target.value as Category | ''); setMany(PAGE); }}><option value="">{L.kind}: {T.find.all.toLowerCase()}</option>{CATEGORIES.map((k) => <option key={k} value={k}>{x.cat[k]}</option>)}</select>
           <select aria-label={L.planet} value={only} onChange={(e) => { setOnly(e.target.value); setMany(PAGE); }}><option value="">{L.all}</option>{PLANETS.map((p) => <option key={p} value={p}>{name(lang, p)}</option>)}</select>
         </div>
-        <p className="tj-count so-count"><span role="status">{events ? L.count(count(lang, list.length)) : ''}</span>{list.length > 0 && <button type="button" onClick={save} title={L.saveNote}>{L.save}</button>}</p>
-        {error ? <p className="tj-none">{x.failed} <button type="button" className="tj-btn" onClick={() => setTries(tries + 1)}>{x.retry}</button></p> : events && !list.length ? <p className="tj-none">{L.none}</p>
+        <p className="tj-count so-count"><span role="status">{events && !outside ? L.count(count(lang, list.length)) : ''}</span>{list.length > 0 && <button type="button" onClick={save} title={L.saveNote}>{L.save}</button>}</p>
+        {error ? <p className="tj-none" role="alert">{x.failed} <button type="button" className="tj-btn" onClick={() => setTries(tries + 1)}>{x.retry}</button></p> : outside ? <p className="tj-none" role="status">{x.outside(new Date(now.current).getUTCFullYear())}</p> : events && !list.length ? <p className="tj-none">{L.none}</p>
           : <ul tabIndex={-1}>{list.slice(0, many).map((e) => <li key={e.id} className={sel?.id === e.id ? 'is-on tj-c0' : undefined}><button type="button" className="tj-item so-event" aria-current={sel?.id === e.id || undefined} onClick={() => pick(e, true)}><i aria-hidden="true" className={`so-k so-k--${CATEGORY[e.kind]}`} /><small>{day(lang, e.t, true)}</small><b>{title(lang, e)}</b></button></li>)}{list.length > many && <li className="so-more"><button type="button" className="tj-btn" onClick={() => setMany(many + 120)}>{L.more}</button></li>}</ul>}
       </section>
     </div>

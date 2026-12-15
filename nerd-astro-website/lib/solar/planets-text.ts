@@ -117,7 +117,7 @@ export const storyOf = (lang: Lang, e: PlanetEvent) => STORY[`${e.kind}-${e.b.jo
 const en = {
   meta: ['Map of the planets and their events', 'Where the planets are on any day from 1700 to 2200, with oppositions, conjunctions, transits and planet groupings, seen from above and from Earth.'],
   h1: 'Planets and their events', lead: 'Where the planets are on any day from 1700 to 2200, and what that looks like from Earth.',
-  loading: 'Calculating the planets…', failed: 'The list of events could not be loaded.', retry: 'Try again',
+  loading: 'Calculating the planets…', failed: 'The list of events could not be loaded. Check the connection and try again.', outside: (y: number) => `Events are calculated for the years 1700 to 2199, but the clock of this device shows the year ${y}. Check the date in the settings of the device.`, retry: 'Try again',
   view: { label: 'View', both: 'Both', map: 'From above', sky: 'From Earth', moons: (p: string) => `Moons of ${p}` }, back: 'Back to the planets',
   mapLabel: 'Map of the planets seen from above. W, A, S and D move it, plus and minus zoom, 0 shows everything, the space bar plays and pauses.', skyLabel: 'The sky along the ecliptic as seen from Earth. East is on the left.',
   skyNote: 'Sky seen from Earth, east on the left', date: 'Date', go: 'Go to a date',
@@ -138,7 +138,7 @@ export type PlanetsText = typeof en;
 const pl: PlanetsText = {
   meta: ['Mapa planet i ich wydarzeń', 'Gdzie są planety w dowolnym dniu od 1700 do 2200 roku: opozycje, koniunkcje, tranzyty i zgrupowania planet, widziane z góry i z Ziemi.'],
   h1: 'Planety i ich wydarzenia', lead: 'Gdzie są planety w dowolnym dniu od 1700 do 2200 roku i jak to wygląda z Ziemi.',
-  loading: 'Obliczanie położeń planet…', failed: 'Nie udało się wczytać listy wydarzeń.', retry: 'Spróbuj ponownie',
+  loading: 'Obliczanie położeń planet…', failed: 'Nie udało się wczytać listy wydarzeń. Sprawdź połączenie i spróbuj ponownie.', outside: (y) => `Wydarzenia są obliczone dla lat 1700–2199, a zegar tego urządzenia pokazuje rok ${y}. Sprawdź datę w ustawieniach urządzenia.`, retry: 'Spróbuj ponownie',
   view: { label: 'Widok', both: 'Oba', map: 'Z góry', sky: 'Z Ziemi', moons: (p) => `Księżyce ${p}` }, back: 'Wróć do planet',
   mapLabel: 'Mapa planet widzianych z góry. Klawisze W, A, S i D ją przesuwają, plus i minus zmieniają powiększenie, 0 pokazuje całość, spacja odtwarza i zatrzymuje.', skyLabel: 'Niebo wzdłuż ekliptyki widziane z Ziemi. Wschód jest po lewej.',
   skyNote: 'Niebo widziane z Ziemi, wschód po lewej', date: 'Data', go: 'Przejdź do daty',
@@ -158,7 +158,7 @@ const pl: PlanetsText = {
 const de: PlanetsText = {
   meta: ['Karte der Planeten und ihrer Ereignisse', 'Wo die Planeten an jedem Tag von 1700 bis 2200 stehen: Oppositionen, Konjunktionen, Transite und Planetentreffen, von oben und von der Erde aus gesehen.'],
   h1: 'Planeten und ihre Ereignisse', lead: 'Wo die Planeten an jedem Tag von 1700 bis 2200 stehen und wie das von der Erde aus aussieht.',
-  loading: 'Planeten werden berechnet…', failed: 'Die Liste der Ereignisse konnte nicht geladen werden.', retry: 'Erneut versuchen',
+  loading: 'Planeten werden berechnet…', failed: 'Die Liste der Ereignisse konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut.', outside: (y) => `Die Ereignisse sind für die Jahre 1700 bis 2199 berechnet, die Uhr dieses Geräts zeigt aber das Jahr ${y}. Prüfe das Datum in den Einstellungen des Geräts.`, retry: 'Erneut versuchen',
   view: { label: 'Ansicht', both: 'Beide', map: 'Von oben', sky: 'Von der Erde', moons: (p) => `Monde ${p}` }, back: 'Zurück zu den Planeten',
   mapLabel: 'Karte der Planeten von oben. W, A, S und D verschieben sie, Plus und Minus zoomen, 0 zeigt alles, die Leertaste startet und pausiert.', skyLabel: 'Der Himmel entlang der Ekliptik von der Erde aus. Osten ist links.',
   skyNote: 'Himmel von der Erde aus, Osten links', date: 'Datum', go: 'Zu einem Datum springen',

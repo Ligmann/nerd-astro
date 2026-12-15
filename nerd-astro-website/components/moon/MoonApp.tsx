@@ -43,7 +43,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
   const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null), side = useRef<HTMLDivElement>(null);
   const scene = useRef<MoonScene | null>(null), labels = useRef(new Map<string, HTMLElement>()), viewRef = useRef<View | null>(null);
   const [t, setT] = useState<number | null>(null), [live, setLive] = useState(true), [playing, setPlaying] = useState(false), [anchor, setAnchor] = useState(0);
-  const [ready, setReady] = useState(false), [failed, setFailed] = useState<'' | 'webgl' | 'lost' | 'load'>(''), [loading, setLoading] = useState(1), [notice, setNotice] = useState('');
+  const [ready, setReady] = useState(false), [failed, setFailed] = useState<'' | 'webgl' | 'lost' | 'load' | 'map'>(''), [loading, setLoading] = useState(1), [notice, setNotice] = useState('');
   const [names, setNames] = useState<Names | null>(null), [small, setSmall] = useState<Feature[] | null>(null), [origin, setOrigin] = useState<string[] | null>(null), [patches, setPatches] = useState<Record<string, Patch> | null>(null);
   const [tab, setTab] = useState<Tab>('now'), [sel, setSel] = useState<Sel | null>(null), [tour, setTour] = useState<Tour | null>(null), [study, setStudy] = useState(false), [showNames, setShowNames] = useState(true);
   const [marks, setMarks] = useState<(Mark & { text: string; cls: string })[]>([]), [inWalk, setInWalk] = useState<Patch | null>(null), [walkBusy, setWalkBusy] = useState(false), [hud, setHud] = useState<{ lat: number; lon: number; alt: number; height: number; heading: number } | null>(null), [copied, setCopied] = useState(false), [hint, setHint] = useState(false);
@@ -89,7 +89,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
         s = new Scene({
           canvas: canvas.current, asset, quality: weak ? 'light' : 'high', still, saveData: !!net?.saveData, onFrame,
           onView: (v) => { viewRef.current = v; if (!timer) timer = window.setTimeout(() => { timer = 0; const n = viewRef.current; if (n) setView({ range: n.range, lat: n.lat, lon: n.lon }); }, 180); },
-          onPick: (lat, lon, reach) => pick.current(lat, lon, reach), onMove: () => { follow.current = false; }, onLoading: setLoading, onLost: (l) => setFailed(l ? 'lost' : ''),
+          onPick: (lat, lon, reach) => pick.current(lat, lon, reach), onMove: () => { follow.current = false; }, onLoading: setLoading, onLost: (l) => setFailed(l ? 'lost' : ''), onMissing: () => setFailed('map'),
         });
       } catch { setFailed('webgl'); setLoading(0); return; }
       scene.current = s;
