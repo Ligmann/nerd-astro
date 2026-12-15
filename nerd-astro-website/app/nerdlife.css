@@ -196,3 +196,8 @@ html[data-theme="light"]:not([data-night]) .lx { --lx-link: #1f5f8b; }
     radial-gradient(1.5px 1.5px at 12% 30%, var(--muted), transparent), radial-gradient(1px 1px at 28% 70%, var(--muted), transparent), radial-gradient(1.5px 1.5px at 44% 20%, var(--muted), transparent),
     radial-gradient(1px 1px at 62% 62%, var(--muted), transparent), radial-gradient(1.5px 1.5px at 78% 28%, var(--now), transparent), radial-gradient(1px 1px at 90% 74%, var(--muted), transparent) !important; }
 html[data-theme] .hfinal h2 { font-size: clamp(42px, 6.4vw, 92px); letter-spacing: -.01em; max-width: 14ch; }
+
+/* ---------- contrast on paper: the light plugin colours are for the dark sky, numbers go ink on paper ---------- */
+html[data-theme="light"]:not([data-night]) .hx__stats dt, html[data-theme="light"]:not([data-night]) .stats strong, html[data-theme="light"]:not([data-night]) .prow__stats strong { color: var(--text) !important; }
+html[data-theme="light"]:not([data-night]) .sdemo .sdemo__note { color: #4f5d67 !important; }
+.qinput { color: #a3a9b3 !important; }
