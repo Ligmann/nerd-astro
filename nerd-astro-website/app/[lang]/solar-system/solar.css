@@ -37,7 +37,7 @@ html[data-theme="dark"] .so-when input[type="date"] { color-scheme: dark; }
 .so-small { margin-top: 12px; font-size: 13px; line-height: 1.45; }
 .tj-nums b { overflow-wrap: anywhere; }
 .so-planets { margin: 0 -8px; padding: 0; list-style: none; }
-.so-planets button { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 0 10px; width: 100%; min-height: 48px; padding: 6px 8px; border-radius: 8px; text-align: left; }
+.so-planets button { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 0 10px; width: 100%; min-height: 48px; padding: 6px 8px; border-radius: 8px; text-align: left; }
 .so-planets button:hover { background: var(--bg2); }
 .so-planets i { width: 10px; height: 10px; border-radius: 50%; } .so-planets b { font-size: 14.5px; font-weight: 600; line-height: 1.3; }
 .so-planets span { grid-column: 2; font-size: 13px; color: var(--muted); line-height: 1.3; } .so-planets em { grid-column: 3; grid-row: 1 / span 2; font-style: normal; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
@@ -96,3 +96,42 @@ html[data-night="1"] .so-page { --so-fire: #ffb0b0; --so-fall: #c07878; --so-pla
 @media (max-width: 480px) { .so .tj-bar .tj-seg { min-width: 0; } .so .tj-bar .tj-seg button { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: 13.5px; } }
 @media (max-width: 359px) { .so .tj-btns button:not(.tj-play) { width: 34px; } }
 @media (pointer: coarse) { .so .tj-stage .tj-tools button { width: 44px; height: 44px; } }
+
+/* a planet up close (components/solar/Globe.tsx); below the red light of the night mode (z-index 9998) */
+.so-globe { position: fixed; inset: 0; z-index: 9500; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "stage head" "stage side"; background: var(--bg); color: var(--text); height: 100dvh; }
+.so-globe__head { grid-area: head; display: flex; align-items: center; gap: 12px; padding: 12px 12px 10px 18px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.so-globe__head h2 { flex: 1; min-width: 0; font-size: 21px; line-height: 1.2; letter-spacing: -.02em; }
+.so-globe__x { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.so-globe__x:hover { background: var(--bg2); } .so-globe__x svg { width: 18px; height: 18px; }
+.so-globe__stage { grid-area: stage; position: relative; min-height: 0; background: #04060a; overflow: hidden; }
+.so-globe__stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.so-globe__stage canvas:active { cursor: grabbing; }
+.so-globe__msg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; margin: 0; padding: 24px; color: #c9d1d9; text-align: center; pointer-events: none; }
+.so-globe .so-globe__zoom { right: 12px; top: 12px; }
+.so-globe__help { position: absolute; left: 14px; bottom: 10px; margin: 0; max-width: calc(100% - 28px); font-size: 12.5px; color: #9aa4af; pointer-events: none; }
+.so-globe__side { grid-area: side; overflow-y: auto; padding: 14px 18px 28px; border-left: 1px solid var(--line); font-size: 14px; }
+.so-globe__side h3 { margin: 18px 0 6px; font-size: 15px; font-weight: 600; }
+.so-globe__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.so-globe__ctl label:first-child { display: grid; gap: 4px; } .so-globe__ctl label span { font-size: 13px; color: var(--muted); }
+.so-globe__facts { margin: 0; } .so-globe__facts div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+.so-globe__facts dt { color: var(--muted); } .so-globe__facts dd { margin: 0; text-align: right; } .so-globe__facts b { font-weight: 600; font-variant-numeric: tabular-nums; } .so-globe__facts small { display: block; font-size: 12.5px; color: var(--muted); }
+.so-globe__who, .so-globe__src { margin: 12px 0 0; line-height: 1.5; } .so-globe__src { font-size: 13px; color: var(--muted); } .so-globe__src a { color: var(--lx-link); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 799px) {
+  .so-globe { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 58svh auto; grid-template-areas: "head" "stage" "side"; overflow-y: auto; overscroll-behavior: contain; }
+  .so-globe__head, .so-globe__side { border-left: 0; } .so-globe__side { overflow: visible; }
+  .so-globe__ctl select { height: 44px; font-size: 16px; }
+}
+@media (pointer: coarse) { .so-globe .so-check { min-height: 44px; } }
+/* opening a close-up from the planet panel */
+.so-closeup { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin-top: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; text-align: left; }
+.so-closeup:hover { background: var(--bg2); border-color: var(--line-strong); } .so-closeup b { display: block; font-weight: 600; } .so-closeup small { display: block; color: var(--muted); font-size: 13px; }
+.pl-icon { display: block; flex: none; }
+.so-planets .pl-icon { grid-row: 1 / span 2; justify-self: center; } .so-planets .pl-icon--saturn { margin-inline: -15px; }
+.so-globe button, .so-globe select, .so-globe input { font: inherit; color: inherit; } .so-globe button { border: 0; background: none; cursor: pointer; padding: 0; }
+.so-globe .so-globe__x { border: 1px solid var(--line); background: var(--bg); }
+.so-globe svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .so-globe .tj-tools svg { width: 18px; height: 18px; }
+.so-globe .tj-tools { color: var(--text); }
+.so-globe select { height: 38px; padding: 0 30px 0 11px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; cursor: pointer; appearance: none;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237d8590' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4.5 6.5L8 10l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 8px center / 14px; }
+.so-globe :focus-visible { outline: 2px solid var(--lx-link, #58a6ff); outline-offset: 2px; }
+@media (pointer: coarse) { .so-globe .tj-tools button { width: 44px; height: 44px; } }

@@ -17,6 +17,9 @@ import { AU } from '@/lib/trajectory/path.mjs';
 import { RADIUS, tdb, type Planet } from '@/lib/trajectory/sky';
 import { text } from '@/lib/trajectory/text';
 import { Copy, Cross, Tools, useTabs, useTaken } from './ui';
+import Globe from './Globe';
+import PlanetIcon from './PlanetIcon';
+import { GLOBES, globeText, type GlobeBody } from '@/lib/solar/globe-text';
 
 type Shown = 'both' | 'map' | 'sky'; type When = 'next' | 'past' | 'best'; type Span = 'year' | 'ten' | 'all';
 const PLANETS: Planet[] = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'], DAY = 864e5, PAGE = 60;
@@ -30,7 +33,7 @@ export default function PlanetsApp({ lang }: { lang: Lang }) {
   const mapEl = useRef<HTMLCanvasElement>(null), skyEl = useRef<HTMLCanvasElement>(null), mapBox = useRef<HTMLDivElement>(null), skyBox = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null), map = useRef<SolarMap | null>(null), sky = useRef<SkyMap | null>(null);
   const [events, setEvents] = useState<PlanetEvent[] | null>(null), [error, setError] = useState(false), [tries, setTries] = useState(0), [ready, setReady] = useState(false);
   const [sel, setSel] = useState<PlanetEvent | null>(null), [planet, setPlanet] = useState<string>(''), [shown, setShown] = useState<Shown>('both'), [squeezed, setSqueezed] = useState(true), [moons, setMoons] = useState('');
-  const [when, setWhen] = useState<When>('next'), [cat, setCat] = useState<Category | ''>(''), [only, setOnly] = useState(''), [many, setMany] = useState(PAGE), [span, setSpan] = useState<Span>('year'), [anchor, setAnchor] = useState(0), now = useRef(0);
+  const [when, setWhen] = useState<When>('next'), [cat, setCat] = useState<Category | ''>(''), [only, setOnly] = useState(''), [many, setMany] = useState(PAGE), [span, setSpan] = useState<Span>('year'), [anchor, setAnchor] = useState(0), now = useRef(0), [globe, setGlobe] = useState<GlobeBody | ''>('');
 
   const range = useMemo<[number, number]>(() => (anchor ? spanOf(anchor, span) : [0, 1]), [anchor, span]);
   const fits = useCallback((e: PlanetEvent) => (!cat || CATEGORY[e.kind] === cat) && (!only || e.b.includes(only as Planet)), [cat, only]);
@@ -111,8 +114,9 @@ export default function PlanetsApp({ lang }: { lang: Lang }) {
       </div>
       <aside className="tj-side">
         {sel ? <EventPanel lang={lang} e={sel} at={c.t} close={clear} show={() => pick(sel)} />
-          : ready && <Planets lang={lang} t={c.t} planet={planet} events={events} pick={onPlanet} open={pick} close={() => { setPlanet(''); clear(); }} moons={openMoons} inMoons={moons} />}
+          : ready && <Planets lang={lang} t={c.t} planet={planet} events={events} pick={onPlanet} open={pick} close={() => { setPlanet(''); clear(); }} moons={openMoons} inMoons={moons} closeup={setGlobe} />}
       </aside>
+      {globe && <Globe lang={lang} k={globe} close={() => setGlobe('')} />}
       <section className="tj-list" aria-labelledby="so-list-t">
         <h2 id="so-list-t" className="sr-only">{L.title}</h2>
         <div className="tj-seg" role="group" aria-label={L.when}>{(['next', 'past', 'best'] as const).map((w) => <button key={w} type="button" aria-pressed={when === w} onClick={() => { setWhen(w); setMany(PAGE); }}>{L[w]}</button>)}</div>
@@ -148,24 +152,25 @@ function EventPanel({ lang, e, at, close, show }: { lang: Lang; e: PlanetEvent; 
 }
 
 const AE: Record<string, Body> = { mercury: Body.Mercury, venus: Body.Venus, mars: Body.Mars, jupiter: Body.Jupiter, saturn: Body.Saturn, uranus: Body.Uranus, neptune: Body.Neptune };
-function Planets({ lang, t, planet, events, pick, open, close, moons, inMoons }: { lang: Lang; t: number; planet: string; events: PlanetEvent[] | null; pick: (p: string) => void; open: (e: PlanetEvent) => void; close: () => void; moons: (p: string) => void; inMoons: string }) {
+function Planets({ lang, t, planet, events, pick, open, close, moons, inMoons, closeup }: { lang: Lang; t: number; planet: string; events: PlanetEvent[] | null; pick: (p: string) => void; open: (e: PlanetEvent) => void; close: () => void; moons: (p: string) => void; inMoons: string; closeup: (k: GlobeBody) => void }) {
   const x = planetsText(lang), P = x.planet, T = text(lang), slow = Math.round(t / 36e5);
   const rows = useMemo(() => { const at = astro(tdb(t)), n = (v: number, d: number) => v.toLocaleString(LOCALE[lang], { minimumFractionDigits: d, maximumFractionDigits: d });
     return PLANETS.filter((p) => p !== 'earth').map((p) => { const s = seen(p as Wanderer, at), i = Illumination(AE[p], at), r = Math.asin(RADIUS[p] / AU / s.au) * 2 * 180 / Math.PI; return { p, au: s.au, sun: i.helio_dist, mag: n(i.mag, 1), lit: `${Math.round(i.phase_fraction * 100)}%`, size: tiny(lang, r), sign: name(lang, constellationOf(s.v)) }; }); }, [slow, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const r = rows.find((y) => y.p === planet), next = useMemo(() => (events ? events.slice(nearest(events, t), nearest(events, t) + 600).filter((e) => (planet && planet !== 'sun' ? e.b.includes(planet as Planet) : !['sun', 'orbit'].includes(CATEGORY[e.kind]))).slice(0, 5) : []), [events, slow, planet]); // eslint-disable-line react-hooks/exhaustive-deps
   const coming = next.length > 0 && <section><h3>{P.next}</h3><ul className="tj-news">{next.map((e) => <li key={e.id}><button type="button" onClick={() => open(e)}><span>{day(lang, e.t, true)}</span><b>{title(lang, e)}</b></button></li>)}</ul></section>;
-  const withMoons = (WITH_MOONS as readonly string[]).includes(planet);
+  const withMoons = (WITH_MOONS as readonly string[]).includes(planet), G = globeText(lang), near = (k: GlobeBody) => <button type="button" className="so-closeup" onClick={() => closeup(k)}><PlanetIcon k={k} size={40} /><span><b>{G.open}{k === 'moon' ? `: ${name(lang, 'moon')}` : ''}</b><small>{G.openNote}</small></span></button>;
   return (
     <div className="tj-panel tj-panel--all">
       {planet && planet !== 'sun' ? <article>
         <header><button type="button" className="tj-x" onClick={close} aria-label={x.event.close}><Cross /></button><h2>{name(lang, planet)}</h2>{r && <p className="tj-place">{P.in}{lang === 'en' ? ' ' : ': '}{r.sign}</p>}</header>
+        {(GLOBES as string[]).includes(planet) && near(planet as GlobeBody)}{planet === 'earth' && near('moon')}
         {r && <dl className="tj-nums"><div><dt>{P.earth}</dt><dd><b>{mkm(lang, r.au)}</b><small>{auText(lang, r.au)}</small></dd></div><div><dt>{P.sun}</dt><dd><b>{mkm(lang, r.sun)}</b><small>{auText(lang, r.sun)}</small></dd></div><div><dt>{P.mag}</dt><dd><b>{r.mag}</b> mag</dd></div><div><dt>{P.light}</dt><dd><b>{signal(lang, T, r.au * AU)[0]}</b> {signal(lang, T, r.au * AU)[1]}</dd></div><div><dt>{P.size}</dt><dd><b>{r.size}</b></dd></div><div><dt>{P.lit}</dt><dd><b>{r.lit}</b></dd></div></dl>}
         {planet === 'earth' && <dl className="tj-nums"><div><dt>{P.sun}</dt><dd><b>{mkm(lang, seen('sun', astro(tdb(t))).au)}</b></dd></div></dl>}
         {withMoons && inMoons !== planet && <div className="tj-acts"><button type="button" className="tj-btn" onClick={() => moons(planet)}>{P.moons}</button></div>}
         {inMoons && <p className="tj-dim so-small">{t < MOON_FROM || t > MOON_TO ? P.moonOut : P.moonNote}</p>}
       </article> : <p className="tj-hint">{P.hint}</p>}
       {coming}
-      {!planet && <section><h3>{P.title}</h3><ul className="so-planets">{rows.map((y) => <li key={y.p}><button type="button" onClick={() => pick(y.p)}><i aria-hidden="true" style={{ background: `var(--tj-${y.p})` }} /><b>{name(lang, y.p)}</b><span>{y.sign}</span><em>{y.mag} mag</em></button></li>)}</ul></section>}
+      {!planet && <section><h3>{P.title}</h3><ul className="so-planets">{rows.map((y) => <li key={y.p}><button type="button" onClick={() => pick(y.p)}><PlanetIcon k={y.p} size={30} /><b>{name(lang, y.p)}</b><span>{y.sign}</span><em>{y.mag} mag</em></button></li>)}</ul></section>}
     </div>
   );
 }
