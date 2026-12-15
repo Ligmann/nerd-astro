@@ -86,7 +86,8 @@ export default function SirilDemo({ plugins, before, after, t, lang }: {
         <div className="swin__log"><span>&gt;</span> <span key={`${step}-${run}`} className="swin__logline">{t.steps[slug].log}</span></div>
       </div>
 
-      <div className="stabs" role="tablist" aria-label="Siril demo">
+      <div className="stabs">
+        <div role="tablist" aria-label="Siril demo" style={{ display: 'contents' }}>
         {ORDER.map((s, i) => {
           const p = bySlug[s];
           return (
@@ -98,6 +99,7 @@ export default function SirilDemo({ plugins, before, after, t, lang }: {
             </button>
           );
         })}
+        </div>
         <button type="button" className={`stabs__play${auto ? ' is-on' : ''}`} onClick={() => { setAuto((v) => !v); setRun((r) => r + 1); }}
                 aria-label={auto ? PAUSE[lang] : PLAY[lang]} title={auto ? PAUSE[lang] : PLAY[lang]}>
           {auto ? <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1" /><rect x="9" y="3" width="3" height="10" rx="1" /></svg>

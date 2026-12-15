@@ -201,3 +201,9 @@ html[data-theme] .hfinal h2 { font-size: clamp(42px, 6.4vw, 92px); letter-spacin
 html[data-theme="light"]:not([data-night]) .hx__stats dt, html[data-theme="light"]:not([data-night]) .stats strong, html[data-theme="light"]:not([data-night]) .prow__stats strong { color: var(--text) !important; }
 html[data-theme="light"]:not([data-night]) .sdemo .sdemo__note { color: #4f5d67 !important; }
 .qinput { color: #a3a9b3 !important; }
+/* past rows stay readable (they were faded to 2.7:1); credit links look like links */
+.is-past { opacity: 1 !important; color: var(--muted); } .is-past small, .is-past b, .is-past strong { color: var(--muted) !important; }
+.lx-credit a, .tel-credit a, .orb-credit a, main p a[target="_blank"]:not([class]) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.ticks li { color: var(--text) !important; } .ticks li::before { border-color: var(--text) !important; } html[data-theme="dark"] .ticks li::before, html[data-night] .ticks li::before { border-color: var(--now) !important; }
+html[data-theme] .tour__tab:hover { color: var(--text); background: var(--bg2); } html[data-theme] .tour__tab.is-on { color: var(--text); background: var(--bg2); box-shadow: inset 3px 0 0 var(--now); } html[data-theme] .tour__say, html[data-theme] .tour__say--m { color: var(--muted); } .tour__tab, .tour__n { border-radius: 2px !important; }
+.pdemo__keep b { color: #e6edf3 !important; }
