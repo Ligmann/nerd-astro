@@ -191,6 +191,8 @@ export function search(ix: Index, query: string): Result | null {
   const typed = words(rest);
   // "space x": a word and a letter that are one word in the archive
   for (let i = typed.length - 1; i > 0; i--) if (typed[i].length === 1 && typed[i] > '9' && ix.vocab.has(typed[i - 1] + typed[i])) typed.splice(i - 1, 2, typed[i - 1] + typed[i]);
+  // "apollo11": a name and its number written together
+  for (let i = typed.length - 1; i >= 0; i--) { const m = /^([a-z]{3,})(\d{1,3})$/.exec(typed[i]); if (m && (ix.vocab.has(m[1]) || ix.vocab.has(index(m[1])))) typed.splice(i, 1, index(m[1]), m[2]); }
   const all = [...new Set(typed)];
   if (!all.length && !date) return null;
   const useful = all.filter((w) => !FILLER.has(w));
@@ -211,6 +213,7 @@ export function search(ix: Index, query: string): Result | null {
     if (typed.length) {
       const name = ` ${words(ix.launches[d].mission).join(' ')} `;
       if (name === phrase) more += 12; else if (name.startsWith(phrase)) more += 2; else if (typed.length > 1 && name.includes(phrase)) more += 2;
+      if (typed.length === 1 && name === ` ${typed[0]} 1 `) more += 1; // a series name finds its first flight first: Sputnik 1, Vostok 1
     }
     if (more) score.set(d, s + more);
   }

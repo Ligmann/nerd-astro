@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { RocketShape } from '@/components/launches/RocketFigure';
 import { countryName, dtf } from '@/lib/launches/format';
 import { LOCALE, nLaunches, tx } from '@/lib/launches/i18n';
-import { FIRST, agencies, covered, launchMeta, synced } from '@/lib/launches/server';
+import { agencies, covered, launchMeta, synced } from '@/lib/launches/server';
 import { LANGS, isLang } from '@/lib/site';
 
 export const dynamicParams = false;
@@ -71,7 +71,7 @@ export default async function AgenciesPage({ params }: { params: Promise<{ lang:
                   </div>
                   <div className="lx-ag__num">
                     <p><b>{r.flown.toLocaleString(LOCALE[lang])}</b><span>{r.flown ? `${t.launches[new Intl.PluralRules(lang).select(r.flown)]} · ${r.since === r.last ? r.last : `${r.since}–${r.last}`}` : a.noFlights}</span></p>
-                    {r.flown > 0 && <span className="lx-bars" aria-hidden="true">{r.perYear.map((n, i) => <i key={i} style={{ height: `${n ? Math.max(6, Math.round((n / top) * 100)) : 0}%` }} title={`${FIRST + i}: ${n}`} />)}</span>}
+                    {r.flown > 0 && <svg className="lx-bars" viewBox={`0 0 ${r.perYear.length} 100`} preserveAspectRatio="none" aria-hidden="true"><path d={r.perYear.map((n, i) => (n ? `M${i} 100V${100 - Math.max(6, Math.round((n / top) * 100))}h1V100z` : '')).join('')} /></svg>}
                     <small>{[r.known > 0 ? `${Math.round((r.ok20 / r.known) * 100)}% ${a.ok}` : '', r.planned > 0 ? `${r.planned} ${a.planned}` : ''].filter(Boolean).join(' · ')}</small>
                   </div>
                   <div className="lx-ag__veh">
