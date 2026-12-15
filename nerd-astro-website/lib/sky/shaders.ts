@@ -1,6 +1,6 @@
 // WebGL2 programs of the sky map. Every vertex goes the same way: J2000 direction -> horizon -> refraction -> view -> stereographic projection.
 export const VIEW = `
-uniform mat3 uHor; uniform mat3 uView; uniform vec2 uScale; uniform float uAir; uniform vec3 uAb;
+uniform mat3 uHor; uniform mat3 uView; uniform vec2 uScale; uniform float uAir; uniform vec3 uAb; uniform float uCam;
 vec3 toHor(vec3 p) {
   vec3 h = uHor * normalize(p + uAb);
   if (uAir > .5) {
@@ -11,7 +11,11 @@ vec3 toHor(vec3 p) {
   }
   return h;
 }
-vec3 flat2(vec3 h) { vec3 v = uView * h; return vec3(v.xy * (2. / max(1. + v.z, .05)) * uScale, v.z); }   // xy in clip units, z: cosine of the distance from the centre
+vec3 flat2(vec3 h) {   // xy in clip units, z: cosine of the distance from the centre (-1: not drawn)
+  vec3 v = uView * h;
+  if (uCam > .5) return vec3(v.xy / max(v.z, .08) * uScale, v.z < .08 ? -1. : v.z);   // camera view: gnomonic, like a lens
+  return vec3(v.xy * (2. / max(1. + v.z, .05)) * uScale, v.z);
+}
 `;
 const HEAD = '#version 300 es\nprecision highp float;\n';
 
@@ -30,7 +34,7 @@ void main() {
   float m = aMag;
   if (uExt > 0. && h.z > -.05) m += uExt * (1. / (max(h.z, 0.) + .025 * exp(-11. * max(h.z, 0.))) - 1.);
   float x = uLim - m;
-  if (p.z < -.6 || x < -.4) { gl_Position = vec4(3., 3., 0., 1.); gl_PointSize = 0.; return; }
+  if (p.z < -.6 || x < -.4 || (uCam > .5 && h.z < -.01)) { gl_Position = vec4(3., 3., 0., 1.); gl_PointSize = 0.; return; }
   gl_Position = vec4(p.xy, 0., 1.);
   float s = clamp(x + .4, 0., 12.), r = .74 + .27 * s + .026 * s * s;      // core radius in css px
   vR = r * uBoost; vA = clamp(.26 + s * .3, 0., 1.);
@@ -38,11 +42,12 @@ void main() {
   gl_PointSize = (vR * 4.6 + 2.) * uPx;
 }`;
 export const STAR_F = `${HEAD}
-in vec3 vCol; in float vA, vR; out vec4 o; uniform float uPx;
+in vec3 vCol; in float vA, vR; out vec4 o; uniform float uPx, uCam;
 void main() {
   float d = length(gl_PointCoord - .5) * (vR * 4.6 + 2.), q = d / vR;
   float core = exp(-q * q * 1.5), halo = .2 * exp(-q * 1.4) * smoothstep(1.2, 3., vR), a = (core + halo) * smoothstep(vR * 2.3 + 1., vR * 1.7, d) * vA;
   o = vec4(mix(vCol, vec3(1.), core * core * .55) * a, 0.);
+  if (uCam > .5) o.a = max(o.a, max(o.r, max(o.g, o.b)));
 }`;
 
 export const LINE_V = `${HEAD}${VIEW}
@@ -58,8 +63,10 @@ void main() {
   gl_Position = vec4((mix(p, q, aQ.x) + n * aQ.y * w) / uPxSize, 0., 1.); vD = aQ.y * w; vL = aQ.x * l;
 }`;
 export const LINE_F = `${HEAD}
-in float vD, vL; uniform vec4 uCol; uniform float uWidth, uPx, uDash; out vec4 o;
-void main() { float a = uCol.a * clamp(uWidth * uPx * .5 + .5 - abs(vD), 0., 1.); if (uDash > 0. && fract(vL / (uDash * uPx)) > .5) discard; o = vec4(uCol.rgb * a, a * .6); }`;
+in float vD, vL; uniform vec4 uCol; uniform float uWidth, uPx, uDash, uCam; out vec4 o;
+void main() { float a = uCol.a * clamp(uWidth * uPx * .5 + .5 - abs(vD), 0., 1.); if (uDash > 0. && fract(vL / (uDash * uPx)) > .5) discard; o = vec4(uCol.rgb * a, a * .6);
+  if (uCam > .5) o.a = max(o.a, max(o.r, max(o.g, o.b)));
+}`;
 
 // Deep-sky objects: kind 0 galaxy, 1 open cluster, 2 globular, 3 nebula, 4 planetary, 5 dark nebula / rest, 6 supernova remnant
 // Symbols as on printed star charts: galaxy an ellipse turned by its position angle, open cluster a dashed circle, globular a circle with a cross,
@@ -79,7 +86,7 @@ void main() {
   gl_Position = vec4(c.xy + (mn * q.x + maj * q.y) / uPxSize, 0., 1.); vP = q; vS = vec2(half2.y, half2.x); vK = aKind; vA = smoothstep(uLim + .5, uLim - .5, m);
 }`;
 export const DSO_F = `${HEAD}
-in vec2 vP, vS; in vec3 vK; in float vA; uniform float uPx, uGlow; out vec4 o;
+in vec2 vP, vS; in vec3 vK; in float vA; uniform float uPx, uGlow, uCam; out vec4 o;
 float ell(vec2 p, vec2 s) { float k = length(p / s); return (k - 1.) * length(p) / max(k * length(p / s) , 1e-4) * k; }
 void main() {
   float k = vK.x, g = 0., w = 1.15 * uPx; vec2 p = vP, s = vS; float d = ell(p, s), q = length(p / s), l = 0.;
@@ -94,6 +101,7 @@ void main() {
   else { vec2 b = abs(p) - s * .86 + min(s.x, s.y) * .3; float r = length(max(b, 0.)) + min(max(b.x, b.y), 0.) - min(s.x, s.y) * .3; l = smoothstep(w, 0., abs(r) - w * .35) * step(.45, fract(ang * 12.)); g = exp(-q * q * 2.2) * .6; }
   float big = smoothstep(10. * uPx, 60. * uPx, max(s.x, s.y)), a = (l * mix(.85, .4, big) + g * uGlow * vK.z * smoothstep(5. * uPx, 24. * uPx, max(s.x, s.y))) * vA;
   o = vec4(col * a, a * .25);
+  if (uCam > .5) o.a = max(o.a, max(o.r, max(o.g, o.b)));
 }`;
 
 // Sun, Moon and planets as real spheres: e1, e2 point east and north, so the picture is right for any place and view.
@@ -101,7 +109,7 @@ export const DISC_V = `${HEAD}${VIEW}
 layout(location=0) in vec2 aQ; uniform vec3 uDir, uE, uN; uniform float uR, uPad; out vec2 vP;
 void main() { vP = aQ * uPad; vec3 p = flat2(toHor(uDir + (uE * vP.x + uN * vP.y) * uR)); gl_Position = p.z < -.5 ? vec4(3., 3., 0., 1.) : vec4(p.xy, 0., 1.); }`;
 export const DISC_F = `${HEAD}
-in vec2 vP; uniform vec3 uDir, uE, uN, uSun, uPole, uTint; uniform mat3 uAxis; uniform sampler2D uTex, uRingTex; uniform float uFlat, uPxR, uKind, uHasTex, uRing, uDay; uniform vec4 uShade; out vec4 o;
+in vec2 vP; uniform vec3 uDir, uE, uN, uSun, uPole, uTint; uniform mat3 uAxis; uniform sampler2D uTex, uRingTex; uniform float uFlat, uPxR, uKind, uHasTex, uRing, uDay, uCam; uniform vec4 uShade; out vec4 o;
 // uKind 0 planet, 1 Sun, 2 Moon; uShade: centre (x, y) of the shadow of the Earth in Moon radii, radius of umbra and penumbra
 void main() {
   vec3 w = uE * vP.x + uN * vP.y; float edge = 1.5 / max(uPxR, 1.); vec4 c = vec4(0.);
@@ -128,6 +136,7 @@ void main() {
     }
   }
   o = vec4(c.rgb * (1. - uDay * .35), c.a * (1. - uDay));                 // by day the light of the sky lies over the dark parts
+  if (uCam > .5) o.a = max(o.a, max(o.r, max(o.g, o.b)));
 }`;
 
 export const SKY_V = `${HEAD}const vec2 P[3] = vec2[3](vec2(-1., -1.), vec2(3., -1.), vec2(-1., 3.)); out vec2 vN; void main() { vN = P[gl_VertexID]; gl_Position = vec4(vN, 0., 1.); }`;

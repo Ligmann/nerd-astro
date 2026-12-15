@@ -17,15 +17,16 @@ import { KitPanel, LayersPanel, ListsPanel, Up } from './Panels';
 import Search from './Search';
 import TimeBar from './TimeBar';
 import { Btn, Icon } from './ui';
+import { useCamera, camSave, camSaved } from './use-camera';
 import { useCompass } from './use-compass';
 
 type Panel = 'find' | 'up' | 'layers' | 'kit' | 'lists';
-const NONE: Snapshot = { ms: 0, rate: 1, live: true, fov: 75, az: 180, alt: 25, lim: 6, follow: false, compass: false, sunAlt: 0, pending: 0 };
+const NONE: Snapshot = { ms: 0, rate: 1, live: true, fov: 75, az: 180, alt: 25, lim: 6, follow: false, compass: false, sunAlt: 0, pending: 0, fl: 0 };
 const noSub = () => () => {}, noSnap = () => NONE;
 
 /** The sky map. The picture itself is drawn by SkyEngine; React draws only what lies around it. */
 export default function SkyApp({ lang }: { lang: Lang }) {
-  const t = SKY[lang], place = usePlace(lang), saved = useSaved(), root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), gl = useRef<HTMLCanvasElement>(null), over = useRef<HTMLCanvasElement>(null), eng = useRef<SkyEngine | null>(null);
+  const t = SKY[lang], place = usePlace(lang), saved = useSaved(), root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), gl = useRef<HTMLCanvasElement>(null), over = useRef<HTMLCanvasElement>(null), eng = useRef<SkyEngine | null>(null), vid = useRef<HTMLVideoElement>(null), fullBefore = useRef(false);
   const [e, setE] = useState<SkyEngine | null>(null), [cat, setCat] = useState<Catalog | null>(null), [sel, setSel] = useState<Target | null>(null), [panel, setPanel] = useState<Panel | null>(null), [bad, setBad] = useState<'' | 'gl' | 'lost' | 'data'>(''), [full, setFull] = useState(false), [toast, setToast] = useState(''), [night, setNight] = useState(false), [sats] = useState(() => new Sats()), [try_, setTry] = useState(0), [touch, setTouch] = useState(false), [tall, setTall] = useState(false);
   const s = useSyncExternalStore(e ? e.subscribe : noSub, e ? e.snapshot : noSnap, noSnap), say = useCallback((m: string) => { setToast(m); }, []);
   useEffect(() => { if (!toast) return; const i = setTimeout(() => setToast(''), 4200); return () => clearTimeout(i); }, [toast]);
@@ -66,7 +67,14 @@ export default function SkyApp({ lang }: { lang: Lang }) {
     if (!e) return; const h = new URLSearchParams(); if (sel && sel.kind !== 'point') h.set('o', storeKey(sel)); else { const r = stage.current!.getBoundingClientRect(), c = lonlat(e.under(r.width / 2, r.height / 2)); h.set('c', c.map((x) => x.toFixed(3)).join()); } h.set('t', String(Math.round(e.ms / 6e4) * 6e4)); h.set('f', String(+s.fov.toPrecision(3)));
     const url = `${location.origin}${location.pathname}#${h}`; try { if (touch && navigator.share) { await navigator.share({ url, title: 'SkyNightStar' }); return; } await navigator.clipboard.writeText(url); say(t.shared); } catch (x) { if ((x as Error).name !== 'AbortError') prompt(t.shareFail, url); }
   };
-  const compass = useCompass(eng, useCallback(() => say(t.compassNo), [say, t]));
+  /* ---------- camera view: the map over the picture of the rear camera */
+  const cam = useCamera(vid, useCallback((er) => say(t.cam.err[er]), [say, t])), camRef = useRef(cam); camRef.current = cam;
+  const camOff = useCallback(() => { const c = camRef.current, en = eng.current; if (!c.on) return; if (en?.cam) camSave(en.cam.fl, en.compassOff); c.stop(); setFull(fullBefore.current); }, []);
+  const compass = useCompass(eng, useCallback(() => { say(t.compassNo); camOff(); }, [say, t, camOff]));
+  const camStart = () => { const en = eng.current; if (!en) return; if (!s.compass) { en.compassOff = camSaved().off; void compass.start(); } cam.start(); fullBefore.current = full; setFull(true); };   // both permissions inside this one tap (iOS)
+  useEffect(() => { if (e) e.setCam(cam.on ? camSaved().fl : null); }, [e, cam.on]);
+  useEffect(() => { if (e?.cam && s.fl) camSave(s.fl, e.compassOff); }, [e, s.fl]);
+  const fit = () => { const v = vid.current; if (v && v.videoWidth) eng.current?.camVideo(v.videoWidth, v.videoHeight); };
   useEffect(() => { document.documentElement.classList.toggle('sk-lock', full); return () => document.documentElement.classList.remove('sk-lock'); }, [full]);
 
   /* ---------- fingers, mouse, keyboard */
@@ -82,7 +90,7 @@ export default function SkyApp({ lang }: { lang: Lang }) {
     };
     const up = (q: PointerEvent) => {
       const a = P.get(q.pointerId); if (!a) return; P.delete(q.pointerId); if (P.size || multi) return;
-      if (moved <= (q.pointerType === 'touch' ? 8 : 4)) { if (q.timeStamp - t0 > 700) return; const two = q.timeStamp - lastTap.t < 320 && Math.hypot(a.x - lastTap.x, a.y - lastTap.y) < 28; lastTap = { t: two ? 0 : q.timeStamp, ...a }; if (two) { e.zoom(0.5, a.x, a.y); return; } const x = e.pick(a.x, a.y, q.pointerType === 'touch'); choose(x); setPanel(null); }
+      if (moved <= (q.pointerType === 'touch' ? 8 : 4)) { if (q.timeStamp - t0 > 700) return; const two = q.timeStamp - lastTap.t < 320 && Math.hypot(a.x - lastTap.x, a.y - lastTap.y) < 28; lastTap = { t: two ? 0 : q.timeStamp, ...a }; if (two) { if (!e.cam) e.zoom(0.5, a.x, a.y); return; } const x = e.pick(a.x, a.y, q.pointerType === 'touch'); choose(x); setPanel(null); }
       else if (q.timeStamp - v.t < 60) e.fling(v.x, v.y);
     };
     const cancel = (q: PointerEvent) => { P.delete(q.pointerId); }, wheel = (q: WheelEvent) => { q.preventDefault(); const p = at(q), k = q.deltaMode === 1 ? 16 : 1; e.zoom(Math.exp(Math.max(-60, Math.min(60, q.deltaY * k)) * (q.ctrlKey ? 0.012 : 0.0022)), p.x, p.y); };
@@ -102,14 +110,16 @@ export default function SkyApp({ lang }: { lang: Lang }) {
 
   const where = useMemo(() => (sel ? whereOf(sel) : null), [sel]), close = () => { setPanel(null); over.current?.focus({ preventScroll: true }); }, bar: [Panel, string, string][] = [['find', 'find', t.bar.find], ['up', 'up', t.bar.up], ['layers', 'layers', t.bar.layers], ['kit', 'kit', t.bar.kit], ['lists', 'lists', t.bar.lists]];
   return (
-    <div ref={root} className={`sk${full ? ' sk--full' : ''}${panel || sel ? ' has-side' : ''}`}>
+    <div ref={root} className={`sk${full ? ' sk--full' : ''}${cam.on ? ' sk--cam' : ''}${panel || sel ? ' has-side' : ''}`}>
       <h1 className="sr-only">{t.meta.title}</h1>
       <div ref={stage} className="sk-stage">
+        <video ref={vid} className="sk-video" hidden={!cam.on} playsInline muted autoPlay disablePictureInPicture aria-hidden="true" onLoadedMetadata={fit} onResize={fit} />{cam.on && <div className="sk-scrim" aria-hidden="true" />}
         <canvas ref={gl} className="sk-cv" aria-hidden="true" /><canvas ref={over} className="sk-cv sk-cv--top" tabIndex={0} role="application" aria-label={t.mapLabel} />
         {!cat && !bad && <p className="sk-load" role="status"><i />{t.loading}</p>}
         {bad && <div className="sk-msg" role="alert"><p>{bad === 'gl' ? t.noGl : bad === 'lost' ? t.lost : t.offline}</p>{bad === 'lost' && <button type="button" className="sk-do sk-do--main" onClick={() => location.reload()}>{t.reload}</button>}{bad === 'data' && <button type="button" className="sk-do sk-do--main" onClick={() => setTry(try_ + 1)}>{t.retry}</button>}</div>}
-        {e && <div className="sk-tools">{touch && <Btn icon="compass" label={s.compass ? t.compassOff : t.compass} on={s.compass} onClick={() => (s.compass ? compass.stop() : void compass.start())} />}<Btn icon="plus" label={t.zoomIn} onClick={() => e.zoom(0.62)} /><Btn icon="minus" label={t.zoomOut} onClick={() => e.zoom(1.6)} /><Btn icon="full" label={full ? t.unfull : t.full} on={full} onClick={() => setFull(!full)} /><Btn icon="red" label={t.red} on={night} className="sk-btn--red" onClick={flipNight} /><Btn icon="share" label={t.share} onClick={() => void share()} /></div>}
+        {e && <div className="sk-tools">{touch && <Btn icon="compass" label={s.compass ? t.compassOff : t.compass} on={s.compass} onClick={() => { if (s.compass) { compass.stop(); camOff(); } else void compass.start(); }} />}{touch && <Btn icon="camera" label={cam.on ? t.cam.off : t.cam.on} on={cam.on} onClick={() => (cam.on ? camOff() : camStart())} />}<Btn icon="plus" label={t.zoomIn} onClick={() => e.zoom(0.62)} /><Btn icon="minus" label={t.zoomOut} onClick={() => e.zoom(1.6)} /><Btn icon="full" label={full ? t.unfull : t.full} on={full} onClick={() => setFull(!full)} /><Btn icon="red" label={t.red} on={night} className="sk-btn--red" onClick={flipNight} /><Btn icon="share" label={t.share} onClick={() => void share()} /></div>}
         {e && <p className="sk-fov" aria-hidden="true">{s.fov >= 1 ? deg(s.fov, lang, s.fov < 10 ? 1 : 0) : `${num(s.fov * 60, lang, 1)}′`}{s.compass && <small>{t.compassHint}</small>}</p>}
+        {cam.on && s.fl > 0 && <div className="sk-cam"><label><span>{t.cam.fov}: <b>{num(s.fl, lang, 0)}°</b></span><input type="range" min={30} max={110} step={0.5} value={s.fl} onChange={(q) => e?.setCamFl(+q.target.value)} /></label><p>{t.cam.hint}</p><button type="button" className="sk-do" onClick={camOff}>{t.cam.off}</button></div>}
         {toast && <p className="sk-toast" role="status">{toast}</p>}
         <p className="sr-only" aria-live="polite">{s.rate === 0 ? `${day(s.ms, place?.tz ?? 'UTC', lang)}, ${time(s.ms, place?.tz ?? 'UTC', lang)}` : ''}</p>
       </div>

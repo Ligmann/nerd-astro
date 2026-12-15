@@ -240,3 +240,14 @@ html[data-theme="light"] .sk-plan { --n0: #9cc5e8; --n1: #5d8cbb; --n2: #375a86;
 
 /* planets tonight: their picture made from the real maps (components/solar/PlanetIcon.tsx) */
 .sk-pl__h { display: flex; align-items: center; gap: 8px; } .sk-pl__h .pl-icon--saturn { margin-inline: -11px -3px; }
+/* camera view: the picture of the rear camera under a see-through map */
+.sk-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; background: #000; pointer-events: none; }
+.sk-video[hidden] { display: none; }
+.sk-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .18); pointer-events: none; }
+html[data-night] .sk-scrim { background: rgba(0, 0, 0, .6); }           /* with red light: a darker picture keeps the eyes used to the dark */
+.sk-cam { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; z-index: 3; width: min(460px, calc(100% - 24px)); padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(12, 17, 25, .82); font-size: 13px; }
+.sk-cam label { display: grid; gap: 4px; } .sk-cam input { width: 100%; accent-color: #1f6feb; }
+.sk-cam p { margin: 6px 0 8px; color: var(--muted); }
+.sk-cam .sk-do { width: 100%; justify-content: center; }
+.sk--cam .sk-toast { bottom: auto; top: 14px; }
+.sk--cam .sk-fov { display: none; }

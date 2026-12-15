@@ -19,7 +19,7 @@ export type Target =
 export type Radiant = { code: string; name: string; dir: V; active: boolean };
 export type SatDot = { id: number; name: string; h: V; lit: boolean; main: boolean };
 export interface SatSource { at(f: Frame): SatDot[]; one(f: Frame, id: number): SatDot | null }
-export type Snapshot = { ms: number; rate: number; live: boolean; fov: number; az: number; alt: number; lim: number; follow: boolean; compass: boolean; sunAlt: number; pending: number };
+export type Snapshot = { ms: number; rate: number; live: boolean; fov: number; az: number; alt: number; lim: number; follow: boolean; compass: boolean; sunAlt: number; pending: number; fl: number };
 
 export const NELM = [8, 7.8, 7.3, 6.8, 6.3, 5.8, 5.3, 4.8, 4.3, 3.9];      // naked-eye limit for Bortle 1-9 (middle of the ranges given by J. Bortle, Sky & Telescope 2001)
 export const keyOf = (t: Target): string => t.kind === 'star' ? `star/${t.tier}/${t.tile}/${t.i}` : t.kind === 'dso' ? t.o.id : t.kind === 'small' ? `${t.s.kind}/${t.s.name}` : t.kind === 'con' ? `con/${t.id}` : t.kind === 'meteor' ? `met/${t.code}` : t.kind === 'sat' ? `sat/${t.id}` : t.kind === 'point' ? `at/${t.dir.map((x) => x.toFixed(5)).join()}` : t.name;
@@ -56,6 +56,8 @@ export class SkyEngine {
   private az = 180; private alt = 25; private ra = 0; private de = 0; fov = 75; private cen: { x: number; y: number } = { x: 0, y: 0 };
   sel: Target | null = null; follow = false;
   compass = false; private look: { f: V; up: V } | null = null; compassOff = 0;
+  /** Camera view: the sky over the picture of the phone camera. fl: field of view along the long side of the video (degrees), vw × vh: size of the video. Projection gnomonic, as in a camera lens. */
+  cam: { fl: number; vw: number; vh: number } | null = null; private fovKeep = 75;
   private fly: { t: number; dur: number; from: V; to: () => V; f0: number; f1: number; then?: () => void } | null = null;
   private spin = { x: 0, y: 0 }; private raf = 0; private dirty = true; private dead = false; private last = 0; private reduced = false;
   f: Frame; solar = new Map<SolarName, Solar>(); private solarAt = NaN; moons: MoonPos[] = []; lim = 6; private viewM: M3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -64,7 +66,7 @@ export class SkyEngine {
   stats = { ms: 0, frames: 0 };
 
   constructor(private cv: HTMLCanvasElement, private over: HTMLCanvasElement, place: Place) {
-    const gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'default', preserveDrawingBuffer: false });
+    const gl = cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'default', preserveDrawingBuffer: false });
     const g = over.getContext('2d');
     if (!gl || !g) throw new Error('webgl2');
     this.gl = gl; this.g = g; this.place = place; this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -74,7 +76,7 @@ export class SkyEngine {
     gl.bindVertexArray(this.dyn.vao); this.dyn.b.forEach((b, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, i < 2 ? 3 : 1, gl.FLOAT, false, 0, 0); });
     this.landTex = gl.createTexture()!;
     this.t0 = performance.now(); this.f = frame(this.base, place);
-    this.snap = { ms: this.base, rate: 1, live: true, fov: this.fov, az: this.az, alt: this.alt, lim: 6, follow: false, compass: false, sunAlt: 0, pending: 0 };
+    this.snap = { ms: this.base, rate: 1, live: true, fov: this.fov, az: this.az, alt: this.alt, lim: 6, follow: false, compass: false, sunAlt: 0, pending: 0, fl: 0 };
     this.bodies(); this.setLand(this.land);
     cv.addEventListener('webglcontextlost', this.lost);
     this.kick();
@@ -175,9 +177,9 @@ export class SkyEngine {
   }
   private toH(u: V): V { const h = mul(this.f.hor, u); return this.layers.air ? bend(h) : h; }
   /** Screen position in css px of a horizon direction, or null when it is behind. */
-  xy(h: V): [number, number, number] | null { const v = mul(this.viewM, h); if (v[2] < -0.5) return null; const k = 2 / (1 + v[2]) * this.scale; return [this.w / 2 + v[0] * k, this.h / 2 - v[1] * k, v[2]]; }
-  private get scale() { return this.h / 2 / (2 * Math.tan(this.fov * RAD / 4)); }                         // css px for one unit of the projection
-  private ray(x: number, y: number): V { const a = (x - this.w / 2) / this.scale, b = (this.h / 2 - y) / this.scale, k = 4 / (4 + a * a + b * b); return mulT(this.viewM, [a * k, b * k, 2 * k - 1]); }
+  xy(h: V): [number, number, number] | null { const v = mul(this.viewM, h); if (v[2] < (this.cam ? 0.08 : -0.5)) return null; const k = (this.cam ? 1 / v[2] : 2 / (1 + v[2])) * this.scale; return [this.w / 2 + v[0] * k, this.h / 2 - v[1] * k, v[2]]; }
+  private get scale() { return this.cam ? this.h / 2 / Math.tan(this.fov * RAD / 2) : this.h / 2 / (2 * Math.tan(this.fov * RAD / 4)); }                         // css px for one unit of the projection
+  private ray(x: number, y: number): V { const a = (x - this.w / 2) / this.scale, b = (this.h / 2 - y) / this.scale, k = 4 / (4 + a * a + b * b); if (this.cam) return mulT(this.viewM, norm([a, b, 1])); return mulT(this.viewM, [a * k, b * k, 2 * k - 1]); }
   /** J2000 direction under a point of the screen. */
   under(x: number, y: number): V { const h = this.ray(x, y); let t = h; for (let i = 0; i < 4 && this.layers.air; i++) t = norm(add(t, add(h, bend(t), -1))); return norm(add(mulT(this.f.hor, t), this.f.vel, -1)); }
   private upH(): V { return this.eq ? norm(mulT(transpose(this.f.hor), mulT(this.f.eqd, [0, 0, this.place.lat < 0 ? -1 : 1]))) : [0, 0, 1]; }
@@ -195,7 +197,7 @@ export class SkyEngine {
   setView(az: number, alt: number, fov: number) { this.follow = false; this.fly = null; this.fov = clamp(fov, 0.02, 130); this.aim(sph(-az, alt)); this.draw(); }
   private go(to: () => V, fov: number, then?: () => void) {
     const a = this.centre; this.spin = { x: 0, y: 0 };
-    if (this.reduced || this.compass) { if (!this.compass) this.aim(to()); this.fov = fov; then?.(); this.draw(); return; }
+    if (this.reduced || this.compass) { if (!this.compass) this.aim(to()); if (!this.cam) this.fov = fov; then?.(); this.draw(); return; }
     this.fly = { t: performance.now(), dur: 500 + 700 * Math.min(1, angle(a, to()) / 1.5 + Math.abs(Math.log(fov / this.fov)) / 6), from: a, to, f0: this.fov, f1: fov, then }; this.draw();
   }
   /** Move to an object and stay on it. */
@@ -203,6 +205,7 @@ export class SkyEngine {
   select(t: Target | null) { if (!t || !this.sel || keyOf(t) !== keyOf(this.sel)) this.follow = false; this.sel = t; this.draw(); this.emit(true); }
   unfollow() { this.follow = false; this.emit(true); this.draw(); }
   zoom(k: number, x = this.w / 2, y = this.h / 2) {
+    if (this.cam) { const c = this.cam, F = this.h / 2 / Math.tan(clamp(this.fov * k, 5, 150) * RAD / 2); c.fl = clamp(2 * Math.atan(this.camHalf() / F) / RAD, 30, 110); this.camFit(); this.emit(true); this.draw(); return; }
     const f = clamp(this.fov * k, 0.02, 130), a = this.ray(x, y); this.fly = null; this.fov = f;
     if (!this.follow && !this.compass && (x !== this.w / 2 || y !== this.h / 2)) { const b = this.ray(x, y); this.shift(a, b); }
     this.draw();
@@ -218,17 +221,24 @@ export class SkyEngine {
   }
   fling(vx: number, vy: number) { if (!this.reduced && !this.compass && !this.follow) { this.spin = { x: vx, y: vy }; this.draw(); } }
   stop() { this.spin = { x: 0, y: 0 }; this.fly = null; }
+  /** Turns the camera view on (fl in degrees) or off; the map gets back its own field of view. */
+  setCam(fl: number | null) { if (fl === null) { if (this.cam) this.fov = this.fovKeep; this.cam = null; } else { if (!this.cam) this.fovKeep = this.fov; this.cam = { fl: clamp(fl, 30, 110), vw: this.cam?.vw ?? 0, vh: this.cam?.vh ?? 0 }; this.camFit(); } this.emit(true); this.draw(); }
+  setCamFl(fl: number) { if (!this.cam) return; this.cam.fl = clamp(fl, 30, 110); this.camFit(); this.emit(true); this.draw(); }
+  camVideo(vw: number, vh: number) { if (!this.cam || (vw === this.cam.vw && vh === this.cam.vh)) return; this.cam.vw = vw; this.cam.vh = vh; this.camFit(); this.emit(true); this.draw(); }
+  /** Half of the long side of the video in css px of the screen; the video covers the stage (object-fit: cover). */
+  private camHalf() { const c = this.cam!; return c.vw && c.vh ? Math.max(c.vw, c.vh) / 2 * Math.max(this.w / c.vw, this.h / c.vh) : Math.max(this.w, this.h) / 2; }
+  private camFit() { if (this.cam) this.fov = 2 * Math.atan(this.h / 2 * Math.tan(this.cam.fl * RAD / 2) / this.camHalf()) / RAD; }
   setCompass(on: boolean) { this.compass = on; if (!on && this.look) this.aim(this.look.f); this.look = null; this.follow = false; this.emit(true); this.draw(); }
   /** Direction of the back of the phone and of its upper edge: x east, y north, z up. */
   setLook(f: V, up: V) { const o = this.compassOff * RAD, c = Math.cos(o), s = Math.sin(o), r = (v: V): V => { const n = v[1], w = -v[0]; return [n * c + w * s, w * c - n * s, v[2]]; }, a = r(f), b = r(up), k = this.look ? 0.22 : 1; this.look = { f: norm(add(this.look?.f ?? a, add(a, this.look?.f ?? a, -1), k)), up: norm(add(this.look?.up ?? b, add(b, this.look?.up ?? b, -1), k)) }; this.draw(); }
   private setMatrix() { const f = this.centre, up = this.compass && this.look ? this.look.up : this.upH(); let r = cross(f, up); if (Math.hypot(...r) < 1e-4) r = cross(f, sph(-this.az + 180, 0)); r = norm(r); this.viewM = [...r, ...cross(r, f), ...f]; }
 
   /* ---------- frame */
-  resize(w: number, h: number, want: number) { const px = Math.min(want, this.maxPx); this.w = Math.max(1, w); this.h = Math.max(1, h); this.px = px; for (const c of [this.cv, this.over]) { c.width = Math.round(this.w * px); c.height = Math.round(this.h * px); } this.render(); }
+  resize(w: number, h: number, want: number) { const px = Math.min(want, this.maxPx); this.w = Math.max(1, w); this.h = Math.max(1, h); this.px = px; for (const c of [this.cv, this.over]) { c.width = Math.round(this.w * px); c.height = Math.round(this.h * px); } this.camFit(); this.render(); }
   draw() { this.dirty = true; this.kick(); }
   private kick() { if (!this.raf && !this.dead) this.raf = requestAnimationFrame(this.tick); }
   private emit(now = false) { const t = performance.now(); if (!now && t - this.snapAt < 120) return; this.snapAt = t; const c = this.centre, [l, b] = lonlat(c);
-    this.snap = { ms: this.f.ms, rate: this.live ? 1 : this.rate, live: this.live, fov: this.fov, az: (360 - l) % 360, alt: b, lim: this.lim, follow: this.follow, compass: this.compass, sunAlt: altaz(this.f, this.solar.get('Sun')!.dir, false).alt, pending: this.pending }; this.subs.forEach((f) => f()); }
+    this.snap = { ms: this.f.ms, rate: this.live ? 1 : this.rate, live: this.live, fov: this.fov, az: (360 - l) % 360, alt: b, lim: this.lim, follow: this.follow, compass: this.compass, sunAlt: altaz(this.f, this.solar.get('Sun')!.dir, false).alt, pending: this.pending, fl: this.cam?.fl ?? 0 }; this.subs.forEach((f) => f()); }
   private tick = (t: number) => {
     this.raf = 0; if (this.dead || document.hidden) return;
     const gap = t - this.last, dt = Math.min(50, gap); this.last = t; let more = false;
@@ -254,7 +264,7 @@ export class SkyEngine {
   private timer: ReturnType<typeof setTimeout> | undefined;
   wake = () => { if (!document.hidden) this.draw(); };
 
-  private common(p: Prog, hor: M3, ab: V, air: boolean) { const gl = this.gl; gl.useProgram(p.p); gl.uniformMatrix3fv(p.u('uHor'), true, hor); gl.uniformMatrix3fv(p.u('uView'), true, this.viewM); gl.uniform2f(p.u('uScale'), this.scale * 2 / this.w, this.scale * 2 / this.h); gl.uniform1f(p.u('uAir'), air ? 1 : 0); gl.uniform3f(p.u('uAb'), ...ab); gl.uniform1f(p.u('uPx'), this.px); gl.uniform2f(p.u('uPxSize'), this.w * this.px / 2, this.h * this.px / 2); }
+  private common(p: Prog, hor: M3, ab: V, air: boolean) { const gl = this.gl; gl.useProgram(p.p); gl.uniformMatrix3fv(p.u('uHor'), true, hor); gl.uniformMatrix3fv(p.u('uView'), true, this.viewM); gl.uniform2f(p.u('uScale'), this.scale * 2 / this.w, this.scale * 2 / this.h); gl.uniform1f(p.u('uAir'), air ? 1 : 0); gl.uniform1f(p.u('uCam'), this.cam ? 1 : 0); gl.uniform3f(p.u('uAb'), ...ab); gl.uniform1f(p.u('uPx'), this.px); gl.uniform2f(p.u('uPxSize'), this.w * this.px / 2, this.h * this.px / 2); }
   private drawLines(l: Lines, hor: M3, ab: V, col: [number, number, number, number], width: number, dash = 0, air = this.layers.air) { if (!l.n) return; const gl = this.gl, p = this.prog.line; this.common(p, hor, ab, air); gl.uniform4f(p.u('uCol'), ...col); gl.uniform1f(p.u('uWidth'), width); gl.uniform1f(p.u('uDash'), dash); gl.bindVertexArray(l.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); }
   /** Magnitude of the faintest star to show: darkness of the place, twilight, Moon, and how far the view is zoomed in. */
   private limit(sunAlt: number) {
@@ -276,10 +286,11 @@ export class SkyEngine {
     const sun = this.solar.get('Sun')!, moon = this.solar.get('Moon')!, sunH = this.toH(sun.dir), moonH = this.toH(moon.dir), sunAlt = altaz(f, sun.dir, false).alt, moonAlt = altaz(f, moon.dir).alt;
     // part of the Sun covered by the Moon (by diameter); the day gets darker only close to totality
     const sep = angle(sun.dir, moon.dir), cover = clamp((sun.rad + moon.rad - sep) / (2 * sun.rad), 0, 1), dim = L.air ? 1 - 0.985 * smooth(0.9, 1, cover) - 0.35 * smooth(0.4, 0.95, cover) * (cover < 0.95 ? 1 : 0) * 0.4 : 1, eclipse = smooth(0.985, 1, cover) * (sunAlt > 0 ? 1 : 0);
-    this.lim = eclipse > 0 ? this.limit(-7 * eclipse + sunAlt * (1 - eclipse)) : this.limit(sunAlt);
-    const day = L.air ? smooth(-5, 8, sunAlt) * dim : 0, light = L.air ? Math.max(smooth(-8, 10, sunAlt) * dim, 0.05 * moon.frac * smooth(0, 30, moonAlt)) : 0;
+    this.lim = this.cam ? Math.min(5.2 + (this.fov < 60 ? 4.1 * Math.log10(60 / this.fov) : 0), 8.5) : eclipse > 0 ? this.limit(-7 * eclipse + sunAlt * (1 - eclipse)) : this.limit(sunAlt);   // camera: a chart over the picture, the same by day and by night
+    const day = L.air && !this.cam ? smooth(-5, 8, sunAlt) * dim : 0, light = L.air ? Math.max(smooth(-8, 10, sunAlt) * dim, 0.05 * moon.frac * smooth(0, 30, moonAlt)) : 0;
     gl.viewport(0, 0, this.cv.width, this.cv.height); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    { const p = this.prog.sky, mw = L.milky ? this.picture('milkyway') : null; this.common(p, f.hor, [0, 0, 0], L.air); gl.uniform3f(p.u('uSunH'), ...sunH); gl.uniform3f(p.u('uMoonH'), ...moonH); gl.uniform1f(p.u('uSunAlt'), sunAlt); gl.uniform1f(p.u('uDim'), dim);
+    if (this.cam) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+    else { const p = this.prog.sky, mw = L.milky ? this.picture('milkyway') : null; this.common(p, f.hor, [0, 0, 0], L.air); gl.uniform3f(p.u('uSunH'), ...sunH); gl.uniform3f(p.u('uMoonH'), ...moonH); gl.uniform1f(p.u('uSunAlt'), sunAlt); gl.uniform1f(p.u('uDim'), dim);
       gl.uniform1f(p.u('uMoonL'), moonAlt > -2 ? this.moonLight(moon) * smooth(-2, 12, moonAlt) : 0); const pol = L.air ? [0, 0, 0.03, 0.09, 0.2, 0.36, 0.56, 0.8, 1.1, 1.5][this.bortle] : 0; gl.uniform1f(p.u('uPol'), pol);
       const eye = this.lim - (this.fov < 75 ? 4.1 * Math.log10(75 / this.fov) : 0); gl.uniform1f(p.u('uMw'), mw ? smooth(3.6, 6.5, eye) * (L.air ? [1, 1, 1, 0.9, 0.75, 0.5, 0.3, 0.15, 0.05, 0][this.bortle] : 0.85) : 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mw); gl.uniform1i(p.u('uMilky'), 0); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -290,17 +301,18 @@ export class SkyEngine {
     if (L.meridian) this.drawLines(this.meridian(), [1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0], [0.55, 0.85, 0.55, 0.5], 1.1, 0, false);
     if (L.borders && this.core) { if (!this.border) this.buildBorders(); this.drawLines(this.border!, f.hor, f.vel, [0.62, 0.46, 0.36, 0.5], 1, 5); }
     const fade = 1 - 0.8 * day;
-    if (L.lines && this.con) this.drawLines(this.con, f.hor, f.vel, [0.36 * k, 0.5 * k, 0.72 * k, 0.5 * fade * smooth(0.4, 4, this.fov)], 1.15);
+    if (L.lines && this.con) { if (this.cam) this.drawLines(this.con, f.hor, f.vel, [0.62 * k, 0.78 * k, 1, 0.85], 1); else this.drawLines(this.con, f.hor, f.vel, [0.36 * k, 0.5 * k, 0.72 * k, 0.5 * fade * smooth(0.4, 4, this.fov)], 1.15); }
     if (this.sel?.kind === 'con' && this.core && this.stars) { if (this.conHi?.id !== this.sel.id) { const d: number[] = []; for (const l of this.core.lines[this.sel.id] ?? []) for (let i = 1; i < l.length; i++) this.segs(this.starDir(l[i - 1]), this.starDir(l[i]), d, 5 * RAD, 1, 1); this.conHi = { id: this.sel.id, l: this.lines(d, this.conHi?.l) }; } this.drawLines(this.conHi.l, f.hor, f.vel, [1, 0.62, 0.36, 0.95], 2); }
     if (L.dso && this.dsoVao && this.dsoMask) { const p = this.prog.dso; this.common(p, f.hor, f.vel, L.air); gl.uniform1f(p.u('uLim'), this.dsoMax); gl.uniform1i(p.u('uMask'), this.dsoMask); gl.uniform1f(p.u('uGlow'), 0.8); gl.bindVertexArray(this.dsoVao.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.dsoVao.n); }
     gl.blendFunc(gl.ONE, gl.ONE);
     if (L.stars) { if (this.bright) this.drawStars(this.bright, f.hor, f.vel); this.drawTiles(); }
     this.hits = []; this.drawBodies(day, cover);
-    if (L.land) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const p = this.prog.land; gl.useProgram(p.p); gl.uniformMatrix3fv(p.u('uView'), true, this.viewM); gl.uniform2f(p.u('uScale'), this.scale * 2 / this.w, this.scale * 2 / this.h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.landTex); gl.uniform1i(p.u('uLine'), 0); gl.uniform1f(p.u('uLight'), light); const warm = L.air ? [0, 0, 0.005, 0.01, 0.02, 0.035, 0.05, 0.07, 0.09, 0.11][this.bortle] : 0; gl.uniform3f(p.u('uWarm'), warm, warm * 0.8, warm * 0.62); gl.uniform1f(p.u('uAlpha'), 1); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    if (this.cam) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); this.circle('hz', [1, 0, 0, 0, 1, 0, 0, 0, 1], [1, 0.62 * k, 0.4 * k, 0.75], 0); }                 // the real ground is in the picture: only the line of the horizon
+    else if (L.land) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const p = this.prog.land; gl.useProgram(p.p); gl.uniformMatrix3fv(p.u('uView'), true, this.viewM); gl.uniform2f(p.u('uScale'), this.scale * 2 / this.w, this.scale * 2 / this.h); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.landTex); gl.uniform1i(p.u('uLine'), 0); gl.uniform1f(p.u('uLight'), light); const warm = L.air ? [0, 0, 0.005, 0.01, 0.02, 0.035, 0.05, 0.07, 0.09, 0.11][this.bortle] : 0; gl.uniform3f(p.u('uWarm'), warm, warm * 0.8, warm * 0.62); gl.uniform1f(p.u('uAlpha'), 1); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     this.overlay(day); this.emit();
   }
 
-  private drawStars(l: Layer, hor: M3, ab: V, lim = this.lim, boost = 1) { const gl = this.gl, p = this.prog.star; this.common(p, hor, ab, this.layers.air); gl.uniform1f(p.u('uYears'), this.f.years); gl.uniform1f(p.u('uLim'), lim); gl.uniform1f(p.u('uExt'), this.layers.air ? 0.2 : 0); gl.uniform1f(p.u('uBoost'), boost * (this.h < 700 ? 0.92 : 1)); gl.bindVertexArray(l.vao); gl.drawArrays(gl.POINTS, 0, l.n); }
+  private drawStars(l: Layer, hor: M3, ab: V, lim = this.lim, boost = 1) { const gl = this.gl, p = this.prog.star; this.common(p, hor, ab, this.layers.air); gl.uniform1f(p.u('uYears'), this.f.years); gl.uniform1f(p.u('uLim'), lim); gl.uniform1f(p.u('uExt'), this.layers.air ? 0.2 : 0); gl.uniform1f(p.u('uBoost'), boost * (this.h < 700 ? 0.92 : 1) * (this.cam ? 1.4 : 1)); gl.bindVertexArray(l.vao); gl.drawArrays(gl.POINTS, 0, l.n); }
   private drawTiles() {
     const c = norm(add(mulT(this.f.hor, this.centre), this.f.vel, -1)), reach = Math.atan(Math.hypot(this.w, this.h) / 2 / this.scale / 2) * 2;
     TIERS.forEach((t, k) => {
@@ -378,7 +390,7 @@ export class SkyEngine {
   private labels: Label[] = [];
   private overlay(day: number) {
     const g = this.g, W = this.w, H = this.h, L = this.layers, f = this.f, out = this.labels, font = '"Nerdlife Sans", system-ui, sans-serif'; g.setTransform(this.px, 0, 0, this.px, 0, 0); g.clearRect(0, 0, W, H);
-    const inside = (p: [number, number, number] | null): p is [number, number, number] => !!p && p[0] > -10 && p[1] > -10 && p[0] < W + 10 && p[1] < H + 10, hid = (h: V) => L.land && h[2] < 0.6 && Math.asin(h[2]) / RAD < this.ground((360 - lonlat(h)[0]) % 360);
+    const inside = (p: [number, number, number] | null): p is [number, number, number] => !!p && p[0] > -10 && p[1] > -10 && p[0] < W + 10 && p[1] < H + 10, hid = (h: V) => this.cam ? h[2] < 0 : L.land && h[2] < 0.6 && Math.asin(h[2]) / RAD < this.ground((360 - lonlat(h)[0]) % 360);
     const discs = this.hits.filter((x) => x.t.kind === 'solar' && x.r > 12), covered = (p: [number, number, number]) => discs.some((x) => Math.hypot(x.x - p[0], x.y - p[1]) < x.r);       // stars behind the Moon or a planet
     if (this.stars && L.stars) {
       const s = this.stars, c = norm(add(mulT(f.hor, this.centre), f.vel, -1)), reach = Math.cos(Math.min(Math.PI, Math.atan(Math.hypot(W, H) / 2 / this.scale / 2) * 2)), max = this.lim, named = clamp(1.9 + (75 - Math.min(75, this.fov)) / 16 + (this.fov < 20 ? (20 - this.fov) / 8 : 0), 0, max - 1.2);
@@ -392,11 +404,11 @@ export class SkyEngine {
     if (L.meteors && day < 0.02) for (const r of this.radiants) if (r.active) { const h = this.toH(apparent(f, r.dir)), p = this.xy(h); if (!inside(p) || hid(h)) continue; g.strokeStyle = 'rgba(255,196,120,.85)'; g.lineWidth = 1.3; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.moveTo(p[0] + Math.cos(a) * 4, p[1] + Math.sin(a) * 4); g.lineTo(p[0] + Math.cos(a) * 9, p[1] + Math.sin(a) * 9); } g.stroke(); this.hits.push({ x: p[0], y: p[1], r: 9, t: { kind: 'meteor', code: r.code, dir: r.dir }, w: 2 }); out.push({ x: p[0], y: p[1], s: r.name, pr: 47, c: '#ffc478', f: `500 12px ${font}`, dx: 13, dy: 4 }); }
     for (const m of this.marks) { const p = this.xy(this.toH(apparent(f, m.dir))); if (inside(p)) { g.strokeStyle = '#6cb6ff'; g.lineWidth = 1.5; g.beginPath(); g.arc(p[0], p[1], 13, 0, 7); g.stroke(); } }
     // directions on the horizon
-    const N = { en: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], pl: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], de: ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'] }[this.lang]; N.forEach((s, i) => { const p = this.xy(sph(-i * 45, 0)); if (inside(p) && (i % 2 === 0 || this.fov < 100)) { g.font = `700 ${i % 2 ? 12 : 15}px ${font}`; g.textAlign = 'center'; g.fillStyle = i % 2 ? 'rgba(236,180,150,.8)' : '#ff9d78'; g.fillText(s, p[0], p[1] + 18); out.push({ x: p[0], y: p[1] + 14, s: '', pr: 999, c: '', f: g.font, dx: -10, dy: 0, must: true }); } });
+    const N = { en: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], pl: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], de: ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'] }[this.lang]; N.forEach((s, i) => { const p = this.xy(sph(-i * 45, 0)); if (inside(p) && (i % 2 === 0 || this.fov < 100)) { g.font = `700 ${i % 2 ? 12 : 15}px ${font}`; g.textAlign = 'center'; g.fillStyle = i % 2 ? 'rgba(236,180,150,.8)' : '#ff9d78'; if (this.cam) { g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.strokeText(s, p[0], p[1] + 18); } g.fillText(s, p[0], p[1] + 18); out.push({ x: p[0], y: p[1] + 14, s: '', pr: 999, c: '', f: g.font, dx: -10, dy: 0, must: true }); } });
     if (L.gridHor || L.gridEq) this.gridNumbers(g, font);
     // names: the most important first, none over another
-    out.sort((a, b) => b.pr - a.pr); const C = 22, cols = Math.ceil(W / C) + 2, used = new Uint8Array(cols * (Math.ceil(H / 15) + 3)); g.textAlign = 'left'; let n = 0; const most = W < 600 ? 46 : 110;
-    for (const l of out) { if (n > most && !l.must) break; g.font = l.f; const w = l.s ? this.width(l.s, l.f) : 20, x = l.mid ? l.x - w / 2 : l.x + l.dx, y = l.y + l.dy; if (x > W || x + w < 0 || y < 0 || y > H + 12) continue; const c0 = Math.max(0, Math.floor(x / C)), c1 = Math.min(cols - 1, Math.floor((x + w) / C)), r0 = Math.max(0, Math.floor((y - 10) / 15)), r1 = Math.max(0, Math.floor((y + 1) / 15)); let free = true; for (let r = r0; r <= r1 && free; r++) for (let c = c0; c <= c1; c++) if (used[r * cols + c]) { free = false; break; } if (!free && !l.must) continue; for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) used[r * cols + c] = 1; if (l.s) { g.fillStyle = l.c; g.fillText(l.s, x, y); n++; } }
+    out.sort((a, b) => b.pr - a.pr); const C = 22, cols = Math.ceil(W / C) + 2, used = new Uint8Array(cols * (Math.ceil(H / 15) + 3)); g.textAlign = 'left'; let n = 0; const most = W < 600 ? 46 : 110, cam = !!this.cam; if (cam) { g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.72)'; }     // camera: a dark edge keeps names readable on a bright picture
+    for (const l of out) { if (n > most && !l.must) break; g.font = l.f; const w = l.s ? this.width(l.s, l.f) : 20, x = l.mid ? l.x - w / 2 : l.x + l.dx, y = l.y + l.dy; if (x > W || x + w < 0 || y < 0 || y > H + 12) continue; const c0 = Math.max(0, Math.floor(x / C)), c1 = Math.min(cols - 1, Math.floor((x + w) / C)), r0 = Math.max(0, Math.floor((y - 10) / 15)), r1 = Math.max(0, Math.floor((y + 1) / 15)); let free = true; for (let r = r0; r <= r1 && free; r++) for (let c = c0; c <= c1; c++) if (used[r * cols + c]) { free = false; break; } if (!free && !l.must) continue; for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) used[r * cols + c] = 1; if (l.s) { if (cam) g.strokeText(l.s, x, y); g.fillStyle = l.c; g.fillText(l.s, x, y); n++; } }
     for (const fld of this.fields) this.field(g, fld, font);
     this.mark(g, font);
   }
