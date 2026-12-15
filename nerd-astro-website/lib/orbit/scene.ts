@@ -786,6 +786,7 @@ export class OrbitScene {
     this.scene.traverse((o) => { const x = o as Mesh; x.geometry?.dispose(); });
     for (const k of ['day', 'night']) (this.earthMat.uniforms[k].value as Texture).dispose();
     for (const k of [this.earthMat, this.airMat, this.starMat, this.ptsMat, this.ghostMat]) k.dispose();
-    this.renderer.dispose();
+    // Safari frees a WebGL context only on GC: release it now, or page hops pile up live contexts
+    this.renderer.dispose(); this.renderer.forceContextLoss();
   }
 }

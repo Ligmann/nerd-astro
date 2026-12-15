@@ -420,6 +420,7 @@ export class MoonScene {
     for (const t of this.tiles) { t.ctl?.abort(); t.tex.forEach((x) => x.dispose()); t.mesh.geometry.dispose(); t.mat.dispose(); }
     for (const l of this.paths.values()) { l.geometry.dispose(); (l.material as LineBasicMaterial).dispose(); }
     for (const k of ['uColor', 'uEast', 'uNorth', 'uHeight']) (this.shared[k].value as Texture).dispose();
-    this.renderer.dispose();
+    // Safari frees a WebGL context only on GC: release it now, or page hops pile up live contexts
+    this.renderer.dispose(); this.renderer.forceContextLoss();
   }
 }

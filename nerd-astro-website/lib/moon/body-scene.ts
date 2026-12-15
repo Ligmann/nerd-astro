@@ -123,5 +123,5 @@ export class BodyScene {
       if (act[e.key]) { e.preventDefault(); act[e.key](); }
     });
   }
-  dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.off.forEach((f) => f()); this.tex?.dispose(); this.mesh.geometry.dispose(); this.mat.dispose(); this.r.dispose(); }
+  dispose() { this.dead = true; cancelAnimationFrame(this.raf); this.off.forEach((f) => f()); this.tex?.dispose(); this.mesh.geometry.dispose(); this.mat.dispose(); this.r.dispose(); this.r.forceContextLoss(); }
 }

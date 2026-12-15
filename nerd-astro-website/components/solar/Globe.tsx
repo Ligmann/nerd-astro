@@ -24,7 +24,7 @@ export default function Globe({ lang, k, close }: { lang: Lang; k: GlobeBody; cl
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches; if (still) setSpeed('pause');
     let off = false;
     (async () => {
-      const probe = document.createElement('canvas'); if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) { setState('nogl'); return; }
+      const probe = document.createElement('canvas'), pgl = probe.getContext('webgl2') || probe.getContext('webgl'); pgl?.getExtension('WEBGL_lose_context')?.loseContext(); if (!pgl) { setState('nogl'); return; }
       const { GlobeView } = await import('@/lib/solar/globe'); if (off || !canvas.current) return;
       try {
         const g = new GlobeView(canvas.current, { still }); view.current = g; (window as unknown as { __globe?: unknown }).__globe = g; g.speed = still ? 0 : Math.abs(f.spin) * 3600 / 10;
