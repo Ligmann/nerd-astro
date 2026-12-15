@@ -194,7 +194,7 @@ export default function Archive({ lang, version, synced, covered, years, miles, 
           <div className="lx-results__top">
             <h2 aria-live="polite">{loading ? t.loading : failed && !index ? '' : nLaunches(lang, view.out.length)}</h2>
             {index && <label className="lx-sort"><span>{s.sort}</span>
-              <select value={view.sort} onChange={(e) => set({ sort: e.target.value })}>
+              <select value={view.sort} aria-label={s.sort} onChange={(e) => set({ sort: e.target.value })}>
                 {found && <option value="best">{s.best}</option>}<option value="newest">{s.newest}</option><option value="oldest">{s.oldest}</option>
               </select></label>}
           </div>
