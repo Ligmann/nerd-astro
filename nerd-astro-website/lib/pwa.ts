@@ -50,7 +50,7 @@ export const KEY = { iosHint: 'na-pwa-ios-hint', install: 'na-pwa-install', push
 export type PushPrefs = { topics: Topic[]; lang: Lang; loc?: Loc; sendLoc: boolean };
 
 type T = {
-  install: string; installClose: string; iosHint: string; iosHintClose: string; update: string; updateBtn: string;
+  install: string; installClose: string; iosHint: string; iosHintClose: string; update: string; updateBtn: string; updateClose: string;
   push: {
     title: string; lead: string; soon: string; unsupported: string; iosFirst: string; denied: string;
     groups: { launches: string; sky: string; iss: string; curiosity: string };
@@ -63,7 +63,7 @@ type T = {
 
 export const PWA_T: Record<Lang, T> = {
   pl: {
-    install: 'Zainstaluj aplikację', installClose: 'Nie teraz', update: 'Nowa wersja', updateBtn: 'Odśwież',
+    install: 'Zainstaluj aplikację', installClose: 'Nie teraz', update: 'Nowa wersja', updateBtn: 'Odśwież', updateClose: 'Zamknij',
     iosHint: 'Dodaj do ekranu głównego: Udostępnij → Do ekranu początkowego', iosHintClose: 'Zamknij podpowiedź',
     push: {
       title: 'Powiadomienia', lead: 'Wybierz, o czym mamy Ci przypominać. Możesz to zmienić albo wyłączyć w każdej chwili.',
@@ -82,7 +82,7 @@ export const PWA_T: Record<Lang, T> = {
     },
   },
   en: {
-    install: 'Install the app', installClose: 'Not now', update: 'New version', updateBtn: 'Refresh',
+    install: 'Install the app', installClose: 'Not now', update: 'New version', updateBtn: 'Refresh', updateClose: 'Close',
     iosHint: 'Add to Home Screen: Share → Add to Home Screen', iosHintClose: 'Close hint',
     push: {
       title: 'Notifications', lead: 'Choose what we should remind you about. You can change or turn this off at any time.',
@@ -101,7 +101,7 @@ export const PWA_T: Record<Lang, T> = {
     },
   },
   de: {
-    install: 'App installieren', installClose: 'Nicht jetzt', update: 'Neue Version', updateBtn: 'Neu laden',
+    install: 'App installieren', installClose: 'Nicht jetzt', update: 'Neue Version', updateBtn: 'Neu laden', updateClose: 'Schließen',
     iosHint: 'Zum Home-Bildschirm: Teilen → Zum Home-Bildschirm', iosHintClose: 'Hinweis schließen',
     push: {
       title: 'Benachrichtigungen', lead: 'Wähle, woran wir dich erinnern sollen. Du kannst das jederzeit ändern oder abschalten.',

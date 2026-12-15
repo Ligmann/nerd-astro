@@ -64,7 +64,7 @@ export default function PwaClient({ lang }: { lang: Lang }) {
         <div className={s.toast} role="status">
           <span>{t.update}</span>
           <button type="button" className={s.primary} onClick={() => location.reload()}>{t.updateBtn}</button>
-          <button type="button" className={s.x} aria-label="×" onClick={() => setUpdate(false)}>×</button>
+          <button type="button" className={s.x} aria-label={t.updateClose} title={t.updateClose} onClick={() => setUpdate(false)}>×</button>
         </div>
       )}
       {bip && (
