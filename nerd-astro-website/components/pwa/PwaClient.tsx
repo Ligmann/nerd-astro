@@ -2,6 +2,7 @@
 // Registers the app's service worker and shows three small things when they apply:
 // "new version" after a deploy, the install button (Android / desktop) and the Add to Home Screen hint (iPhone Safari).
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import type { Lang } from '@/lib/site';
 import { KEY, PWA_T, SW_SCOPE, SW_URL, isIosSafari, isStandalone } from '@/lib/pwa';
 import s from './pwa.module.css';
@@ -18,7 +19,11 @@ const stale = (w: ServiceWorker) => new Promise<boolean>((res) => {
 const remembered = (k: string) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
 const remember = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* private mode */ } };
 
+// full-window apps keep their bottom toolbars clear: the iPhone hint waits for an ordinary page
+const APP_PAGE = /\/(sky|moon|orbit|map|solar-system)(\/|$)/;
+
 export default function PwaClient({ lang }: { lang: Lang }) {
+  const path = usePathname() ?? '';
   const t = PWA_T[lang];
   const [update, setUpdate] = useState(false);
   const [bip, setBip] = useState<BIP | null>(null);
@@ -57,7 +62,8 @@ export default function PwaClient({ lang }: { lang: Lang }) {
     setBip(null);
   };
 
-  if (!update && !bip && !ios) return null;
+  const showIos = ios && !APP_PAGE.test(path);
+  if (!update && !bip && !showIos) return null;
   return (
     <div className={s.stack} role="region" aria-label="Nerd Astro app">
       {update && (
@@ -73,7 +79,7 @@ export default function PwaClient({ lang }: { lang: Lang }) {
           <button type="button" className={s.x} aria-label={t.installClose} title={t.installClose} onClick={() => { remember(KEY.install); setBip(null); }}>×</button>
         </div>
       )}
-      {ios && !bip && (
+      {showIos && !bip && (
         <div className={s.toast}>
           <span className={s.share} aria-hidden="true">
             <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M6 11H5v10h14V11h-1" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
