@@ -6,6 +6,7 @@ import '../nerdlife.css';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
 import Fx from '@/components/Fx';
+import PwaClient from '@/components/pwa/PwaClient';
 import { dict } from '@/lib/i18n';
 import { AUTHOR, LANGS, NIGHT_INIT, SITE_URL, isLang, u } from '@/lib/site';
 
@@ -29,7 +30,10 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
       canonical: `/${lang}/`,
       languages: Object.fromEntries(LANGS.map((l) => [l, `/${l}/`])),
     },
-    icons: { icon: [{ url: u('/favicon.svg'), type: 'image/svg+xml' }] },
+    icons: { icon: [{ url: u('/favicon.svg'), type: 'image/svg+xml' }, { url: u('/icons/icon-192.png'), sizes: '192x192', type: 'image/png' }], apple: [{ url: u('/icons/apple-touch-icon.png'), sizes: '180x180' }] },
+    manifest: u(`/${lang}/manifest.webmanifest`),
+    appleWebApp: { capable: true, title: 'Nerd Astro', statusBarStyle: 'black-translucent' },
+    other: { 'apple-mobile-web-app-capable': 'yes' },
     openGraph: { title: t.title, description: t.description, images: ['/img/hero.jpg'], type: 'website', siteName: 'Nerd Astro', locale: { en: 'en_US', pl: 'pl_PL', de: 'de_DE' }[lang] },
     twitter: { card: 'summary_large_image' },
   };
@@ -49,6 +53,7 @@ export default async function LangLayout({ children, params }: { children: React
         <main id="main">{children}</main>
         <Footer lang={lang} />
         <Fx />
+        <PwaClient lang={lang} />
         <div className="redlight" aria-hidden="true" />
         <div className="noise" aria-hidden="true" />
       </body>

@@ -1,0 +1,25 @@
+/* Small, self-contained pieces of the installable app (toast, install chip, iOS hint, push panel). */
+.stack { position: fixed; z-index: 90; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; gap: 8px; width: min(560px, calc(100% - 24px)); pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; background: var(--panel, #0e1215); color: var(--text, #e9eef1); border: 1px solid var(--line-strong, #56636d); border-radius: var(--r, 3px); box-shadow: var(--shadow); font-size: 15px; line-height: 1.35; }
+.toast > span:not(.share) { flex: 1; }
+.share { display: inline-grid; place-items: center; color: var(--acc2, #7fb2d6); }
+.primary { flex: 0 0 auto; min-height: 40px; padding: 0 16px; border: 1px solid var(--now, #ffd21f); background: var(--now, #ffd21f); color: var(--on-now, #0a0c0f); border-radius: var(--r, 3px); font: inherit; font-weight: 600; cursor: pointer; }
+.toast > .primary:first-child { flex: 1; }
+.primary:disabled { opacity: .5; cursor: default; }
+.ghost { min-height: 40px; padding: 0 16px; border: 1px solid var(--line-strong, #56636d); background: transparent; color: var(--text); border-radius: var(--r, 3px); font: inherit; cursor: pointer; }
+.x { flex: 0 0 auto; width: 40px; height: 40px; border: 0; background: transparent; color: var(--muted, #9aa5ad); font-size: 22px; line-height: 1; cursor: pointer; }
+.x:hover { color: var(--text); }
+
+/* push panel */
+.panel { display: grid; gap: 22px; max-width: 720px; padding: 24px 0 64px; }
+.note { margin: 0; padding: 12px 14px; border-left: 3px solid var(--now, #ffd21f); background: var(--bg2); color: var(--text); }
+.fieldset { margin: 0; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--r, 3px); display: grid; gap: 8px; }
+.fieldset:disabled { opacity: .55; }
+.legend { padding: 0 6px; font-weight: 600; }
+.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--acc); flex: 0 0 auto; }
+.small { margin: 0; color: var(--muted); font-size: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.num { width: 7.5em; min-height: 40px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r, 3px); background: var(--bg); color: var(--text); font: inherit; }
+.select { min-height: 40px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r, 3px); background: var(--bg); color: var(--text); font: inherit; }
+.status { min-height: 1.5em; margin: 0; }
