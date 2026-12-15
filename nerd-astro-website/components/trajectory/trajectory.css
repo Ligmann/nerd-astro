@@ -55,7 +55,7 @@ html[data-night="1"] .tj { --tj-s0: #ffd9d9; --tj-s1: #c88080; --tj-s2: #e89a9a;
 @keyframes tjSpin { to { transform: rotate(1turn); } }
 
 /* ---------- player ---------- */
-.tj-player { display: grid; gap: 6px; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+.tj-player { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
 .tj-player__top { display: flex; align-items: center; gap: 14px; min-height: 30px; }
 .tj-date { display: flex; align-items: baseline; gap: 8px; flex: none; }
 .tj-date b { font-size: 18px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -241,7 +241,7 @@ html[data-night="1"] .tj { --tj-s0: #ffd9d9; --tj-s1: #c88080; --tj-s2: #e89a9a;
   .so .so-layers button { min-height: 44px; } .tj .tj-x { width: 44px; height: 44px; } .tj .tj-now::after { inset: -8px -2px; }
 }
 @media (max-width: 559px) {
-  .tj-btns button { flex: 1 1 0; max-width: 48px; } .tj-btns .tj-play { flex: none; max-width: none; }
+  .tj-btns button { flex: 1 1 0; min-width: 0; max-width: 48px; } .tj-btns .tj-play { flex: none; max-width: none; }
   .tj-player__row > .tj-speed, .tj-player__row > .tj-btn--film { flex: 1 1 0; min-width: 0; } .tj-btn--film { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tj-note.so-mapnote { font-size: 11.5px; max-width: 72%; }
 }
