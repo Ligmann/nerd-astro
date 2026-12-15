@@ -95,6 +95,6 @@ export class SkyMap extends Space<SkyState> {
   }
   private ruler() {
     const c = this.x, max = Math.min(150, this.w * 0.3) / this.cam.z, steps = [1 / 60, 2 / 60, 5 / 60, 10 / 60, 0.5, 1, 2, 5, 10, 20, 30, 45], d = [...steps].reverse().find((s) => s <= max) ?? 1 / 120, w = d * this.cam.z, x = 14, y = this.h - 12;
-    c.strokeStyle = this.ink.muted; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y - 4); c.stroke(); c.font = '500 11px Geist, system-ui, sans-serif'; c.textBaseline = 'bottom'; c.textAlign = 'left'; c.lineWidth = 3; c.strokeStyle = this.ink.bg; c.fillStyle = this.ink.muted; const s = d >= 0.99 ? `${Math.round(d)}°` : `${Math.round(d * 60 * 10) / 10}′`; c.strokeText(s, x, y - 5); c.fillText(s, x, y - 5);
+    c.strokeStyle = this.ink.muted; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y - 4); c.stroke(); c.font = '500 11px "Nerdlife Sans", system-ui, sans-serif'; c.textBaseline = 'bottom'; c.textAlign = 'left'; c.lineWidth = 3; c.strokeStyle = this.ink.bg; c.fillStyle = this.ink.muted; const s = d >= 0.99 ? `${Math.round(d)}°` : `${Math.round(d * 60 * 10) / 10}′`; c.strokeText(s, x, y - 5); c.fillText(s, x, y - 5);
   }
 }

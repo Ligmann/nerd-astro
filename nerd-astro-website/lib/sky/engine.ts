@@ -326,7 +326,7 @@ export class SkyEngine {
     if (L.small && this.small.length) {
       if (!(Math.abs(f.ms - this.smallNow.t) < 6e5)) this.smallNow = { t: f.ms, list: this.small.map((s) => { const p = smallPos(f, s); return { s, dir: p.dir, mag: p.mag }; }).sort((a, b) => a.mag - b.mag) };
       const now = this.smallNow.list.filter((x) => x.mag < this.lim).map((x) => (this.sel?.kind === 'small' && this.sel.s === x.s ? { ...x, dir: smallPos(f, x.s).dir } : x)); this.points(now.map((x) => ({ v: x.dir, m: x.mag, c: x.s.kind === 'com' ? 0.2 : 0.75 })), f.hor, [0, 0, 0]);
-      for (const x of now) { const p = this.hit(this.toH(x.dir), 5, { kind: 'small', s: x.s }, x.mag + 0.5); if (p) this.labels.push({ x: p[0], y: p[1], s: x.s.name, pr: 30 - x.mag, c: x.s.kind === 'com' ? '#8fe3d0' : '#c9b79a', f: '500 12px Geist, system-ui, sans-serif', dx: 8, dy: 4 }); }
+      for (const x of now) { const p = this.hit(this.toH(x.dir), 5, { kind: 'small', s: x.s }, x.mag + 0.5); if (p) this.labels.push({ x: p[0], y: p[1], s: x.s.name, pr: 30 - x.mag, c: x.s.kind === 'com' ? '#8fe3d0' : '#c9b79a', f: '500 12px "Nerdlife Sans", system-ui, sans-serif', dx: 8, dy: 4 }); }
     }
     if (L.planets) {
       const list = SOLAR.map((n) => this.solar.get(n)!).sort((a, b) => b.dist - a.dist);
@@ -342,12 +342,12 @@ export class SkyEngine {
         if (r > 1.6 || lum) this.disc({ dir: s.dir, rad: size }, { kind: s.name === 'Sun' ? 1 : s.name === 'Moon' ? 2 : 0, pic: PIC[s.name], tint: TINT[s.name], sun: s.sun, pole: s.pole, axis: s.axis, flat: s.name === 'Jupiter' ? 0.0649 : s.name === 'Saturn' ? 0.098 : 0, ring: s.name === 'Saturn', shade: s.name === 'Moon' ? this.earthShadow(s) : undefined, day: s.name === 'Sun' ? 0 : day * 0.9 });
         dots(true);
         const rr = Math.max(size * this.scale, 4); this.hits.push({ x: p[0], y: p[1], r: rr, t: target, w: -8 });
-        this.labels.push({ x: p[0], y: p[1], s: bodyName(s.name, this.lang), pr: 100, c: lum ? '#ffe9b8' : '#ffd79a', f: '600 13px Geist, system-ui, sans-serif', dx: rr * (s.name === 'Saturn' && r > 4 ? 1.9 : 1) + 6, dy: 4, must: true });
-        for (const m of show) if (!m.hidden || m.front) { const q = this.hit(this.toH(m.dir), Math.max(3, m.rad * this.scale), { kind: 'moon', name: m.name, planet: s.name }, m.m); if (q && r > 5) this.labels.push({ x: q[0], y: q[1], s: bodyName(m.name, this.lang), pr: 60 - m.m, c: '#cfd6de', f: '500 12px Geist, system-ui, sans-serif', dx: 7, dy: 4 }); }
+        this.labels.push({ x: p[0], y: p[1], s: bodyName(s.name, this.lang), pr: 100, c: lum ? '#ffe9b8' : '#ffd79a', f: '600 13px "Nerdlife Sans", system-ui, sans-serif', dx: rr * (s.name === 'Saturn' && r > 4 ? 1.9 : 1) + 6, dy: 4, must: true });
+        for (const m of show) if (!m.hidden || m.front) { const q = this.hit(this.toH(m.dir), Math.max(3, m.rad * this.scale), { kind: 'moon', name: m.name, planet: s.name }, m.m); if (q && r > 5) this.labels.push({ x: q[0], y: q[1], s: bodyName(m.name, this.lang), pr: 60 - m.m, c: '#cfd6de', f: '500 12px "Nerdlife Sans", system-ui, sans-serif', dx: 7, dy: 4 }); }
       }
     }
     gl.blendFunc(gl.ONE, gl.ONE); void cover;
-    if (L.sats && this.sats) { const d = this.sats.at(f).filter((s) => s.h[2] > 0); this.points(d.map((s) => ({ v: s.h, m: (s.main ? this.lim - 6 : this.lim - 2.2) + (s.lit ? 0 : 2), c: s.lit ? 0.5 : 1.6 })), [1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0], this.lim, false); for (const s of d) { const p = this.hit(s.h, 4, { kind: 'sat', id: s.id, name: s.name }, 4); if (p && (s.main || this.fov < 25)) this.labels.push({ x: p[0], y: p[1], s: s.name, pr: s.main ? 70 : 8, c: s.lit ? '#9fe6a8' : '#7f9a86', f: '500 12px Geist, system-ui, sans-serif', dx: 8, dy: 4 }); } }
+    if (L.sats && this.sats) { const d = this.sats.at(f).filter((s) => s.h[2] > 0); this.points(d.map((s) => ({ v: s.h, m: (s.main ? this.lim - 6 : this.lim - 2.2) + (s.lit ? 0 : 2), c: s.lit ? 0.5 : 1.6 })), [1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 0, 0], this.lim, false); for (const s of d) { const p = this.hit(s.h, 4, { kind: 'sat', id: s.id, name: s.name }, 4); if (p && (s.main || this.fov < 25)) this.labels.push({ x: p[0], y: p[1], s: s.name, pr: s.main ? 70 : 8, c: s.lit ? '#9fe6a8' : '#7f9a86', f: '500 12px "Nerdlife Sans", system-ui, sans-serif', dx: 8, dy: 4 }); } }
   }
   /** Shadow of the Earth in the plane of the Moon, in Moon radii (Danjon rule: the atmosphere makes the Earth 1/85 larger for the parallax). */
   private earthShadow(m: Solar): [number, number, number, number] {
@@ -373,7 +373,7 @@ export class SkyEngine {
   /* ---------- names, selection and frames: 2D canvas */
   private labels: Label[] = [];
   private overlay(day: number) {
-    const g = this.g, W = this.w, H = this.h, L = this.layers, f = this.f, out = this.labels, font = 'Geist, system-ui, sans-serif'; g.setTransform(this.px, 0, 0, this.px, 0, 0); g.clearRect(0, 0, W, H);
+    const g = this.g, W = this.w, H = this.h, L = this.layers, f = this.f, out = this.labels, font = '"Nerdlife Sans", system-ui, sans-serif'; g.setTransform(this.px, 0, 0, this.px, 0, 0); g.clearRect(0, 0, W, H);
     const inside = (p: [number, number, number] | null): p is [number, number, number] => !!p && p[0] > -10 && p[1] > -10 && p[0] < W + 10 && p[1] < H + 10, hid = (h: V) => L.land && h[2] < 0.6 && Math.asin(h[2]) / RAD < this.ground((360 - lonlat(h)[0]) % 360);
     const discs = this.hits.filter((x) => x.t.kind === 'solar' && x.r > 12), covered = (p: [number, number, number]) => discs.some((x) => Math.hypot(x.x - p[0], x.y - p[1]) < x.r);       // stars behind the Moon or a planet
     if (this.stars && L.stars) {

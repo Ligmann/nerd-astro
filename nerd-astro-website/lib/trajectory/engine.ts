@@ -184,7 +184,7 @@ export class Space<S extends SpaceState = SpaceState> {
 
   /* ---------- drawing ---------- */
   protected label(text: string, x: number, y: number, o: { color?: string; bold?: boolean; size?: number; gap?: number; must?: boolean; pill?: string } = {}) {
-    const c = this.x, size = o.size ?? 12; c.font = `${o.bold ? 600 : 500} ${size}px Geist, system-ui, sans-serif`;
+    const c = this.x, size = o.size ?? 12; c.font = `${o.bold ? 600 : 500} ${size}px "Nerdlife Sans", system-ui, sans-serif`;
     const w = c.measureText(text).width + (o.pill ? c.measureText(o.pill).width + 16 : 0), gap = o.gap ?? 8;
     const at = [[x + gap, y - size / 2], [x - gap - w, y - size / 2], [x - w / 2, y - gap - size], [x - w / 2, y + gap], [x + gap * 0.7, y - gap * 0.7 - size], [x + gap * 0.7, y + gap * 0.7], [x - gap * 0.7 - w, y - gap * 0.7 - size], [x - gap * 0.7 - w, y + gap * 0.7], [x - w / 2, y - gap - 2.1 * size], [x - w / 2, y + gap + 1.1 * size]];
     for (let i = 0; i < at.length; i++) {
@@ -255,7 +255,7 @@ export class Space<S extends SpaceState = SpaceState> {
   protected ring(r: number, label: string) {
     const c = this.x, o = this.screen(0, 0, 0), ox = o[0], oy = o[1], R0 = r * this.cam.z, sp = Math.sin(this.cam.pitch); if (R0 > 2e4) return;
     c.strokeStyle = this.ink.grid; c.lineWidth = 1; c.setLineDash([1, 5]); c.lineCap = 'round'; c.strokeStyle = this.ink.orbit; c.beginPath(); c.ellipse(ox, oy, R0, R0 * sp, 0, 0, 7); c.stroke(); c.setLineDash([]);
-    c.font = '500 11px Geist, system-ui, sans-serif'; const w = c.measureText(label).width;
+    c.font = '500 11px "Nerdlife Sans", system-ui, sans-serif'; const w = c.measureText(label).width;
     for (const a of [250, 290, 110, 70, 200, 340]) { const x = ox + R0 * Math.cos(a * R), y = oy + R0 * sp * Math.sin(a * R), b = { x: x - w / 2 - 3, y: y - 7, w: w + 6, h: 14 }; if (b.x < 4 || b.y < 4 || b.x + b.w > this.w - 4 || b.y + b.h > this.h - 4 || this.boxes.some((k) => b.x < k.x + k.w && b.x + b.w > k.x && b.y < k.y + k.h && b.y + b.h > k.y)) continue; this.boxes.push(b); c.fillStyle = this.ink.bg; c.fillRect(b.x, b.y, b.w, b.h); c.fillStyle = this.ink.muted; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText(label, x, y + 0.5); c.textAlign = 'left'; return; }
   }
   /** The whole orbit of a planet whose year is longer than the data: the ellipse around the Sun through three known places. */
@@ -272,6 +272,6 @@ export class Space<S extends SpaceState = SpaceState> {
   /** Length bar for the views in true scale. */
   protected bar(k: number) {
     const c = this.x, max = Math.min(150, this.w * 0.3) / this.cam.z * k, p = Math.pow(10, Math.floor(Math.log10(max))), km = [5, 2, 1].map((x) => x * p).find((x) => x <= max) ?? p, w = km / k * this.cam.z, x = 16, y = this.h - 18;
-    c.strokeStyle = this.ink.muted; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y - 4); c.stroke(); c.font = '500 11px Geist, system-ui, sans-serif'; c.textBaseline = 'bottom'; c.textAlign = 'left'; c.fillStyle = this.ink.muted; c.strokeStyle = this.ink.bg; c.lineWidth = 3; const s = `${km.toLocaleString(document.documentElement.lang || 'en')} km`; c.strokeText(s, x, y - 6); c.fillText(s, x, y - 6);
+    c.strokeStyle = this.ink.muted; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y - 4); c.stroke(); c.font = '500 11px "Nerdlife Sans", system-ui, sans-serif'; c.textBaseline = 'bottom'; c.textAlign = 'left'; c.fillStyle = this.ink.muted; c.strokeStyle = this.ink.bg; c.lineWidth = 3; const s = `${km.toLocaleString(document.documentElement.lang || 'en')} km`; c.strokeText(s, x, y - 6); c.fillText(s, x, y - 6);
   }
 }
