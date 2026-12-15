@@ -1,0 +1,70 @@
+# /opt/stacks/nerd-astro-cms/compose.yml
+name: nerd-astro-cms
+services:
+  cms:
+    image: vps-cms
+    pull_policy: never
+    container_name: nerd-astro-cms
+    restart: unless-stopped
+    user: "10001:33" # grupa 33 (www-data) jest wspolna z PHP, ktory zapisuje te same pliki
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777,noexec,nosuid,nodev"]
+    environment:
+      CMS_PATH: /sirilapp/nerd-astro-cms
+      CMS_ORIGIN: https://nerdlife.pl
+      CMS_PROXY: caddy # tylko od niego liczy sie X-Forwarded-For
+      CMS_SITE: https://nerdlife.pl/sirilapp/nerd-astro/pl/map/
+      # Drugi krok logowania. Wlacza go plik sekret/poczta, bez niego wystarcza haslo
+      CMS_MAIL_FILE: /run/cms/poczta
+      CMS_SMTP_HOST: ssl0.ovh.net:465 # nazwa sprawdzana w certyfikacie
+      CMS_SMTP_USER: noreply@jetautomate.com
+      CMS_SMTP_RELAY: poczta:4465
+    volumes:
+      - /srv/apps/nerd-astro-cms:/app:ro
+      - /srv/apps/nerd-astro-spots/data:/data/data
+      - /srv/apps/nerd-astro-spots/photos:/data/photos
+      # Katalog, nie plik: nowe haslo dziala od razu, bez restartu
+      - /opt/stacks/nerd-astro-cms/sekret:/run/cms:ro
+    networks: [web, poczta]
+    logging: { driver: journald }
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.5
+    pids_limit: 64
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/sirilapp/nerd-astro-cms/zdrowie', timeout=8)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+  # Jedyne wyjscie CMS: samo TCP do skrzynki OVH. Szyfrowanie konczy sie w CMS, wiec przekaznik nie widzi tresci ani hasla.
+  poczta:
+    image: vps-cms
+    pull_policy: never
+    container_name: nerd-astro-cms-poczta
+    restart: unless-stopped
+    command: [python, przekaznik.py, "ssl0.ovh.net:465"]
+    user: "10001:10001"
+    read_only: true
+    volumes:
+      - /srv/apps/nerd-astro-cms/przekaznik.py:/app/przekaznik.py:ro
+    networks: [poczta, wyjscie]
+    logging: { driver: journald }
+    mem_limit: 48m
+    memswap_limit: 48m
+    cpus: 0.2
+    pids_limit: 16
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+networks:
+  poczta: # tylko CMS i przekaznik, bez internetu
+    internal: true
+  wyjscie: {} # tylko przekaznik
+  web:
+    external: true
+    name: web_nerd-astro-cms

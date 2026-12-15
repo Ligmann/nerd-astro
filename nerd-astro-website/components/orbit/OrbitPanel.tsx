@@ -5,14 +5,16 @@ import { u, type Lang } from '@/lib/site';
 import type { OrbitText } from '@/lib/orbit/text';
 import { CATS, CAT_COLOR, epochMs, type Catalog } from '@/lib/orbit/catalog';
 import { RAD, RE, geodetic, orbitOffsets, stateAt, subsolar, sunDir, sunlit } from '@/lib/orbit/astro';
+import { GROUP_TEXT } from '@/lib/orbit/groups-text';
 import { ownerName } from '@/lib/orbit/owners';
 import type { Clock } from '@/lib/orbit/clock';
 import { ago } from './format';
 
-type Props = { t: OrbitText; lang: Lang; nf: Intl.NumberFormat; c: Catalog; index: number; rec: SatRec; clock: Clock; follow: boolean; onFollow: (v: boolean) => void; onClose: () => void };
+type Props = { t: OrbitText; lang: Lang; nf: Intl.NumberFormat; c: Catalog; index: number; rec: SatRec; clock: Clock; follow: boolean; onFollow: (v: boolean) => void; onClose: () => void;
+  /** objects joined with this one */ twins: number[]; onPick: (i: number) => void; onList?: () => void };
 
 /** Live data of the selected object. */
-export default function OrbitPanel({ t, lang, nf, c, index: i, rec, clock, follow, onFollow, onClose }: Props) {
+export default function OrbitPanel({ t, lang, nf, c, index: i, rec, clock, follow, onFollow, onClose, twins, onPick, onList }: Props) {
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const [copied, setCopied] = useState(false);
   useEffect(() => { const k = setInterval(() => { if (!document.hidden) bump(); }, 250); return () => clearInterval(k); }, []);
@@ -42,6 +44,7 @@ export default function OrbitPanel({ t, lang, nf, c, index: i, rec, clock, follo
         <button type="button" className="orb__x" aria-label={p.close} onClick={onClose}>×</button>
         <h2>{c.name[i]}</h2>
       </header>
+      {onList && <button type="button" className="orb__tolist" onClick={onList}>{GROUP_TEXT[lang].toList}</button>}
       <div className="orb__acts">
         <button type="button" aria-pressed={follow} onClick={() => onFollow(!follow)}>{p.follow}</button>
         <button type="button" onClick={share}>{copied ? p.copied : p.share}</button>
@@ -59,6 +62,12 @@ export default function OrbitPanel({ t, lang, nf, c, index: i, rec, clock, follo
       <p className="orb__key"><span><i className="is-past" />{p.past}</span><span><i className="is-next" />{p.future}</span>{st && <span className={sunlit(st.position, sunDir(now)) ? 'is-lit' : 'is-dark'}>{sunlit(st.position, sunDir(now)) ? p.sun : p.shadow}</span>}</p>
       {Math.abs(age) > 7 * 864e5 && <p className="orb__warn">{p.old}</p>}
       <dl className="orb__rows">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      {twins.length > 0 && (
+        <div className="orb__twins">
+          <b>{GROUP_TEXT[lang].together}</b>
+          <ul>{twins.map((k) => <li key={k}><button type="button" onClick={() => onPick(k)}>{c.name[k]}</button></li>)}</ul>
+        </div>
+      )}
     </aside>
   );
 }

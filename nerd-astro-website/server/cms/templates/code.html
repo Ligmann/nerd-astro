@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Kod{% endblock %}
+{% block main %}
+<section class="box">
+  <h1>Kod z maila</h1>
+  {% if sent %}<p>Kod wysłany o {{ sent }} na {{ address }}. Działa 10 minut.</p>{% endif %}
+  {% if note == 'pause' %}<p class="warn" role="alert">Nowy kod można wysłać najwyżej raz na minutę.</p>
+  {% elif note == 'limit' %}<p class="warn" role="alert">Wysłano już za dużo kodów. Następny będzie można wysłać za godzinę.</p>
+  {% elif note %}<p class="warn" role="alert">Nie udało się wysłać kodu: {{ note }}. Spróbuj ponownie za minutę albo użyj kodu awaryjnego z serwera.</p>
+  {% elif not sent %}<p class="warn" role="alert">Wyślij nowy kod.</p>{% endif %}
+  <form method="post" action="{{ url_for('code') }}">
+    <label for="kod">Kod, 6 cyfr</label>
+    <input id="kod" class="code" name="kod" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="8" required autofocus>
+    {% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+    <button class="btn main">Zaloguj</button>
+  </form>
+  <form method="post" action="{{ url_for('code') }}"><input type="hidden" name="nowy" value="1"><button class="btn">Wyślij nowy kod</button></form>
+  <p><a href="{{ url_for('login') }}">Wróć do hasła</a></p>
+</section>
+{% endblock %}

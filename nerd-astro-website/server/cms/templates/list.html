@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% from '_map.html' import sky with context %}
+{% block title %}{{ names[state] }}{% endblock %}
+{% block main %}
+{% include '_tabs.html' %}
+{% if one_step %}<p class="notice">Drugi krok logowania (kod z maila) jest wyłączony, bo poczta nie jest jeszcze ustawiona. Teraz wystarcza samo hasło.</p>{% endif %}
+{% if state == 'bin' and spots %}<p class="muted">Wpisy z kosza znikają na zawsze po {{ bin_days }} dniach.</p>{% endif %}
+<ul class="list">
+{% for s in spots %}
+  <li><a href="{{ url_for('show', spot_id=s.id) }}">
+    {% if s.thumb %}<img src="{{ url_for('photo', spot_id=s.id, size='miniatura') }}" alt="" loading="lazy" width="72" height="72">{% else %}<span class="noimg">{{ sky(s.id) }}<small>brak zdjęcia</small></span>{% endif %}
+    <span class="text"><b>{{ title(s) }}</b><span>{{ s.name }}{% if s.bortle %} · Bortle {{ s.bortle }}{% endif %}</span><small>{{ s.created|when }}</small></span>
+  </a></li>
+{% else %}
+  <li class="empty">{{ {'waiting': 'Nic nie czeka na zatwierdzenie.', 'published': 'Na mapie nie ma jeszcze żadnej miejscówki.', 'rejected': 'Nie ma odrzuconych wpisów.', 'bin': 'Kosz jest pusty.'}[state] }}</li>
+{% endfor %}
+</ul>
+{% endblock %}

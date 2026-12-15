@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% from '_map.html' import map, button, changes, sky with context %}
+{% block title %}{{ title(spot) }}{% endblock %}
+{% block head %}<script src="{{ url_for('static', filename='map.js') }}" defer></script>{% endblock %}
+{% block main %}
+{% include '_tabs.html' %}
+<h1>{{ title(spot) }}</h1>
+<div class="cols">
+  <div>
+    {% if spot.photo %}<a href="{{ url_for('photo', spot_id=spot.id, size='zdjecie') }}" target="_blank"><img class="photo" src="{{ url_for('photo', spot_id=spot.id, size='zdjecie') }}" alt="Zdjęcie od gościa"></a>{% else %}<div class="noimg big">{{ sky(spot.id) }}<small>brak zdjęcia</small></div>{% endif %}
+    {{ map(spot) }}
+  </div>
+  <div>
+    <dl>
+      <dt>Dodał(a)</dt><dd>{{ spot.name }}</dd>
+      <dt>Wysłano</dt><dd>{{ spot.created|when }}</dd>
+      <dt>Pozycja</dt><dd class="pos">{{ spot.lat }}, {{ spot.lng }}</dd>
+      <dt>Niebo</dt><dd>{% if spot.bortle %}Bortle {{ spot.bortle }}{% else %}nie podano{% endif %}{% if spot.sqm %} · SQM {{ spot.sqm }}{% endif %}</dd>
+      {% if spot.target %}<dt>Na zdjęciu</dt><dd>{{ spot.target }}</dd>{% endif %}
+      {% if spot.note %}<dt>Notatka</dt><dd>{{ spot.note }}</dd>{% endif %}
+    </dl>
+    {% if state == 'waiting' %}<p class="muted">Po zatwierdzeniu dokładny punkt będzie publiczny. Sprawdź, czy to nie czyjś dom albo prywatny teren.</p>{% endif %}
+    <div class="actions">
+      {% if state in ('waiting', 'rejected') %}{{ button(spot, 'zatwierdz', 'Zatwierdź', 'main') }}{% endif %}
+      {% if state == 'waiting' %}{{ button(spot, 'odrzuc', 'Odrzuć') }}{% endif %}
+      {% if state == 'published' %}{{ button(spot, 'wycofaj', 'Wycofaj z mapy') }}{% endif %}
+      {% if state in ('rejected', 'bin') %}{{ button(spot, 'do-czekajacych', 'Przywróć do czekających') }}{% endif %}
+      <a class="btn" href="{{ url_for('edit', spot_id=spot.id) }}">Edytuj</a>
+      {% if state == 'bin' %}<a class="btn danger" href="{{ url_for('confirm', spot_id=spot.id, action='usun-na-zawsze') }}">Usuń na zawsze</a>
+      {% else %}<a class="btn danger" href="{{ url_for('confirm', spot_id=spot.id, action='usun') }}">Usuń</a>{% endif %}
+    </div>
+  </div>
+</div>
+{% if rows %}
+<h2>Historia wpisu</h2>
+<ul class="history">{% for h in rows %}<li><b>{{ actions.get(h.action, h.action) }}</b> <small>{{ h.when|when }}</small>{{ changes(h) }}</li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

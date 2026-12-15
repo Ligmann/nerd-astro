@@ -855,13 +855,12 @@ p { margin: 0; }
 .spots__photo small { display: block; font-size: 12.5px; color: var(--muted); }
 .spots__hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .spots__pub { font-size: 12.5px; }
+.spots__home { padding: 10px 12px; border-radius: 6px; border: 1px solid var(--line); font-size: 13.5px; line-height: 1.5; }
 .spots__list h2 { font-family: var(--body); font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
 .spots__list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .spots__list button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; border-radius: 6px; background: none; cursor: pointer; text-align: left; transition: background .15s; }
 .spots__list button:hover { background: rgba(255, 255, 255, .06); }
-.spots__list img, .spots__dot { flex: none; width: 44px; height: 44px; border-radius: 5px; object-fit: cover; }
-.spots__dot { display: grid; place-items: center; background: rgba(255, 255, 255, .05); }
-.spots__dot::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.spots__list img { flex: none; width: 44px; height: 44px; border-radius: 5px; object-fit: cover; }
 .spots__list b { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
 .spots__list small { display: block; font-size: 12.5px; color: var(--muted); }
 /* markers */
@@ -1228,7 +1227,7 @@ html[data-night] .redlight { opacity: 1; }
 .spots__list { display: grid; gap: 12px; }
 .spots__list button { border-radius: 6px; padding: 8px; }
 .spots__list button:hover { background: rgba(255, 91, 58, .08); }
-.spots__list img, .spots__dot { border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+.spots__list img { border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
 
 /* markers */
 .spot-pin { position: relative; width: 26px; height: 26px; display: grid; place-items: center; transition: transform .2s; }
@@ -1240,6 +1239,8 @@ html[data-night] .redlight { opacity: 1; }
 .spot-pin--photo::before { inset: -4px; border-width: 1.5px; opacity: 1; box-shadow: 0 0 18px -2px var(--c); }
 .spot-pin--photo i { position: absolute; z-index: 2; right: -3px; bottom: -3px; width: 12px; height: 12px; border: 2px solid #08080b; }
 .spot-pin--photo img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+/* stronger than Leaflet's "width: auto" for images, which drew the whole photo over the map */
+.leaflet-container .leaflet-marker-pane .spot-pin--photo img { width: 100%; height: 100%; }
 .leaflet-marker-icon:hover .spot-pin { transform: scale(1.15); }
 .pick-pin { width: 64px; height: 64px; filter: drop-shadow(0 0 8px rgba(255, 91, 58, .6)); cursor: grab; }
 .pick-pin svg { width: 100%; height: 100%; fill: none; stroke: var(--acc); stroke-width: 1.6; overflow: visible; }
@@ -1257,8 +1258,14 @@ html[data-night] .redlight { opacity: 1; }
 .sp__img { margin: 0 -16px 10px; border-radius: 0; }
 .sp__img img { display: block; max-height: 180px; transition: transform .6s; }
 .sp__img:hover img { transform: scale(1.04); }
+.sp__img--none { position: relative; }
+.sp__img--none img { height: 110px; }
+.sp__img--none:hover img { transform: none; }
+.sp__img--none span { position: absolute; right: 10px; bottom: 8px; padding: 1px 8px; border-radius: 99px; background: rgba(5, 8, 20, .75); color: #e9edff; font-size: 11.5px; }
 .sp__place { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
 .sp__pos { font: 11px var(--mono); color: var(--muted); }
+.sp__pos, .spots__coords b { user-select: all; }
+.spots__coords b { font-weight: 500; color: var(--text); }
 .sp__sky { margin-top: 4px; font-size: 13px; }
 .sp__note { padding-top: 8px; margin-top: 4px; border-top: 1px solid var(--line); font-size: 13.5px; color: #d6d0c3; }
 .spot-popup a.leaflet-popup-close-button { z-index: 2; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(8, 8, 11, .7); color: var(--text); font: 16px/22px var(--body); }

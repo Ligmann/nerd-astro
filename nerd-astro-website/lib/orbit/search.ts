@@ -1,5 +1,5 @@
 // Search by name, catalogue number and international designator; ignores case, hyphens and spaces, forgives small typos.
-import { CATS, type Catalog } from './catalog';
+import type { Catalog } from './catalog';
 
 /** Names people use -> catalogue number (the catalogue itself says "HST" or "CSS (TIANHE)"). */
 const ALIAS: Record<string, number> = {
@@ -9,9 +9,9 @@ const ALIAS: Record<string, number> = {
   chandra: 25867, fermi: 33053, xmmnewton: 25989, nustar: 38358, swift: 28485, tess: 43435,
 };
 /** Everyday names -> names in the catalogue. */
-const SAME: Record<string, string> = { gps: 'navstar', kosmos: 'cosmos' };
+export const SAME: Record<string, string> = { gps: 'navstar', kosmos: 'cosmos' };
 const translate = (q: string) => q.replace(/[a-z]+/gi, (w) => SAME[w.toLowerCase()] ?? w);
-const norm = (s: string) => s.toLowerCase().replace(/ł/g, 'l').replace(/ß/g, 'ss').normalize('NFKD').replace(/[^a-z0-9]/g, '');
+export const norm = (s: string) => s.toLowerCase().replace(/ł/g, 'l').replace(/ß/g, 'ss').normalize('NFKD').replace(/[^a-z0-9]/g, '');
 const words = (s: string) => s.toLowerCase().replace(/ł/g, 'l').normalize('NFKD').replace(/[̀-ͯ]/g, '').match(/[a-z]+|\d+/g) ?? [];
 
 export type SearchIndex = { c: Catalog; names: string[]; intl: string[]; vocab: string[]; byId: Map<number, number> };
@@ -100,15 +100,10 @@ export function search(ix: SearchIndex, query: string, limit = 30): Found {
   return { items: hits.slice(0, limit).map((h) => h[1]), total: hits.length, corrected: hits.length ? corrected : '' };
 }
 
-/** Well-known debris clouds: name prefixes as used in the catalogue. */
+/** Well-known debris clouds: the name of the parent object as used in the catalogue (the group 'source' of debris). */
 export const CLOUDS = [
   { key: 'fengyun', test: 'FENGYUN 1C', year: 2007 },
   { key: 'cosmos2251', test: 'COSMOS 2251', year: 2009 },
   { key: 'iridium33', test: 'IRIDIUM 33', year: 2009 },
   { key: 'cosmos1408', test: 'COSMOS 1408', year: 2021 },
 ] as const;
-export function cloudMask(c: Catalog, key: string): Uint8Array {
-  const cl = CLOUDS.find((x) => x.key === key), deb = CATS.indexOf('debris'), m = new Uint8Array(c.n);
-  if (cl) for (let i = 0; i < c.n; i++) if (c.cat[i] === deb && c.name[i].startsWith(cl.test)) m[i] = 1;
-  return m;
-}

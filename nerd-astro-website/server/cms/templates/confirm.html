@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% from '_map.html' import button with context %}
+{% block title %}Usuwanie{% endblock %}
+{% block main %}
+<section class="box">
+  {% if action == 'usun' %}
+  <h1>Usunąć ten wpis?</h1>
+  <p><b>{{ title(spot) }}</b>, {{ spot.name }}</p>
+  <p>{% if state == 'published' %}Zniknie z mapy razem ze zdjęciem. {% endif %}Trafi do kosza, skąd przez {{ bin_days }} dni można go przywrócić.</p>
+  <div class="actions">{{ button(spot, 'usun', 'Przenieś do kosza', 'danger') }}<a class="btn" href="{{ url_for('show', spot_id=spot.id) }}">Anuluj</a></div>
+  {% else %}
+  <h1>Usunąć na zawsze?</h1>
+  <p><b>{{ title(spot) }}</b>, {{ spot.name }}</p>
+  <p>Wpis i zdjęcie znikną. Tego nie da się cofnąć.</p>
+  <div class="actions">{{ button(spot, 'usun-na-zawsze', 'Usuń na zawsze', 'danger') }}<a class="btn" href="{{ url_for('show', spot_id=spot.id) }}">Anuluj</a></div>
+  {% endif %}
+</section>
+{% endblock %}

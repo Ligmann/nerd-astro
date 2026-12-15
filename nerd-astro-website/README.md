@@ -61,6 +61,21 @@ Run it about once a month and after every manoeuvre or launch worth showing: the
 Missions, dates, results and states are kept by hand in `data/trajectory/catalog.mjs` (texts in `about.ts`); paths are listed in
 `scripts/trajectories/missions.mjs`. After checking the states of the missions, change `CHECKED` in `lib/trajectory/text.ts`.
 
+## SkyNightStar (`/<lang>/sky/`, `tonight/`, `calendar/`)
+Planetarium, plan of the night and calendar of events. Analysis and decisions: `docs/skynightstar-analysis.md` (Polish).
+Code: `components/sky/`, `lib/sky/` (texts in `lib/sky/text.ts`), styles in `app/[lang]/sky/sky.css`.
+- **Map**: `lib/sky/engine.ts` is a WebGL 2 engine without React and without three.js; `shaders.ts` holds its programs. `#debug` in the address puts it on `window.sky`.
+- **Calculations**: `ephem.ts` (astronomy-engine, two-body orbits for comets and asteroids, fitted ellipses for moons), `plan.ts` (nights, rise and set, events, best objects; runs in `sky.worker.ts`).
+- **Private data**: place, lists and equipment are only in localStorage (`na-sky`). Shared links hold the object, time and field after `#`, never the place.
+- **Outside requests**: none by default. Two buttons say what they send before use: the light pollution atlas (one map tile) and the cloud forecast (Open-Meteo, coordinates rounded to 0.1 degree).
+- **Data** in `public/sky/` (names carry a version: a changed file needs a new number, the old one is cached for a year). Made by `scripts/sky/make-sky-data.mjs`, `make-sky-places.mjs`, `make-sky-media.mjs`, `fit-moons.mjs`.
+  Orbital elements of comets and asteroids (`small-v1.bin`) should be refreshed about twice a year, the meteor shower table (`lib/sky/meteors.ts`) once a year.
+- **Sources and licences**: list `SOURCES` in `lib/sky/text.ts`, shown on the page. HYG/AT-HYG and OpenNGC are CC BY-SA 4.0, so the files made from them are too.
+- **Offline**: `public/sky-sw.js`, scope `/<lang>/sky/` only. Change the cache name `C` when its rules change.
+
+## Main menu
+The "Space" group is one list in `lib/space-menu.ts`. A page that is not published yet has `ready: false`; change it when the page is merged.
+
 ## Live orbit (`/<lang>/orbit/`)
 3D globe (three.js) with about 31,000 tracked objects. Positions are computed in the browser with SGP4 (satellite.js) in a Web Worker.
 Code: `components/orbit/`, `lib/orbit/` (texts in `lib/orbit/text.ts`), styles in `app/[lang]/orbit/orbit.css`.
@@ -75,6 +90,12 @@ Serve the directory with `Cache-Control: no-cache` (the page revalidates with ET
 
 Build variable: `NEXT_PUBLIC_ORBIT_DATA=/path/on/the/site/catalog.json.gz`. Without it, or when the file cannot be read, the page uses the dated copy
 `public/orbit/catalog-snapshot.json.gz`. Refresh that copy by replacing it with a newer `catalog.json.gz`.
+
+Categories: the file brings a category per object, `refine` in `lib/orbit/groups.ts` corrects it in the browser (docked modules, spare navigation satellites, telescopes,
+missing members of Earth series) and the same file divides every category into groups by name, owner, orbit, launch date and radar size. Texts: `lib/orbit/groups-text.ts`.
+Objects with exactly the same elements fly joined together and are one dot. `status` (CelesTrak's operational status) and `missing` (catalogued objects that are not in the file)
+are optional fields: without them the page hides the group "status" and uses the numbers of December 2026.
+Addresses: `?sat=25544` one object, `?cat=rocket&f=family:proton,decade:1980` one category with filters.
 
 ### Station and telescopes (`/<lang>/orbit/telescopes/`)
 A page without three.js. `?obj=hubble` opens one object (keys in `lib/orbit/telescopes.ts`). Code: `components/orbit/telescopes/`, interface texts in `lib/orbit/telescopes-text.ts`.
@@ -92,3 +113,33 @@ The tabs above both pages are in `lib/orbit/views.ts`. The "Solar System" tab is
 Sources: CelesTrak (elements, satellite catalogue); NASA Blue Marble and Black Marble through NASA GIBS (public domain, credit NASA); star positions from the
 Bright Star Catalogue, 5th edition, precessed to 2026.95 (`stars-v1.bin`: right ascension, declination, magnitude, B-V as 16-bit numbers). When a picture changes, change the
 version in its file name: pictures are cached for a year.
+
+## Moon (`/<lang>/moon/`)
+
+The Moon now with a globe and guided walks, plus pages for events: `events/` (calendar), `supermoon/`, `eclipses/`, `full-moons/`, `observing/`. Code lives in `app/[lang]/moon`, `components/moon`, `lib/moon`; files in `public/moon`.
+
+- All positions come from `astronomy-engine` in the visitor's browser (`lib/moon/astro.ts`). The place stays in `localStorage` (`na-moon-place`). No request leaves the site.
+- `public/moon` files are cached for good, so a changed file needs a new `-vN` name and the same name in the code.
+- The scripts in `scripts/moon` make those files from public data: `make_globe.py` (LROC colour map, LOLA relief), `make_patches.py` (fine relief for the walks), `make_names.py` (IAU/USGS gazetteer), `make_cities.py` (Natural Earth), `make_full.py` (disc for the size comparison). `check.mjs` compares the computed values with JPL Horizons, USNO and NASA.
+- New stops and routes: `lib/moon/places.ts`. Landing sites: `lib/moon/sites.ts`. Every fact there needs a source.
+
+## Planets, small bodies, meteors (`/<lang>/solar-system/`)
+Three pages on the drawing engine of the trajectories (`lib/trajectory/engine.ts`): planets with their events, asteroids and comets
+(`small-bodies/`), meteors with fireballs and meteorites (`meteors/`). Code in `components/solar/` and `lib/solar/`, texts in
+`planets-text.ts`, `small-text.ts`, `meteors-text.ts` and `impacts.ts`. Planets, the Moon and the moons of Jupiter are calculated in the
+browser by `astronomy-engine` (MIT).
+
+Files in `public/data/`, loaded only by the page and the tab that needs them:
+- `planets/events.bin.gz`: `node scripts/make-planet-events.mjs` (no network, 1700 to 2200; needed again only when the rules change);
+- `planets/moons.json`: `node scripts/make-moons.mjs` (orbits fitted to Horizons, 1950 to 2050);
+- `smallbodies/`: `npm run smallbodies` (`scripts/fetch-smallbodies.mjs`, NASA/JPL SBDB, CNEOS, Horizons; one request at a time, answers
+  kept in `.cache/smallbodies/`, can be stopped and continued). The list of bodies is `data/smallbodies/catalog.mjs`. Run it a few times
+  a year, and when a comet or an asteroid is added. After a change of the files raise `V` in `lib/solar/small.ts`;
+- `smallbodies/meteorites.json`: `node scripts/make-meteorites.mjs`.
+
+Daily news (passes, risk list, new comets, fireballs): `node scripts/fetch-smallbodies-live.mjs <dir>` writes `smallbodies.json.gz`
+(45 KB, about 20 requests). The browser looks for it next to the file named in `NEXT_PUBLIC_ORBIT_DATA`; without it the page shows the
+copy `public/data/smallbodies/live.json.gz`. The script shares nothing with `fetch-orbit-data.mjs`.
+
+`scripts/check-solar-system.mts` compares positions, passes and event times with Horizons (the command is in the file).
+Meteor showers (`lib/solar/showers.ts`) follow the yearly calendar of the IMO: check the list once a year.
