@@ -3,6 +3,7 @@ import { dict } from '@/lib/i18n';
 import { PLUGINS } from '@/lib/plugins';
 import { AUTHOR, REPO, type Lang } from '@/lib/site';
 import Logo from './Logo';
+import { PWA_T } from '@/lib/pwa';
 
 export default function Footer({ lang }: { lang: Lang }) {
   const t = dict(lang).footer;
@@ -22,6 +23,7 @@ export default function Footer({ lang }: { lang: Lang }) {
           <li><a href={REPO} target="_blank" rel="noopener">{t.source}</a></li>
           <li><a href={`${REPO}/issues`} target="_blank" rel="noopener">{t.issues}</a></li>
           <li><a href={`${REPO}/blob/main/LICENSE`} target="_blank" rel="noopener">{t.license}</a></li>
+          <li><Link href={`/${lang}/notifications/`}>{PWA_T[lang].push.title}</Link></li>
         </ul>
       </div>
       <p className="footer__mark" aria-hidden="true">nerd·astro</p>
