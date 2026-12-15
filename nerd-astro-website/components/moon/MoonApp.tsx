@@ -552,5 +552,5 @@ function Stick({ move, label }: { move: (x: number, y: number) => void; label: s
   const el = useRef<HTMLDivElement>(null), [p, setP] = useState([0, 0]);
   const at = (e: React.PointerEvent) => { const r = el.current!.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = 1 - (e.clientY - r.top) / r.height * 2, l = Math.max(1, Math.hypot(x, y)); setP([x / l, y / l]); move(x / l, y / l); };
   const end = () => { setP([0, 0]); move(0, 0); };
-  return <div className="mn-stick" ref={el} aria-hidden="true" title={label} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); at(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) at(e); }} onPointerUp={end} onPointerCancel={end}><i style={{ '--x': p[0], '--y': -p[1] } as CSSProperties} /></div>;
+  return <div className="mn-stick" ref={el} aria-hidden="true" title={label} onPointerDown={(e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Safari can refuse */ } at(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) at(e); }} onPointerUp={end} onPointerCancel={end}><i style={{ '--x': p[0], '--y': -p[1] } as CSSProperties} /></div>;
 }

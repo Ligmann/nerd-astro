@@ -354,7 +354,7 @@ export class MoonScene {
     let moved = 0, pinch = 0, mid = { x: 0, y: 0 }, ang = 0, vel = { x: 0, y: 0, t: 0 }, right = false;
     const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, a: Math.atan2(b.y - a.y, b.x - a.x) / RAD }; };
     on('pointerdown', (e) => {
-      c.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); this.spin = null; vel = { x: 0, y: 0, t: e.timeStamp };
+      try { c.setPointerCapture(e.pointerId); } catch { /* Safari can refuse (NotFoundError): go on without capture */ } pts.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); this.spin = null; vel = { x: 0, y: 0, t: e.timeStamp };
       if (pts.size === 1) { moved = 0; right = e.button === 2 || e.ctrlKey || e.shiftKey; } else { moved = 99; const t = two(); pinch = t.d; mid = t; ang = t.a; }
     });
     on('pointermove', (e) => {

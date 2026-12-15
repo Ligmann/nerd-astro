@@ -96,7 +96,7 @@ export class GlobeView {
     const c = this.c, pts = new Map<number, { x: number; y: number }>(); let lastT = 0;
     const on = <K extends keyof HTMLElementEventMap>(t: K, f: (e: HTMLElementEventMap[K]) => void, opt?: AddEventListenerOptions) => { c.addEventListener(t, f, opt); this.off.push(() => c.removeEventListener(t, f, opt)); };
     const k = () => 2.6 / Math.max(240, Math.min(c.clientWidth, c.clientHeight)) * Math.min(1, this.dist / 4);
-    on('pointerdown', (e) => { c.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.vel = { yaw: 0, pitch: 0 }; lastT = performance.now(); });
+    on('pointerdown', (e) => { try { c.setPointerCapture(e.pointerId); } catch { /* Safari can refuse (NotFoundError): go on without capture */ } pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.vel = { yaw: 0, pitch: 0 }; lastT = performance.now(); });
     on('pointermove', (e) => {
       const p = pts.get(e.pointerId); if (!p) return; const n = { x: e.clientX, y: e.clientY };
       if (pts.size === 1) { const dy = -(n.x - p.x) * k(), dp = (n.y - p.y) * k(), now = performance.now(), dt = Math.max(8, now - lastT); lastT = now; this.turn(dy, dp); this.vel = { yaw: dy / dt * 16, pitch: dp / dt * 16 }; }

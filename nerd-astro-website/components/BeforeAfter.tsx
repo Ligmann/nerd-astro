@@ -30,7 +30,7 @@ export default function BeforeAfter({ before, after, labels, alt }: {
   };
   return (
     <div className="ba" ref={box}
-         onPointerDown={(e) => { touched.current = true; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); move(e.clientX); }}
+         onPointerDown={(e) => { touched.current = true; try { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); } catch { /* Safari can refuse */ } move(e.clientX); }}
          onPointerMove={(e) => { if (e.buttons) move(e.clientX); }}>
       <img src={after} alt={alt} draggable={false} loading="lazy" />
       <div className="ba__before" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>

@@ -42,7 +42,7 @@ export default function NavigatorDemo({ src, label }: { src: string; label: stri
                     backgroundPosition: `${zoom === 1 ? 50 : ((c.x - vw / 2) / (1 - vw)) * 100}% ${zoom === 1 ? 50 : ((c.y - vh / 2) / (1 - vh)) * 100}%` }} />
       <div className="navdemo__panel">
         <div className="navdemo__thumb" ref={thumb} style={{ backgroundImage: `url(${src})` }}
-             onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); at(e.clientX, e.clientY); }}
+             onPointerDown={(e) => { try { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); } catch { /* Safari can refuse */ } at(e.clientX, e.clientY); }}
              onPointerMove={(e) => { if (e.buttons) at(e.clientX, e.clientY); }}
              onWheel={(e) => setZ(zoom * (e.deltaY < 0 ? 1.25 : 0.8))}>
           <div className="navdemo__rect" style={{ left: `${(c.x - vw / 2) * 100}%`, top: `${(c.y - vh / 2) * 100}%`,

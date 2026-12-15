@@ -138,7 +138,7 @@ export class Space<S extends SpaceState = SpaceState> {
     const c = this.c, pts = new Map<number, { x: number; y: number }>(); let moved = 0, start = 0, right = false;
     const on = <K extends keyof HTMLElementEventMap>(k: K, f: (e: HTMLElementEventMap[K]) => void, o?: AddEventListenerOptions) => { c.addEventListener(k, f, o); this.off.push(() => c.removeEventListener(k, f, o)); };
     const at = (e: MouseEvent) => { const b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-    on('pointerdown', (e) => { c.setPointerCapture(e.pointerId); pts.set(e.pointerId, at(e)); if (pts.size === 1) { moved = 0; start = performance.now(); right = e.button === 2 || e.shiftKey; } });
+    on('pointerdown', (e) => { try { c.setPointerCapture(e.pointerId); } catch { /* Safari can refuse (NotFoundError): go on without capture */ } pts.set(e.pointerId, at(e)); if (pts.size === 1) { moved = 0; start = performance.now(); right = e.button === 2 || e.shiftKey; } });
     on('pointermove', (e) => {
       const p = pts.get(e.pointerId), n = at(e);
       if (!p) { if (e.pointerType === 'mouse') this.hover(n.x, n.y); return; }

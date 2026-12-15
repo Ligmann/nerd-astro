@@ -105,7 +105,7 @@ export class BodyScene {
     const c = this.o.canvas, on = <K extends keyof HTMLElementEventMap>(n: K, f: (e: HTMLElementEventMap[K]) => void, opt?: AddEventListenerOptions) => { c.addEventListener(n, f as EventListener, opt); this.off.push(() => c.removeEventListener(n, f as EventListener)); };
     const pts = new Map<number, { x: number; y: number }>(); let moved = 0, pinch = 0;
     const two = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    on('pointerdown', (e) => { c.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); if (pts.size === 1) moved = 0; else { moved = 99; pinch = two(); } });
+    on('pointerdown', (e) => { try { c.setPointerCapture(e.pointerId); } catch { /* Safari can refuse (NotFoundError): go on without capture */ } pts.set(e.pointerId, { x: e.offsetX, y: e.offsetY }); if (pts.size === 1) moved = 0; else { moved = 99; pinch = two(); } });
     on('pointermove', (e) => {
       const p = pts.get(e.pointerId); if (!p) return;
       const dx = e.offsetX - p.x, dy = e.offsetY - p.y; p.x = e.offsetX; p.y = e.offsetY; moved += Math.hypot(dx, dy);
