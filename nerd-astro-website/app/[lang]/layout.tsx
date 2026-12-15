@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import '../globals.css';
+import '../nerdlife.css';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
 import Fx from '@/components/Fx';
