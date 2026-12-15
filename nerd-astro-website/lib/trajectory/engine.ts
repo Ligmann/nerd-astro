@@ -24,6 +24,7 @@
 // class, its state comes in as props. The tabs between the views are components/orbit/OrbitTabs.tsx.
 import { AU, onOrbit, type Elements, type Vec } from './path.mjs';
 import { PLANETS, RADIUS, bodyAt, tdb, yearOf, type Sky } from './sky';
+import { BELT, GAPS, KUIPER, beltDust, deep, drawBody, flat, type Dust } from './look';
 
 export interface Pick { kind: string; id: string }
 export interface SpaceState {
@@ -37,9 +38,9 @@ export interface Box { x: number; y: number; w: number; h: number }
 export type Add = (u: Vec, margin?: number) => void;
 
 export const GAMMA = 0.32;
-const R = Math.PI / 180, SIZE: Record<string, number> = { sun: 9, mercury: 3.4, venus: 4.8, earth: 5.2, mars: 4.2, jupiter: 9, saturn: 7.4, uranus: 6, neptune: 6, pluto: 2.6, moon: 4 };
+const R = Math.PI / 180, SIZE: Record<string, number> = { sun: 9, mercury: 3.6, venus: 5, earth: 5.4, mars: 4.4, jupiter: 10, saturn: 8.2, uranus: 6.6, neptune: 6.4, pluto: 2.6, moon: 4 };
 const RINGS = [0.5, 1, 2, 5, 10, 20, 50, 100, 200];
-const INK = ['bg', 'grid', 'ink', 'muted', 'orbit', 'craft', 's0', 's1', 's2', 's3', 's4', 's5', 'sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'moon', 'small', 'star'] as const;
+const INK = ['belt', 'kuiper', 'bg', 'grid', 'ink', 'muted', 'orbit', 'craft', 's0', 's1', 's2', 's3', 's4', 's5', 'sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'moon', 'small', 'star'] as const;
 
 export class Space<S extends SpaceState = SpaceState> {
   s: S;
@@ -199,11 +200,8 @@ export class Space<S extends SpaceState = SpaceState> {
     }
     if (o.must) { this.boxes.push({ x: x + gap, y: y - size / 2, w, h: size }); c.textBaseline = 'top'; c.strokeStyle = this.ink.bg; c.lineWidth = 3.5; c.strokeText(text, Math.min(x + gap, this.w - w - 4), y - size / 2); c.fillStyle = o.color ?? this.ink.ink; c.fillText(text, Math.min(x + gap, this.w - w - 4), y - size / 2); }
   }
-  protected ball(k: string, x: number, y: number, r: number, sun?: [number, number]) {
-    const c = this.x; c.fillStyle = this.ink[k] ?? this.ink.small; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-    if (k === 'saturn') { c.strokeStyle = this.ink.saturn; c.lineWidth = Math.max(1.2, r * 0.28); c.beginPath(); c.ellipse(x, y, r * 1.95, r * Math.max(0.25, 0.75 * Math.sin(this.cam.pitch)), -0.15, 0, 7); c.stroke(); }
-    if (sun && r > 2) { const a = Math.atan2(sun[1], sun[0]); c.fillStyle = 'rgba(0,0,0,.34)'; c.beginPath(); c.arc(x, y, r, a + Math.PI / 2, a - Math.PI / 2); c.fill(); }
-  }
+  /** A body as a shaded ball: sun = direction to the Sun, [x, y] in the picture or [x, y, z] with z towards the viewer (look.ts). */
+  protected ball(k: string, x: number, y: number, r: number, sun?: readonly number[], o?: { rings?: boolean; pole?: Vec | null }) { drawBody(this.x, this.ink, k, x, y, r, this.cam, sun, o); }
   protected draw() {
     const c = this.x, ink = this.ink;
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.fillStyle = ink.bg; c.fillRect(0, 0, this.w, this.h); this.hits = []; this.boxes = this.taken.slice();
@@ -227,6 +225,7 @@ export class Space<S extends SpaceState = SpaceState> {
       for (let i = 0; i < o.p.length; i += 3) { if (started && o.p[i] === lx && o.p[i + 1] === ly && o.p[i + 2] === lz) continue; lx = o.p[i]; ly = o.p[i + 1]; lz = o.p[i + 2]; this.unit([lx, ly, lz], 0, u); const q = this.screen(u[0], u[1], u[2]); if (started) c.lineTo(q[0], q[1]); else { c.moveTo(q[0], q[1]); started = true; } }
       c.stroke();
     }
+    this.belts();
     // the Sun
     const glow = c.createRadialGradient(sx, sy, 2, sx, sy, 34); glow.addColorStop(0, ink.sun); glow.addColorStop(0.3, `${ink.sun}55`); glow.addColorStop(1, `${ink.sun}00`); c.fillStyle = glow; c.beginPath(); c.arc(sx, sy, 34, 0, 7); c.fill();
     const rs = this.s.squeezed ? SIZE.sun : Math.max(SIZE.sun, RADIUS.sun / AU * z); this.ball('sun', sx, sy, rs); this.boxes.push({ x: sx - 10, y: sy - 10, w: 20, h: 20 }); this.hits.push({ x: sx, y: sy, r: rs, pick: { kind: 'body', id: 'sun' } });
@@ -245,13 +244,40 @@ export class Space<S extends SpaceState = SpaceState> {
   }
   /** The planets, and small bodies of the sky by their keys. name is called for each when all have their place; without it, write the names from the returned list. */
   protected planets(name?: (b: { k: string; x: number; y: number; r: number }) => void, also: Iterable<string> = []) {
-    const w = this.sky, min = tdb(this.s.t), u: Vec = [0, 0, 0], z = this.cam.z, o = this.screen(0, 0, 0), sx = o[0], sy = o[1];
+    const w = this.sky, min = tdb(this.s.t), u: Vec = [0, 0, 0], z = this.cam.z;
     const bodies: { k: string; x: number; y: number; r: number }[] = [];
-    for (const k of [...PLANETS, ...also]) { this.unit(bodyAt(w, k, min, 'sun'), min, u); const q = this.screen(u[0], u[1], u[2]), x = q[0], y = q[1]; if (x < -40 || y < -40 || x > this.w + 40 || y > this.h + 40) continue; const r = w.small[k] ? 2.6 : Math.max(SIZE[k] * (this.w < 560 ? 0.85 : 1), this.s.squeezed ? 0 : RADIUS[k] / AU * z); this.ball(k, x, y, r, w.small[k] ? undefined : [sx - x, sy - y]); bodies.push({ k, x, y, r }); this.boxes.push({ x: x - r, y: y - r, w: 2 * r, h: 2 * r }); this.hits.push({ x, y, r, pick: { kind: 'body', id: k } }); }
+    for (const k of [...PLANETS, ...also]) { this.unit(bodyAt(w, k, min, 'sun'), min, u); const q = this.screen(u[0], u[1], u[2]), x = q[0], y = q[1]; if (x < -40 || y < -40 || x > this.w + 40 || y > this.h + 40) continue; const r = w.small[k] ? 2.6 : Math.max(SIZE[k] * (this.w < 560 ? 0.9 : 1), this.s.squeezed ? 0 : RADIUS[k] / AU * z), back: Vec = [-u[0], -u[1], -u[2]], f = flat(back, this.cam); this.ball(k, x, y, r, w.small[k] ? undefined : [f[0], f[1], deep(back, this.cam)]); bodies.push({ k, x, y, r }); this.boxes.push({ x: x - r, y: y - r, w: 2 * r, h: 2 * r }); this.hits.push({ x, y, r, pick: { kind: 'body', id: k } }); }
     if (name) bodies.forEach(name);
     return bodies;
   }
-  protected rings() { const z = this.cam.z; for (const r of RINGS) { const R0 = Math.pow(r, this.g) * z; if (R0 > 46 && R0 < Math.max(this.w, this.h) * 4) this.ring(Math.pow(r, this.g), `${r.toLocaleString(document.documentElement.lang || 'en')} ${this.s.au}`); } }
+  protected rings() {
+    const z = this.cam.z; for (const r of RINGS) { const R0 = Math.pow(r, this.g) * z; if (R0 > 46 && R0 < Math.max(this.w, this.h) * 4) this.ring(Math.pow(r, this.g), `${r.toLocaleString(document.documentElement.lang || 'en')} ${this.s.au}`); }
+    if (this.s.view === 'sun') for (const [k, b, a] of [['belt', BELT, [270, 300, 240, 330, 210, 90, 60, 120, 30, 150]], ['kuiper', KUIPER, [235, 305, 125, 55, 270, 90]]] as const) { const m = Math.pow((b.from + b.to) / 2, this.g), R0 = m * z, wd = (Math.pow(b.to, this.g) - Math.pow(b.from, this.g)) * z; if (wd > 5 && R0 < Math.max(this.w, this.h) * 3) this.beltName(this.s.name(k), m, a, this.ink[k]); }
+  }
+  /** The name of a belt inside its band, where there is room. */
+  protected beltName(text: string, r: number, angles: readonly number[], color: string) {
+    const c = this.x, o = this.screen(0, 0, 0), R0 = r * this.cam.z, sp = Math.sin(this.cam.pitch); c.font = 'italic 500 11.5px "Nerdlife Sans", system-ui, sans-serif'; const w = c.measureText(text).width;
+    for (const a of angles) { const x = o[0] + R0 * Math.cos(a * R), y = o[1] + R0 * sp * Math.sin(a * R), b = { x: x - w / 2 - 3, y: y - 8, w: w + 6, h: 16 }; if (b.x < 4 || b.y < 4 || b.x + b.w > this.w - 4 || b.y + b.h > this.h - 4 || this.boxes.some((k) => b.x < k.x + k.w && b.x + b.w > k.x && b.y < k.y + k.h && b.y + b.h > k.y)) continue; this.boxes.push(b); c.textBaseline = 'middle'; c.textAlign = 'center'; c.lineJoin = 'round'; c.strokeStyle = this.ink.bg; c.lineWidth = 3.5; c.strokeText(text, x, y + 0.5); c.fillStyle = color; c.fillText(text, x, y + 0.5); c.textAlign = 'left'; return; }
+  }
+  /** Draw the dots of this belt? A page that shows the real bodies can say no (the faint band and the name stay). */
+  protected dustOn(_k: 'belt' | 'kuiper') { return true; }
+  /** The main asteroid belt (with the Kirkwood gaps) and the Kuiper belt: a faint band and dots that go round with Kepler's third law. */
+  protected belts() {
+    const c = this.x, o = this.screen(0, 0, 0), ox = o[0], oy = o[1], z = this.cam.z, sp = Math.sin(this.cam.pitch), day = tdb(this.s.t) / 1440, g = this.g, D = beltDust(), cam = this.cam;
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sz = this.w < 560 ? 1.1 : 1.3;
+    const band = (from: number, to: number, color: string, alpha: number) => { const a = Math.pow(from, g) * z, b = Math.pow(to, g) * z; if (b < 3 || a > 2e4) return; c.beginPath(); c.ellipse(ox, oy, b, b * sp, 0, 0, 7); c.ellipse(ox, oy, a, a * sp, 0, 7, 0, true); c.fillStyle = color; c.globalAlpha = alpha; c.fill(); c.globalAlpha = 1; };
+    const dots = (d: Dust, color: string, alpha: number) => {
+      c.beginPath(); for (let k = 0; k < d.n; k++) {
+        const a = d.a[k], l = d.l[k] + 2 * Math.PI * day / (365.25 * a * Math.sqrt(a)), s = Math.sin(l - d.node[k]) * Math.sin(d.i[k]), f = Math.pow(a, g - 1), X = a * Math.cos(l) * f, Y = a * Math.sin(l) * f, Z = a * s * f;
+        const x = ((X * cy - Y * sy) - cam.x) * z + this.w / 2, y = (-((X * sy + Y * cy) * sp + Z * cp) - cam.y) * z + this.h / 2; if (x < 0 || y < 0 || x > this.w || y > this.h) continue; c.rect(x, y, sz, sz);
+      } c.fillStyle = color; c.globalAlpha = alpha; c.fill(); c.globalAlpha = 1;
+    };
+    // the band of the main belt with its gaps left open
+    const edges = [BELT.from, ...GAPS.filter((q) => q.a < BELT.to).flatMap((q) => [q.a - 0.022, q.a + 0.022]), BELT.to];
+    for (let i = 0; i < edges.length; i += 2) band(edges[i], edges[i + 1], this.ink.belt, 0.1);
+    band(KUIPER.from, KUIPER.to, this.ink.kuiper, 0.07);
+    if (this.dustOn('belt')) dots(D.belt, this.ink.belt, 0.55); if (this.dustOn('kuiper')) dots(D.kuiper, this.ink.kuiper, 0.38);
+  }
   protected ring(r: number, label: string) {
     const c = this.x, o = this.screen(0, 0, 0), ox = o[0], oy = o[1], R0 = r * this.cam.z, sp = Math.sin(this.cam.pitch); if (R0 > 2e4) return;
     c.strokeStyle = this.ink.grid; c.lineWidth = 1; c.setLineDash([1, 5]); c.lineCap = 'round'; c.strokeStyle = this.ink.orbit; c.beginPath(); c.ellipse(ox, oy, R0, R0 * sp, 0, 0, 7); c.stroke(); c.setLineDash([]);

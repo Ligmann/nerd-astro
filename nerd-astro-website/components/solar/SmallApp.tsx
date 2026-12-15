@@ -86,7 +86,7 @@ export default function SmallApp({ lang, visits }: { lang: Lang; visits: Visit[]
   useEffect(() => {
     if (!ready || !w || c.dir) return; const id = setTimeout(() => { const s = new URLSearchParams(); if (film) s.set('history', ''); if (sel) s.set('o', sel.id); if (!c.live && !film) s.set('t', new Date(c.t).toISOString().slice(0, 16)); if (pass >= 0) s.set('view', 'earth'); if (tab !== 'all') s.set('list', tab); const r = s.toString().replace(/%3A/g, ':').replace('history=', 'history'); window.history.replaceState(window.history.state, '', `${location.pathname}${r ? `?${r}` : ''}`); }, 400); return () => clearTimeout(id);
   }, [ready, w, sel, pass, film, tab, c.live, c.live ? 0 : c.t, c.dir]); // eslint-disable-line react-hooks/exhaustive-deps
-  useTaken(map as never, box, [ready, pass]);
+  useTaken(map as never, box, [ready, pass, !!w]);
   useEffect(() => { if (film) setKnown(map.current?.knownAt(c.t) ?? {}); }, [film, c.t, layers]);
 
   /* ---------- actions ---------- */
@@ -146,6 +146,7 @@ export default function SmallApp({ lang, visits }: { lang: Lang; visits: Visit[]
           {!w && !error && <div className="tj-load" role="status"><i aria-hidden="true" /><p>{x.loading}</p></div>}
           {error && <div className="tj-load" role="alert"><p>{x.failed}</p><button type="button" className="tj-btn" onClick={() => setTries(tries + 1)}>{x.retry}</button></div>}
           {P ? <button type="button" className="tj-btn so-over" onClick={closePass}>{x.pass.back}</button> : <div className="tj-seg tj-scale" role="group" aria-label={T.scale.label}><button type="button" aria-pressed={squeezed} title={T.scale.squeezedNote} onClick={() => { setSqueezed(true); map.current?.set({ squeezed: true }); }}>{T.scale.squeezed}</button><button type="button" aria-pressed={!squeezed} title={T.scale.realNote} onClick={() => { setSqueezed(false); map.current?.set({ squeezed: false }); }}>{T.scale.real}</button></div>}
+          {ready && w && !P && <p className="tj-note so-mapnote">{squeezed ? T.scale.squeezedNote : T.scale.realNote}</p>}
           {ready && <Tools map={map as never} frame={frame} t={T.tools} />}
         </div>
         {ready && <Player lang={lang} t={words} time={c.t} range={range} dir={c.dir} speed={c.speed} live={c.live} film={film || !!c.dir} ticks={marks.slice(0, 200)} caption={caption} play={c.play} seek={c.seek} step={c.step} jump={c.jump} setSpeed={c.setSpeed} now={() => { if (film) endHistory(); else { if (P) closePass(); setAnchor(Date.now()); c.toNow(); } }} startFilm={() => { c.goTo(range[0], !P && !!sel); requestAnimationFrame(() => c.play(1)); }} />}

@@ -9,7 +9,7 @@ const BODY: Record<string, [string, string, string]> = {
   uranus: ['Uranus', 'Uran|Urana|Uranem|Uranie', 'Uranus|des Uranus|dem Uranus'], neptune: ['Neptune', 'Neptun|Neptuna|Neptunem|Neptunie', 'Neptun|des Neptun|dem Neptun'], pluto: ['Pluto', 'Pluton|Plutona|Plutonem|Plutonie', 'Pluto|des Pluto|dem Pluto'],
 };
 const OTHER: Record<string, [string, string, string]> = {
-  geo: ['Geostationary satellites', 'Satelity geostacjonarne', 'Geostationäre Satelliten'], closest: ['closest', 'najbliżej', 'am nächsten'],
+  geo: ['Geostationary satellites', 'Satelity geostacjonarne', 'Geostationäre Satelliten'], belt: ['Asteroid belt', 'Pas planetoid', 'Asteroidengürtel'], kuiper: ['Kuiper belt', 'Pas Kuipera', 'Kuipergürtel'], closest: ['closest', 'najbliżej', 'am nächsten'],
   phobos: ['Phobos', 'Fobos', 'Phobos'], deimos: ['Deimos', 'Deimos', 'Deimos'], io: ['Io', 'Io', 'Io'], europa: ['Europa', 'Europa', 'Europa'], ganymede: ['Ganymede', 'Ganimedes', 'Ganymed'], callisto: ['Callisto', 'Kallisto', 'Kallisto'],
   enceladus: ['Enceladus', 'Enceladus', 'Enceladus'], tethys: ['Tethys', 'Tetyda', 'Tethys'], dione: ['Dione', 'Dione', 'Dione'], rhea: ['Rhea', 'Rea', 'Rhea'], titan: ['Titan', 'Tytan', 'Titan'], iapetus: ['Iapetus', 'Japet', 'Iapetus'],
   miranda: ['Miranda', 'Miranda', 'Miranda'], ariel: ['Ariel', 'Ariel', 'Ariel'], umbriel: ['Umbriel', 'Umbriel', 'Umbriel'], titania: ['Titania', 'Tytania', 'Titania'], oberon: ['Oberon', 'Oberon', 'Oberon'], triton: ['Triton', 'Tryton', 'Triton'], charon: ['Charon', 'Charon', 'Charon'],

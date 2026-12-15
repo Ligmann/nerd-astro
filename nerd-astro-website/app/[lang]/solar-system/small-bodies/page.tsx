@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Page, { meta } from '@/components/solar/Page';
+import { BELT_LINKS, beltsText } from '@/lib/solar/belts-text';
 import SmallApp from '@/components/solar/SmallApp';
 import { smallText } from '@/lib/solar/small-text';
 import { visits } from '@/lib/solar/visits';
@@ -13,5 +14,5 @@ const LINKS = [['NASA/JPL Small-Body Database', 'https://ssd.jpl.nasa.gov/tools/
 
 export default async function SmallPage({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params; if (!isLang(lang)) notFound(); const x = smallText(lang);
-  return <Page lang={lang} h1={x.h1} lead={x.lead} about={x.about} links={[...LINKS]} sources={x.about.sources} keys><SmallApp lang={lang} visits={visits()} /></Page>;
+  return <Page lang={lang} h1={x.h1} lead={x.lead} about={{ ...x.about, items: [...x.about.items, beltsText(lang)] }} links={[...LINKS, ...BELT_LINKS]} sources={x.about.sources} keys><SmallApp lang={lang} visits={visits()} /></Page>;
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Page, { meta } from '@/components/solar/Page';
+import { BELT_LINKS, beltsText } from '@/lib/solar/belts-text';
 import PlanetsApp from '@/components/solar/PlanetsApp';
 import { planetsText } from '@/lib/solar/planets-text';
 import { LANGS, isLang } from '@/lib/site';
@@ -12,5 +13,5 @@ const LINKS = [['astronomy-engine (Don Cross, MIT)', 'https://github.com/cosinek
 
 export default async function PlanetsPage({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params; if (!isLang(lang)) notFound(); const x = planetsText(lang);
-  return <Page lang={lang} h1={x.h1} lead={x.lead} about={x.about} links={[...LINKS]} sources={x.about.sources} keys><PlanetsApp lang={lang} /></Page>;
+  return <Page lang={lang} h1={x.h1} lead={x.lead} about={{ ...x.about, items: [...x.about.items, beltsText(lang)] }} links={[...LINKS, ...BELT_LINKS]} sources={x.about.sources} keys><PlanetsApp lang={lang} /></Page>;
 }

@@ -29,6 +29,8 @@ export class SolarMap extends Space<MapState> {
   get planet() { return this.s.view.startsWith('moons:') ? this.s.view.slice(6) : ''; }
   protected colours() { super.colours(); const s = getComputedStyle(this.c); for (const k of INKS) this.ink[k] = s.getPropertyValue(`--so-${k}`).trim() || '#888'; }
   protected moved(o: MapState, n: MapState) { return o.sel !== n.sel; }
+  /** The real bodies of a shown layer replace the illustrative dots of the belt. */
+  protected dustOn(k: 'belt' | 'kuiper') { return !this.s.layers.includes(k === 'belt' ? 'belt' : 'tno'); }
   dot2(id: string) { return this.dots.find((d) => d.id === id); }
   protected unit(p: Vec, t: number, out: Vec): Vec { if (this.s.view === 'sun') return super.unit(p, t, out); const k = this.s.view === 'earth' ? K1 : K2; out[0] = p[0] / k; out[1] = p[1] / k; out[2] = p[2] / k; return out; }
   /** au around the Sun -> units */
@@ -50,7 +52,7 @@ export class SolarMap extends Space<MapState> {
       if (r < 120) { const v = this.au(u[0], u[1], u[2], [0, 0, 0]); add(v, 0.14 * Math.hypot(v[0], v[1], v[2])); } this.circle(add, Math.pow(1.05, this.gTo)); return;
     }
     if (sight) { let far = 1.05; for (const b of sight.to) { const p = bodyAt(this.wide, b, tdb(t), 'sun'); far = Math.max(far, Math.hypot(p[0], p[1], p[2]) / AU); } this.circle(add, Math.pow(far * 1.05, this.gTo)); return; }
-    this.circle(add, Math.pow(this.s.squeezed ? 31 : 5.6, this.gTo));
+    this.circle(add, Math.pow(this.s.squeezed ? 40 : 5.6, this.gTo));   // squeezed: with the Kuiper belt
   }
   protected target(): Vec | null {
     const d = this.dot2(this.s.sel); if (this.s.view === 'earth' && this.pass) return null;
@@ -161,9 +163,8 @@ export class SolarMap extends Space<MapState> {
     const c = this.x, ink = this.ink, b = this.planet, min = tdb(this.s.t), u: Vec = [0, 0, 0], z = this.cam.z, e = this.screen(0, 0, 0), x = e[0], y = e[1], r = Math.max(4, RADIUS[b] / K2 * z), p = bodyAt(this.wide, b, min, 'sun'), q0 = this.turn(-p[0], -p[1], -p[2]), light: [number, number] = [q0[0], q0[1]];
     const deep = (v: Vec) => -(v[0] * Math.sin(this.cam.yaw) + v[1] * Math.cos(this.cam.yaw)) * Math.cos(this.cam.pitch) + v[2] * Math.sin(this.cam.pitch), tops: { id: string; x: number; y: number }[] = [];
     const half = (front: boolean) => { for (const m of this.moons) { c.strokeStyle = ink.orbit; c.lineWidth = 1.2; c.beginPath(); let open = false, px = 0, py = 0; for (let i = 0; i <= 120; i++) { m.at(min + i / 120 * m.lap * 1440, u); const f = deep(u) > 0, s = this.screen(u[0] / K2, u[1] / K2, u[2] / K2); if (f === front) { if (!open) c.moveTo(i ? px : s[0], i ? py : s[1]); c.lineTo(s[0], s[1]); open = true; } else open = false; px = s[0]; py = s[1]; } c.stroke(); } };
-    const rings = (front: boolean) => { const n = this.ringPole; if (b !== 'saturn' || !n) return; const a = Math.hypot(n[0], n[1]), X = [-n[1] / a, n[0] / a, 0], Y = [-n[2] * X[1], n[2] * X[0], n[0] * X[1] - n[1] * X[0]]; for (const [r0, r1, al] of [[74658, 91980, 0.35], [91980, 117580, 0.85], [122170, 136775, 0.6]]) { const rm = (r0 + r1) / 2; c.strokeStyle = ink.saturn; c.globalAlpha = al; c.lineWidth = Math.max(0.8, (r1 - r0) / K2 * z * 0.5); c.beginPath(); let open = false; for (let i = 0; i <= 90; i++) { const w = i * 4 * R; for (let k = 0; k < 3; k++) u[k] = rm * (Math.cos(w) * X[k] + Math.sin(w) * Y[k]); if ((deep(u) > 0) === front) { const s = this.screen(u[0] / K2, u[1] / K2, u[2] / K2); if (open) c.lineTo(s[0], s[1]); else c.moveTo(s[0], s[1]); open = true; } else open = false; } c.stroke(); } c.globalAlpha = 1; };
     const dot = (front: boolean) => { for (const m of this.moons) { m.at(min, u); if (deep(u) > 0 !== front) continue; const s = this.screen(u[0] / K2, u[1] / K2, u[2] / K2); this.dot({ kind: 'moon', id: m.id }, s[0], s[1], ink.moon, 3.6); tops.push({ id: m.id, x: s[0], y: s[1] }); } };
-    half(false); dot(false); rings(false); c.fillStyle = ink[b]; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); const a = Math.atan2(light[1], light[0]); c.fillStyle = 'rgba(0,0,0,.34)'; c.beginPath(); c.arc(x, y, r, a + Math.PI / 2, a - Math.PI / 2); c.fill(); rings(true); half(true); dot(true);
+    half(false); dot(false); const back: Vec = [-p[0], -p[1], -p[2]]; this.ball(b, x, y, r, [light[0], light[1], deep(back)], { pole: this.ringPole }); half(true); dot(true);
     this.boxes.push({ x: x - r, y: y - r, w: 2 * r, h: 2 * r }); for (const m of tops) this.label(this.s.name(m.id), m.x, m.y, { gap: 8, must: this.s.hover === `moon:${m.id}` }); this.label(this.s.name(b), x, y, { gap: r + 6, bold: true }); this.bar(K2);
   }
   /** How many of the crowd were known at the moment shown. */

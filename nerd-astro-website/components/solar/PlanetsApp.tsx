@@ -99,6 +99,7 @@ export default function PlanetsApp({ lang }: { lang: Lang }) {
             <canvas ref={mapEl} tabIndex={shown === 'sky' ? -1 : 0} role="img" aria-label={x.mapLabel} />
             {!ready && <div className="tj-load" role="status"><i aria-hidden="true" /><p>{x.loading}</p></div>}
             {moons ? <button type="button" className="tj-btn so-over" onClick={leaveMoons}>{x.back}</button> : <div className="tj-seg tj-scale" role="group" aria-label={T.scale.label}><button type="button" aria-pressed={squeezed} onClick={() => toScale(true)} title={T.scale.squeezedNote}>{T.scale.squeezed}</button><button type="button" aria-pressed={!squeezed} onClick={() => toScale(false)} title={T.scale.realNote}>{T.scale.real}</button></div>}
+            {ready && !moons && <p className="tj-note so-mapnote">{squeezed ? T.scale.squeezedNote : T.scale.realNote}</p>}
             {ready && <Tools map={map as never} frame={frame} t={T.tools} />}
           </div>
           <div className="tj-stage so-sky" ref={skyBox}>

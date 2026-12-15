@@ -1,14 +1,14 @@
 /* Solar system with flight paths. A paper chart in the light theme, a night sky in the dark one. Everything the canvas draws takes its colours from here. */
 .tj { --tj-bg: #ffffff; --tj-grid: #eef2f5; --tj-ink: #1f2328; --tj-muted: #59636e; --tj-orbit: #b7c0c9; --tj-craft: #1f5f99; --tj-star: none;
   --tj-s0: #257de0; --tj-s1: #e0591a; --tj-s2: #00997b; --tj-s3: #b07a00; --tj-s4: #d9528c; --tj-s5: #008a17;
-  --tj-sun: #f0a41c; --tj-mercury: #8d8378; --tj-venus: #d39a35; --tj-earth: #2f7de1; --tj-mars: #cf5232; --tj-jupiter: #c08a58; --tj-saturn: #c9a24c; --tj-uranus: #46a9b6; --tj-neptune: #3f63d8; --tj-pluto: #9c8371; --tj-moon: #8b929a; --tj-small: #7d6b58;
+  --tj-sun: #f0a41c; --tj-mercury: #8d8378; --tj-venus: #d39a35; --tj-earth: #2f7de1; --tj-mars: #cf5232; --tj-jupiter: #c08a58; --tj-saturn: #c9a24c; --tj-uranus: #46a9b6; --tj-neptune: #3f63d8; --tj-pluto: #9c8371; --tj-moon: #8b929a; --tj-small: #7d6b58; --tj-belt: #9c8366; --tj-kuiper: #4f7fa8;
   --tj-acc: var(--lx-flame); display: grid; grid-template-columns: 292px minmax(0, 1fr) 336px; grid-template-areas: "list main side"; height: clamp(600px, calc(100svh - 264px), 920px);
   border: 1px solid var(--line); border-radius: 14px; background: var(--bg); overflow: hidden; scroll-margin-top: 80px; font-size: 15px; box-shadow: 0 30px 70px -50px rgba(31, 35, 40, .4); }
 html[data-theme="dark"] .tj { --tj-bg: #070a10; --tj-grid: #141a24; --tj-ink: #e6edf3; --tj-muted: #9aa4af; --tj-orbit: #343d4a; --tj-craft: #a9c7e8; --tj-star: #dfe8f5;
   --tj-s0: #4595ee; --tj-s1: #e86a28; --tj-s2: #12ab8e; --tj-s3: #c88906; --tj-s4: #e0629a; --tj-s5: #2cab45;
-  --tj-sun: #ffc74d; --tj-mercury: #a89d92; --tj-venus: #e6b75c; --tj-earth: #4b96f3; --tj-mars: #e0684a; --tj-jupiter: #d3a275; --tj-saturn: #dcbb70; --tj-uranus: #67c3cf; --tj-neptune: #6584ee; --tj-pluto: #b49b88; --tj-moon: #a4abb3; --tj-small: #a38f7a; }
+  --tj-sun: #ffc74d; --tj-mercury: #a89d92; --tj-venus: #e6b75c; --tj-earth: #4b96f3; --tj-mars: #e0684a; --tj-jupiter: #d3a275; --tj-saturn: #dcbb70; --tj-uranus: #67c3cf; --tj-neptune: #6584ee; --tj-pluto: #b49b88; --tj-moon: #a4abb3; --tj-small: #a38f7a; --tj-belt: #c2ab8c; --tj-kuiper: #86b0d4; }
 /* red light mode shows only the red part of a colour: here the paths differ in brightness */
-html[data-night="1"] .tj { --tj-s0: #ffd9d9; --tj-s1: #c88080; --tj-s2: #e89a9a; --tj-s3: #a86464; --tj-s4: #f4baba; --tj-s5: #b87272; --tj-craft: #d89a9a; --tj-earth: #d08a8a; --tj-uranus: #b88a8a; --tj-neptune: #a87878; --tj-orbit: #4c3838; }
+html[data-night="1"] .tj { --tj-s0: #ffd9d9; --tj-s1: #c88080; --tj-s2: #e89a9a; --tj-s3: #a86464; --tj-s4: #f4baba; --tj-s5: #b87272; --tj-craft: #d89a9a; --tj-earth: #d08a8a; --tj-uranus: #b88a8a; --tj-neptune: #a87878; --tj-orbit: #4c3838; --tj-belt: #a07474; --tj-kuiper: #8a6262; }
 .tj-c0 { --c: var(--tj-s0); } .tj-c1 { --c: var(--tj-s1); } .tj-c2 { --c: var(--tj-s2); } .tj-c3 { --c: var(--tj-s3); } .tj-c4 { --c: var(--tj-s4); } .tj-c5 { --c: var(--tj-s5); }
 .tj button, .tj select, .tj input { font: inherit; color: inherit; }
 .tj button { border: 0; background: none; cursor: pointer; padding: 0; }
@@ -229,3 +229,18 @@ html[data-night="1"] .tj { --tj-s0: #ffd9d9; --tj-s1: #c88080; --tj-s2: #e89a9a;
   .tj-tools button { width: 40px; height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .tj-load i { animation-duration: 4s; } }
+
+/* ---------- touch: every control at least 44 px to hit (the look stays; small ones get a larger invisible area) ---------- */
+@media (pointer: coarse) {
+  .tj-tools button, .so-sky .tj-tools button { width: 44px; height: 44px; }
+  .tj-btns button { height: 44px; } .tj .tj-add { width: 44px; height: 44px; }
+  .tj-seg button, .tj .tj-now, .tj-chips button, .so-count button, .tj-list .so-more button { position: relative; }
+  .tj-seg button::after, .tj .tj-now::after, .tj-chips button::after, .so-count button::after { content: ''; position: absolute; inset: -6px -2px; }
+  .tj-seg button { min-height: 36px; } .tj .tj-btn { min-height: 44px; } .tj select, .tj input[type="date"], .tj input[type="search"] { min-height: 44px; }
+  .so-layers button { min-height: 44px; }
+}
+@media (max-width: 559px) {
+  .tj-btns button { flex: 1 1 0; max-width: 48px; } .tj-btns .tj-play { flex: none; max-width: none; }
+  .tj-player__row > .tj-speed, .tj-player__row > .tj-btn--film { flex: 1 1 0; min-width: 0; } .tj-btn--film { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tj-note.so-mapnote { font-size: 11.5px; max-width: 72%; }
+}
