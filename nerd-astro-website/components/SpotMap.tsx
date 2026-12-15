@@ -131,6 +131,7 @@ export default function SpotMap({ lang }: { lang: Lang }) {
   const [bortle, setBortle] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);   // free the old photo preview
   const [status, setStatus] = useState<'' | 'sending' | 'sent'>('');
   const [err, setErr] = useState('');
   const [locMsg, setLocMsg] = useState('');
