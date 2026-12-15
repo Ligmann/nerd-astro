@@ -16,6 +16,9 @@ type Spot = {
 // Backend (PHP on the same host, deployed outside the static site so a site deploy never wipes the data).
 const API = process.env.NEXT_PUBLIC_SPOTS_API || '/nerd-astro-spots/api.php';
 const POLAND: [[number, number], [number, number]] = [[49.0, 14.1], [54.9, 24.2]];
+// How far the map may be panned. It must stay much larger than Poland: with a box only a little larger than the
+// country, the first view (fitted to Poland) already filled it, so the map could barely move or not at all.
+const PAN_BOUNDS: [[number, number], [number, number]] = [[36, -10], [66, 50]];
 const inPoland = (lat: number, lng: number) => lat >= 48.5 && lat <= 55.3 && lng >= 13.5 && lng <= 24.7;
 
 const T = {
@@ -166,7 +169,7 @@ export default function SpotMap({ lang }: { lang: Lang }) {
       const lf = (await import('leaflet')).default;
       if (dead || !box.current || map.current) return;
       L.current = lf;
-      const m = lf.map(box.current, { zoomControl: true, minZoom: 5, maxBounds: [[46.5, 9.5], [57.5, 29]], maxBoundsViscosity: 0.8, scrollWheelZoom: false, zoomSnap: 0.25 });
+      const m = lf.map(box.current, { zoomControl: true, minZoom: 5, maxBounds: PAN_BOUNDS, maxBoundsViscosity: 0.8, scrollWheelZoom: false, zoomSnap: 0.25 });
       // on wide screens the panel floats over the right side: keep Poland clear of it
       const wide = box.current.clientWidth > 1000;
       m.fitBounds(POLAND, wide ? { paddingTopLeft: [40, 40], paddingBottomRight: [440, 60] } : { padding: [10, 10] });
@@ -183,8 +186,9 @@ export default function SpotMap({ lang }: { lang: Lang }) {
       // graticule: 1° lines with chart labels
       const grat = lf.layerGroup().addTo(m);
       const gl = { color: '#ece6d9', weight: 1, opacity: 0.16, dashArray: '2 7', interactive: false };
-      for (let la = 47; la <= 57; la++) lf.polyline([[la, 8], [la, 30]], gl).addTo(grat);
-      for (let lo = 9; lo <= 29; lo++) lf.polyline([[46, lo], [58, lo]], gl).addTo(grat);
+      const [[s0, w0], [n0, e0]] = PAN_BOUNDS;
+      for (let la = s0; la <= n0; la++) lf.polyline([[la, w0], [la, e0]], gl).addTo(grat);
+      for (let lo = w0; lo <= e0; lo++) lf.polyline([[s0, lo], [n0, lo]], gl).addTo(grat);
       const glab = (txt: string, at: [number, number]) => lf.marker(at, { interactive: false, keyboard: false, icon: lf.divIcon({ className: 'grat-l', html: txt, iconSize: [40, 14], iconAnchor: [-4, 16] }) }).addTo(grat);
       for (let la = 50; la <= 54; la++) glab(`${la}°N`, [la, 14]);
       for (let lo = 15; lo <= 24; lo++) glab(`${lo}°E`, [49, lo]);
