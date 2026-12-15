@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import type { Layers, SkyEngine, Snapshot, Target } from '@/lib/sky/engine';
 import { compass, num, sig } from '@/lib/sky/fmt';
 import { download } from '@/lib/sky/ics';
@@ -20,13 +20,14 @@ export function Up({ e, s, cat, lang, t, onClose, onPick }: P & { s: Snapshot; c
     {groups.map(([g, l]) => { const r = rows.filter((x) => x.g === g).slice(0, g === 'dso' ? 30 : 40); return r.length > 0 && <div key={g}><h3>{l}</h3><ul className="sk-rows">{r.map((x) => <li key={x.name}><button type="button" onClick={() => onPick(x.t)}><b>{x.name}</b><small>{x.mag !== null ? `${num(x.mag, lang, 1)} mag` : ''}</small><span>{Math.round(x.alt)}° {compass(x.az, lang)}</span></button></li>)}</ul></div>; })}</section>;
 }
 
+const DSO_KINDS = ['dsoG', 'dsoNeb', 'dsoOCl', 'dsoGCl', 'dsoPN'] as const;
 const GROUPS: (keyof Layers)[][] = [['stars', 'lines', 'names', 'milky', 'planets', 'dso', 'small', 'sats', 'meteors'], ['air', 'land'], ['borders', 'gridHor', 'gridEq', 'ecliptic', 'meridian']];
 export function LayersPanel({ e, lang, t, onClose, night, onNight }: P & { night: boolean; onNight: () => void }) {
   const s = useSaved(), x = t.layers, [look, setLook] = useState<'' | 'busy' | 'no'>('');
   const ask = async () => { setLook('busy'); const z = await zoneAt(e.place.lat, e.place.lon).catch(() => null); if (z) { save({ bortle: Math.max(1, Math.min(9, z.bortle)) }); setLook(''); } else setLook('no'); };
   const land = (k: string) => save({ land: k === 'own' ? { kind: 'own', alt: s.land.kind === 'own' ? s.land.alt : Array.from({ length: 16 }, (_, i) => Math.round(e.ground(i * 22.5))) } : { kind: k } as Land });
   return <section className="sk-panel"><Head title={x.title} close={t.close} onClose={onClose} />
-    {GROUPS.map((g, i) => <fieldset key={i} className="sk-set"><legend>{x.groups[i]}</legend>{g.map((k) => <Check key={k} label={x[k as 'stars']} on={s.layers[k]} onChange={(v) => save({ layers: { ...s.layers, [k]: v } })} />)}
+    {GROUPS.map((g, i) => <fieldset key={i} className="sk-set"><legend>{x.groups[i]}</legend>{g.map((k) => <Fragment key={k}><Check label={x[k as 'stars']} on={s.layers[k]} onChange={(v) => save({ layers: { ...s.layers, [k]: v } })} />{k === 'dso' && s.layers.dso && <div className="sk-sub">{DSO_KINDS.map((d) => <Check key={d} label={x[d]} on={s.layers[d]} onChange={(v) => save({ layers: { ...s.layers, [d]: v } })} />)}</div>}</Fragment>)}
       {i === 1 && <><label className="sk-field"><span>{x.landKind}</span><select value={s.land.kind} onChange={(v) => land(v.target.value)}>{[...LANDS, 'own' as const].map((k) => <option key={k} value={k}>{x.lands[k]}</option>)}</select></label>
         {s.land.kind === 'own' && <><p className="sk-dim">{x.own}</p><div className="sk-own">{s.land.alt.map((a, k) => <label key={k}><span>{compass(k * 22.5, lang)}</span><input type="number" min={0} max={85} value={a} onChange={(v) => { const alt = [...(s.land as { alt: number[] }).alt]; alt[k] = Math.max(0, Math.min(85, Number(v.target.value) || 0)); save({ land: { kind: 'own', alt } }); }} /></label>)}</div></>}
         <label className="sk-field"><span>{x.bortle}: <b>{x.bortleClass(s.bortle)}</b>, {x.bortles[s.bortle]}</span><input type="range" min={1} max={9} step={1} value={s.bortle} aria-valuetext={`${x.bortleClass(s.bortle)}, ${x.bortles[s.bortle]}`} onChange={(v) => save({ bortle: +v.target.value })} /></label>

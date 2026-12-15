@@ -7,8 +7,8 @@ import { bodyName, conName, designation, starName } from './names';
 import { skyline, type Land } from './skyline';
 import type { Lang } from '../site';
 
-export type Layers = { lines: boolean; names: boolean; borders: boolean; milky: boolean; dso: boolean; planets: boolean; small: boolean; sats: boolean; meteors: boolean; air: boolean; land: boolean; gridHor: boolean; gridEq: boolean; ecliptic: boolean; meridian: boolean; stars: boolean };
-export const LAYERS: Layers = { lines: true, names: true, borders: false, milky: true, dso: true, planets: true, small: true, sats: false, meteors: true, air: true, land: true, gridHor: false, gridEq: false, ecliptic: false, meridian: false, stars: true };
+export type Layers = { lines: boolean; names: boolean; borders: boolean; milky: boolean; dso: boolean; planets: boolean; small: boolean; sats: boolean; meteors: boolean; air: boolean; land: boolean; gridHor: boolean; gridEq: boolean; ecliptic: boolean; meridian: boolean; stars: boolean; dsoG: boolean; dsoOCl: boolean; dsoGCl: boolean; dsoNeb: boolean; dsoPN: boolean };
+export const LAYERS: Layers = { lines: true, names: true, borders: false, milky: true, dso: true, planets: true, small: true, sats: false, meteors: true, air: true, land: true, gridHor: false, gridEq: false, ecliptic: false, meridian: false, stars: true, dsoG: true, dsoOCl: true, dsoGCl: true, dsoNeb: true, dsoPN: true };
 /** A frame on the sky: circle (eyepiece, finder) or rectangle (camera, with mosaic). Sizes in degrees. */
 export type Field = { shape: 'circle'; d: number; label: string } | { shape: 'rect'; w: number; h: number; rot: number; nx: number; ny: number; overlap: number; label: string };
 /** What can be selected. dir: J2000 direction, for moving objects see dirOf(). */
@@ -23,7 +23,9 @@ export type Snapshot = { ms: number; rate: number; live: boolean; fov: number; a
 
 export const NELM = [8, 7.8, 7.3, 6.8, 6.3, 5.8, 5.3, 4.8, 4.3, 3.9];      // naked-eye limit for Bortle 1-9 (middle of the ranges given by J. Bortle, Sky & Telescope 2001)
 export const keyOf = (t: Target): string => t.kind === 'star' ? `star/${t.tier}/${t.tile}/${t.i}` : t.kind === 'dso' ? t.o.id : t.kind === 'small' ? `${t.s.kind}/${t.s.name}` : t.kind === 'con' ? `con/${t.id}` : t.kind === 'meteor' ? `met/${t.code}` : t.kind === 'sat' ? `sat/${t.id}` : t.kind === 'point' ? `at/${t.dir.map((x) => x.toFixed(5)).join()}` : t.name;
-const DSO_KIND = (t: string) => (t === 'G' || t === 'GPair' || t === 'GTrpl' || t === 'GGroup' ? 0 : t === 'OCl' || t === '*Ass' ? 1 : t === 'GCl' ? 2 : t === 'PN' ? 4 : t === 'DrkN' || t === '*' || t === '**' || t === 'Other' || t === 'Nova' ? 5 : 3);
+const DSO_KIND = (t: string) => (t === 'G' || t === 'GPair' || t === 'GTrpl' || t === 'GGroup' ? 0 : t === 'OCl' || t === '*Ass' ? 1 : t === 'GCl' ? 2 : t === 'PN' ? 4 : t === 'SNR' ? 6 : t === 'DrkN' || t === '*' || t === '**' || t === 'Other' || t === 'Nova' ? 5 : 3);
+/** Layer that switches a kind of DSO_KIND on and off: galaxies, open clusters, globulars, nebulae (with dark ones and supernova remnants), planetary nebulae. */
+const DSO_LAYER = ['dsoG', 'dsoOCl', 'dsoGCl', 'dsoNeb', 'dsoPN', 'dsoNeb', 'dsoNeb'] as const;
 
 type Prog = { p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null };
 type Lines = { vao: WebGLVertexArrayObject; buf: WebGLBuffer; n: number };
@@ -137,9 +139,11 @@ export class SkyEngine {
     this.dsoVao = { vao, n: d.length / 9 }; this.draw();
   }
   /** At which star limit the symbol appears: by magnitude; large nebulae without a magnitude by their size. */
-  private dsoLimit(o: Dso) { const m = dsoMag(o) ?? (o.a ? clamp(13.5 - 3 * Math.log10(Math.max(o.a, 1)), 7.6, 13) : 14); return o.m ? Math.min(m, 8) - 1 : o.c || o.n ? m : m + 0.7; }
+  private dsoLimit(o: Dso) { const m = dsoMag(o) ?? (o.a ? clamp(13.5 - 3 * Math.log10(Math.max(o.a, 1)), 7.6, 13) : 14); return o.m ? Math.min(m, 8) - 2.6 : o.c ? Math.min(m, 9.5) - 1.6 : o.n ? m : m + 0.7; }
   /** Fewer symbols in a wide view, so that the constellations stay readable. */
-  private get dsoMax() { return this.lim + 0.6 - 1.9 * smooth(38, 70, this.fov); }
+  /** Deep-sky markers are a chart, not a picture: they follow the darkness of the place at night, not the daylight or the Moon of this moment. */
+  private get dsoMax() { const dark = this.layers.air ? Math.min(NELM[this.bortle], 6.5) : 6.4; return dark + (this.fov < 75 ? 4.1 * Math.log10(75 / this.fov) : 0) + 0.6 - 1.2 * smooth(38, 70, this.fov); }
+  private get dsoMask() { let m = 0; DSO_LAYER.forEach((k, i) => { if (this.layers[k]) m |= 1 << i; }); return m; }
   get dsoList() { return this.dsos; }
   setLand(l: Land) {
     this.land = l; const d = skyline(l), gl = this.gl; this.landNow = d; gl.bindTexture(gl.TEXTURE_2D, this.landTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, d.length / 2, 1, 0, gl.RG, gl.FLOAT, d);
@@ -288,7 +292,7 @@ export class SkyEngine {
     const fade = 1 - 0.8 * day;
     if (L.lines && this.con) this.drawLines(this.con, f.hor, f.vel, [0.36 * k, 0.5 * k, 0.72 * k, 0.5 * fade * smooth(0.4, 4, this.fov)], 1.15);
     if (this.sel?.kind === 'con' && this.core && this.stars) { if (this.conHi?.id !== this.sel.id) { const d: number[] = []; for (const l of this.core.lines[this.sel.id] ?? []) for (let i = 1; i < l.length; i++) this.segs(this.starDir(l[i - 1]), this.starDir(l[i]), d, 5 * RAD, 1, 1); this.conHi = { id: this.sel.id, l: this.lines(d, this.conHi?.l) }; } this.drawLines(this.conHi.l, f.hor, f.vel, [1, 0.62, 0.36, 0.95], 2); }
-    if (L.dso && this.dsoVao && this.lim > 3) { const p = this.prog.dso; this.common(p, f.hor, f.vel, L.air); gl.uniform1f(p.u('uLim'), this.dsoMax); gl.uniform1f(p.u('uGlow'), 0.8); gl.bindVertexArray(this.dsoVao.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.dsoVao.n); }
+    if (L.dso && this.dsoVao && this.dsoMask) { const p = this.prog.dso; this.common(p, f.hor, f.vel, L.air); gl.uniform1f(p.u('uLim'), this.dsoMax); gl.uniform1i(p.u('uMask'), this.dsoMask); gl.uniform1f(p.u('uGlow'), 0.8); gl.bindVertexArray(this.dsoVao.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.dsoVao.n); }
     gl.blendFunc(gl.ONE, gl.ONE);
     if (L.stars) { if (this.bright) this.drawStars(this.bright, f.hor, f.vel); this.drawTiles(); }
     this.hits = []; this.drawBodies(day, cover);
@@ -383,7 +387,7 @@ export class SkyEngine {
         if (tier < 0 && L.names && st.mag[i] < named && !hid(h)) { const n = this.nameOf.get(i), t = n ? starName(n, this.lang) : this.fov < 45 ? this.desig[i]?.short : ''; if (t) out.push({ x: p[0], y: p[1], s: t, pr: 50 - st.mag[i] * 5 + (n ? 4 : -8), c: n ? `rgba(214,222,236,${0.92 - day * 0.5})` : 'rgba(160,176,204,.85)', f: `500 ${n ? 12.5 : 12}px ${font}`, dx: 6 + Math.max(0, (max - st.mag[i]) * 0.55), dy: 4 }); } } };
       scan(s, -1, 0); if (this.fov < 12) this.tiles.forEach((m, k) => m.forEach((l, id) => scan(l.src, k, +id)));
     }
-    if (L.dso && this.lim > 3) { const max = this.dsoMax, show = clamp(6.3 + (60 - Math.min(60, this.fov)) / 12 + (this.fov < 10 ? 2 : 0), 0, 14); for (const o of this.dsos) { const m = this.dsoLimit(o); if (m > max) continue; const h = this.toH(apparent(f, o.dir)), p = this.xy(h); if (!inside(p)) continue; const r = Math.max(5, (o.a ?? 0) / 120 * RAD * this.scale); this.hits.push({ x: p[0], y: p[1], r: Math.min(r, 40), t: { kind: 'dso', o, dir: o.dir }, w: m + 1 }); if (L.names && m < show && !hid(h) && this.fov < 80) out.push({ x: p[0], y: p[1], s: o.m ? `M${o.m}` : o.id.replace(/^NGC /, ''), pr: 36 - m * 2 + (o.m ? 5 : 0), c: 'rgba(150,200,190,.92)', f: `500 11.5px ${font}`, dx: Math.min(r, 60) * 0.75 + 5, dy: -4 }); } }
+    if (L.dso && this.dsoMask) { const max = this.dsoMax, mask = this.dsoMask, show = clamp(6.3 + (60 - Math.min(60, this.fov)) / 12 + (this.fov < 10 ? 2 : 0), 0, 14); for (const o of this.dsos) { const m = this.dsoLimit(o); if (m > max || !(mask >> DSO_KIND(o.t) & 1)) continue; const h = this.toH(apparent(f, o.dir)), p = this.xy(h); if (!inside(p)) continue; const r = Math.max(5, (o.a ?? 0) / 120 * RAD * this.scale); this.hits.push({ x: p[0], y: p[1], r: Math.min(r, 40), t: { kind: 'dso', o, dir: o.dir }, w: m + 1 }); if (L.names && m < show && !hid(h) && this.fov < 100) out.push({ x: p[0], y: p[1], s: o.m ? `M${o.m}` : o.id.replace(/^NGC /, ''), pr: 36 - m * 2 + (o.m ? 5 : 0), c: 'rgba(150,200,190,.92)', f: `500 11.5px ${font}`, dx: Math.min(r, 60) * 0.75 + 5, dy: -4 }); } }
     if (L.names && L.lines) for (const [id, c] of this.conMid) { const h = this.toH(apparent(f, c)), p = this.xy(h); if (!inside(p) || hid(h)) continue; this.hits.push({ x: p[0], y: p[1], r: 2, t: { kind: 'con', id, dir: c }, w: 9 }); if (this.fov > 12) out.push({ x: p[0], y: p[1], s: conName(id, this.lang), pr: 44, c: `rgba(120,150,200,${0.95 - day * 0.55})`, f: `600 ${this.fov < 60 ? 14 : 12.5}px ${font}`, dx: 0, dy: 0, mid: true }); }
     if (L.meteors && day < 0.02) for (const r of this.radiants) if (r.active) { const h = this.toH(apparent(f, r.dir)), p = this.xy(h); if (!inside(p) || hid(h)) continue; g.strokeStyle = 'rgba(255,196,120,.85)'; g.lineWidth = 1.3; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.moveTo(p[0] + Math.cos(a) * 4, p[1] + Math.sin(a) * 4); g.lineTo(p[0] + Math.cos(a) * 9, p[1] + Math.sin(a) * 9); } g.stroke(); this.hits.push({ x: p[0], y: p[1], r: 9, t: { kind: 'meteor', code: r.code, dir: r.dir }, w: 2 }); out.push({ x: p[0], y: p[1], s: r.name, pr: 47, c: '#ffc478', f: `500 12px ${font}`, dx: 13, dy: 4 }); }
     for (const m of this.marks) { const p = this.xy(this.toH(apparent(f, m.dir))); if (inside(p)) { g.strokeStyle = '#6cb6ff'; g.lineWidth = 1.5; g.beginPath(); g.arc(p[0], p[1], 13, 0, 7); g.stroke(); } }

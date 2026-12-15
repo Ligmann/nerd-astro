@@ -137,6 +137,9 @@ html.sk-lock, html.sk-lock body { overflow: hidden; }
 .sk-rows b { font-weight: 500; } .sk-rows small, .sk-rows span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; } .sk-rows span { text-align: right; }
 .sk-set { margin: 0 0 14px; padding: 0; border: 0; min-width: 0; } .sk-set legend { padding: 0; margin-bottom: 2px; font-weight: 600; }
 .sk-check { display: flex; align-items: center; gap: 10px; min-height: 38px; cursor: pointer; } .sk-check input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #1f6feb; }
+.sk-sub { margin: -2px 0 4px 28px; } .sk-sub .sk-check { min-height: 34px; font-size: 13.5px; }
+.sk-desc { margin: 4px 0 10px; } .sk-desc p { margin: 0 0 8px; } .sk-facts dd small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.sk-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0 10px; }
 .sk-field { display: grid; gap: 4px; margin-bottom: 10px; min-width: 0; } .sk-field > span { color: var(--muted); font-size: 13px; } .sk-field > span b { color: var(--text); font-weight: 600; } .sk-field input[type="range"] { width: 100%; min-height: 30px; accent-color: #1f6feb; }
 .sk-own { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; } .sk-own label { display: grid; font-size: 12.5px; color: var(--muted); }
 .sk-seg { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; } .sk-seg button { min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: none; } .sk-seg button[aria-pressed="true"] { background: #1f6feb; border-color: #1f6feb; color: #fff; }

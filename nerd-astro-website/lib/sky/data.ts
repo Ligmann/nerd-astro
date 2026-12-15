@@ -81,14 +81,14 @@ export type Core = { names: [number, string][]; faint: [string, number, number, 
 export const loadCore = () => once('core', async () => { const c = await loadJson<Omit<Core, 'bf'> & { bf: string }>('core-v1.bin'); return { ...c, bf: c.bf.split('\n') } as Core; });
 
 /* ---------- deep sky */
-export type Dso = { id: string; t: string; ra: number; de: number; dir: V; a: number | null; b: number | null; pa: number | null; v: number | null; bm: number | null; sb: number | null; m: number; c: number; n: string; alt: string; z: number | null; px: number | null };
+export type Dso = { id: string; t: string; ra: number; de: number; dir: V; a: number | null; b: number | null; pa: number | null; v: number | null; bm: number | null; sb: number | null; m: number; c: number; n: string; alt: string; z: number | null; px: number | null; h: string };
 type DsoCols = { [K in keyof Omit<Dso, 'dir'>]: Dso[K] extends string ? string : Dso[K][] };
 const rows = (d: DsoCols): Dso[] => {
-  const s = { id: d.id.split('\n'), t: d.t.split('\n'), n: d.n.split('\n'), alt: d.alt.split('\n') };
-  return d.ra.map((ra, i) => ({ id: s.id[i], t: s.t[i], n: s.n[i], alt: s.alt[i], ra, de: d.de[i], dir: sph(ra, d.de[i]), a: d.a[i], b: d.b[i], pa: d.pa[i], v: d.v[i], bm: d.bm[i], sb: d.sb[i], m: d.m[i], c: d.c[i], z: d.z[i], px: d.px[i] }));
+  const s = { id: d.id.split('\n'), t: d.t.split('\n'), n: d.n.split('\n'), alt: d.alt.split('\n'), h: (d.h ?? '').split('\n') };
+  return d.ra.map((ra, i) => ({ id: s.id[i], t: s.t[i], n: s.n[i], alt: s.alt[i], h: s.h[i] ?? '', ra, de: d.de[i], dir: sph(ra, d.de[i]), a: d.a[i], b: d.b[i], pa: d.pa[i], v: d.v[i], bm: d.bm[i], sb: d.sb[i], m: d.m[i], c: d.c[i], z: d.z[i], px: d.px[i] }));
 };
-export const loadDso = () => once('dso', async () => rows(await loadJson<DsoCols>('dso-v1.bin')));
-export const loadDsoAll = () => once('dsoall', async () => rows(await loadJson<DsoCols>('dso-all-v1.bin')));
+export const loadDso = () => once('dso', async () => rows(await loadJson<DsoCols>('dso-v2.bin')));
+export const loadDsoAll = () => once('dsoall', async () => rows(await loadJson<DsoCols>('dso-all-v2.bin')));
 /** Magnitude for sorting and limits: V, otherwise B (galaxies are about 0.8 mag brighter in V; not corrected, only marked). */
 export const dsoMag = (o: Dso) => o.v ?? o.bm;
 

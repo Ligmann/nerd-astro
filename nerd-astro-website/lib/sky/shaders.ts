@@ -61,12 +61,15 @@ export const LINE_F = `${HEAD}
 in float vD, vL; uniform vec4 uCol; uniform float uWidth, uPx, uDash; out vec4 o;
 void main() { float a = uCol.a * clamp(uWidth * uPx * .5 + .5 - abs(vD), 0., 1.); if (uDash > 0. && fract(vL / (uDash * uPx)) > .5) discard; o = vec4(uCol.rgb * a, a * .6); }`;
 
-// Deep-sky objects: kind 0 galaxy, 1 open cluster, 2 globular, 3 nebula, 4 planetary, 5 dark nebula / rest
+// Deep-sky objects: kind 0 galaxy, 1 open cluster, 2 globular, 3 nebula, 4 planetary, 5 dark nebula / rest, 6 supernova remnant
+// Symbols as on printed star charts: galaxy an ellipse turned by its position angle, open cluster a dashed circle, globular a circle with a cross,
+// bright nebula a rounded square, planetary nebula a circle with four spokes, dark nebula a dotted circle, supernova remnant a dashed rounded square.
 export const DSO_V = `${HEAD}${VIEW}
 layout(location=0) in vec2 aQ; layout(location=1) in vec3 aPos; layout(location=2) in vec3 aSize; layout(location=3) in vec3 aKind;
-uniform vec2 uPxSize; uniform float uPx, uRad, uLim; out vec2 vP, vS; out vec3 vK; out float vA;
+uniform vec2 uPxSize; uniform float uPx, uRad, uLim; uniform int uMask; out vec2 vP, vS; out vec3 vK; out float vA;
 void main() {
   float m = aKind.y; gl_Position = vec4(3., 3., 0., 1.);
+  if (((uMask >> int(aKind.x + .5)) & 1) == 0) return;
   vec3 h = toHor(aPos), c = flat2(h); if (c.z < -.5 || m > uLim + .5) return;
   vec3 e = normalize(vec3(-aPos.y, aPos.x, 1e-9)), n = cross(aPos, e);
   vec2 u = flat2(toHor(aPos + n * 2e-3)).xy * uPxSize - c.xy * uPxSize; float s = length(u) / 2e-3; u = normalize(u);
@@ -80,14 +83,15 @@ in vec2 vP, vS; in vec3 vK; in float vA; uniform float uPx, uGlow; out vec4 o;
 float ell(vec2 p, vec2 s) { float k = length(p / s); return (k - 1.) * length(p) / max(k * length(p / s) , 1e-4) * k; }
 void main() {
   float k = vK.x, g = 0., w = 1.15 * uPx; vec2 p = vP, s = vS; float d = ell(p, s), q = length(p / s), l = 0.;
-  vec3 col = k < .5 ? vec3(1., .62, .55) : k < 1.5 ? vec3(1., .88, .5) : k < 2.5 ? vec3(1., .74, .38) : k < 3.5 ? vec3(.5, .9, .72) : k < 4.5 ? vec3(.42, .82, 1.) : vec3(.68, .7, .76);
+  vec3 col = k < .5 ? vec3(1., .62, .55) : k < 1.5 ? vec3(1., .88, .5) : k < 2.5 ? vec3(1., .74, .38) : k < 3.5 ? vec3(.5, .9, .72) : k < 4.5 ? vec3(.42, .82, 1.) : k < 5.5 ? vec3(.68, .7, .76) : vec3(1., .58, .78);
   float ring = smoothstep(w, 0., abs(d) - w * .35), ang = atan(p.y / s.y, p.x / s.x) / 6.2831853;
   if (k < .5) { l = ring; g = exp(-q * q * 3.2); }
   else if (k < 1.5) l = ring * step(.42, fract(ang * clamp(floor(max(s.x, s.y) / uPx * .8), 8., 72.)));
   else if (k < 2.5) { l = max(ring, smoothstep(w, 0., min(abs(p.x), abs(p.y)) - w * .2) * step(q, 1.) * step(max(s.x, s.y), 14. * uPx)); g = exp(-q * q * 4.); }
   else if (k < 3.5) { vec2 b = abs(p) - s * .86 + min(s.x, s.y) * .3; float r = length(max(b, 0.)) + min(max(b.x, b.y), 0.) - min(s.x, s.y) * .3; l = smoothstep(w, 0., abs(r) - w * .35); g = exp(-q * q * 2.2); }
   else if (k < 4.5) { l = max(ring, step(max(s.x, s.y), 9. * uPx) * smoothstep(w, 0., min(abs(p.x), abs(p.y)) - w * .2) * step(1., q) * step(q, 1.75)); g = exp(-pow(q - .55, 2.) * 12.) * .8; }
-  else l = ring * step(.5, fract(ang * 16.));
+  else if (k < 5.5) l = ring * step(.5, fract(ang * 16.));
+  else { vec2 b = abs(p) - s * .86 + min(s.x, s.y) * .3; float r = length(max(b, 0.)) + min(max(b.x, b.y), 0.) - min(s.x, s.y) * .3; l = smoothstep(w, 0., abs(r) - w * .35) * step(.45, fract(ang * 12.)); g = exp(-q * q * 2.2) * .6; }
   float big = smoothstep(10. * uPx, 60. * uPx, max(s.x, s.y)), a = (l * mix(.85, .4, big) + g * uGlow * vK.z * smoothstep(5. * uPx, 24. * uPx, max(s.x, s.y))) * vA;
   o = vec4(col * a, a * .25);
 }`;
