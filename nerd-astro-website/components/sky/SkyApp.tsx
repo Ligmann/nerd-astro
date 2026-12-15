@@ -73,7 +73,7 @@ export default function SkyApp({ lang }: { lang: Lang }) {
   useEffect(() => {
     const el = over.current; if (!e || !el) return; const P = new Map<number, { x: number; y: number }>(); let moved = 0, t0 = 0, lastTap = { t: 0, x: 0, y: 0 }, v = { x: 0, y: 0, t: 0 }, multi = false;
     const at = (q: PointerEvent | WheelEvent) => { const r = el.getBoundingClientRect(); return { x: q.clientX - r.left, y: q.clientY - r.top }; };
-    const down = (q: PointerEvent) => { if (q.button > 0) return; el.setPointerCapture(q.pointerId); const p = at(q); P.set(q.pointerId, p); e.stop(); if (P.size === 1) { moved = 0; multi = false; t0 = q.timeStamp; v = { x: 0, y: 0, t: q.timeStamp }; } else multi = true; };
+    const down = (q: PointerEvent) => { if (q.button > 0) return; const p = at(q); P.set(q.pointerId, p); try { el.setPointerCapture(q.pointerId); } catch { /* Safari can refuse (NotFoundError): the drag must go on without capture */ } e.stop(); if (P.size === 1) { moved = 0; multi = false; t0 = q.timeStamp; v = { x: 0, y: 0, t: q.timeStamp }; } else multi = true; };
     const move = (q: PointerEvent) => {
       const a = P.get(q.pointerId); if (!a) return; const b = at(q), d = Math.hypot(b.x - a.x, b.y - a.y);
       if (P.size === 1) { moved += d; if (moved > (q.pointerType === 'touch' ? 8 : 4)) { e.drag(a.x, a.y, b.x, b.y); const dt = Math.max(1, q.timeStamp - v.t); v = { x: v.x * 0.6 + (b.x - a.x) / dt * 0.4, y: v.y * 0.6 + (b.y - a.y) / dt * 0.4, t: q.timeStamp }; P.set(q.pointerId, b); } return; }
@@ -86,8 +86,10 @@ export default function SkyApp({ lang }: { lang: Lang }) {
       else if (q.timeStamp - v.t < 60) e.fling(v.x, v.y);
     };
     const cancel = (q: PointerEvent) => { P.delete(q.pointerId); }, wheel = (q: WheelEvent) => { q.preventDefault(); const p = at(q), k = q.deltaMode === 1 ? 16 : 1; e.zoom(Math.exp(Math.max(-60, Math.min(60, q.deltaY * k)) * (q.ctrlKey ? 0.012 : 0.0022)), p.x, p.y); };
-    el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', cancel); el.addEventListener('wheel', wheel, { passive: false });
-    return () => { el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel); el.removeEventListener('wheel', wheel); };
+    // iOS Safari: besides touch-action, the page must not scroll or zoom under the map, or it takes the gesture away (pointercancel)
+    const block = (q: Event) => { if (q.cancelable) q.preventDefault(); }, T = ['touchstart', 'touchmove', 'gesturestart', 'gesturechange', 'gestureend'];
+    el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', cancel); el.addEventListener('wheel', wheel, { passive: false }); T.forEach((n) => el.addEventListener(n, block, { passive: false }));
+    return () => { el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel); el.removeEventListener('wheel', wheel); T.forEach((n) => el.removeEventListener(n, block)); };
   }, [e, choose]);
   useEffect(() => {
     if (!e) return; const on = (q: KeyboardEvent) => {

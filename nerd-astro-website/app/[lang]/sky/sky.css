@@ -23,7 +23,7 @@ html.sk-lock, html.sk-lock body { overflow: hidden; }
 .sk :focus-visible, .sk-dialog :focus-visible, .sk-plan :focus-visible, .sk-tabs :focus-visible { outline: 2px solid var(--acc2, #2f81f7); outline-offset: 1px; }
 .sk-stage { position: relative; grid-area: 1 / 1; overflow: hidden; }
 .sk-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.sk-cv--top { touch-action: none; cursor: grab; outline-offset: -3px !important; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.sk-cv--top { touch-action: none; cursor: grab; outline-offset: -3px !important; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .sk-cv--top:active { cursor: grabbing; }
 .sk-load { position: absolute; left: 50%; top: 45%; translate: -50% -50%; display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 16px; border-radius: 8px; background: var(--sheet); pointer-events: none; }
 .sk-load i { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--acc2); border-radius: 50%; animation: skSpin 1s linear infinite; }
