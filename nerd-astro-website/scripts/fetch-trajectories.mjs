@@ -265,7 +265,8 @@ async function build() {
     const launch = index.craft[m.id] ? ms(index.craft[m.id][0]) : null;
     try {
       const f = await flight(m, launch);
-      note(m.id, f.samples, f.path, { view: m.view, until: Math.min(utc(f.until), utc(END)), stop: m.stop, at: m.at, passes: f.passes, small: m.small, orbits: f.orbits.length ? f.orbits : undefined, part: m.part, stage: m.stage });
+      // the page never shows passes of the Earth on a path drawn around the Earth (perigees of TESS: hundreds): not kept
+      note(m.id, f.samples, f.path, { view: m.view, until: Math.min(utc(f.until), utc(END)), stop: m.stop, at: m.at, passes: m.view === 'earth' ? f.passes.filter((p) => p.body !== 'earth') : f.passes, small: m.small, orbits: f.orbits.length ? f.orbits : undefined, part: m.part, stage: m.stage });
     } catch (e) { console.error(`${m.id}: FAILED ${e.message}`); if (old.flights[m.id]) index.flights[m.id] = old.flights[m.id]; }
   }
   const spice = new URL('spice.json', CACHE);

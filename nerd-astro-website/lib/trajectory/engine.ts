@@ -39,7 +39,7 @@ export type Add = (u: Vec, margin?: number) => void;
 
 export const GAMMA = 0.32;
 const R = Math.PI / 180, SIZE: Record<string, number> = { sun: 9, mercury: 3.6, venus: 5, earth: 5.4, mars: 4.4, jupiter: 10, saturn: 8.2, uranus: 6.6, neptune: 6.4, pluto: 2.6, moon: 4 };
-const RINGS = [0.5, 1, 2, 5, 10, 20, 50, 100, 200];
+const RINGS = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
 const INK = ['belt', 'kuiper', 'bg', 'grid', 'ink', 'muted', 'orbit', 'craft', 's0', 's1', 's2', 's3', 's4', 's5', 'sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'moon', 'small', 'star'] as const;
 
 export class Space<S extends SpaceState = SpaceState> {
@@ -117,7 +117,7 @@ export class Space<S extends SpaceState = SpaceState> {
   }
   get angle() { return this.cam.pitch; }
   zoom(f: number, px = this.w / 2, py = this.h / 2, smooth = false) {
-    const c = this.goal && smooth ? this.goal : this.cam, z = Math.max(this.s.view === 'sun' ? 3 : 1e-3, Math.min(this.s.view === 'sun' ? 3e7 : 3e5, c.z * f));
+    const c = this.goal && smooth ? this.goal : this.cam, z = Math.max(this.s.view === 'sun' ? (this.gTo < 1 ? 3 : 0.25) : 1e-3, Math.min(this.s.view === 'sun' ? 3e7 : 3e5, c.z * f));
     const k = 1 / c.z - 1 / z; this.auto = false;
     if (this.s.follow) { px = this.w / 2; py = this.h / 2; }
     this.to(c.x + (px - this.w / 2) * k, c.y + (py - this.h / 2) * k, z, smooth);
@@ -282,9 +282,9 @@ export class Space<S extends SpaceState = SpaceState> {
     band(KUIPER.from, KUIPER.to, this.ink.kuiper, 0.07);
     if (this.dustOn('belt')) dots(D.belt, this.ink.belt, 0.55); if (this.dustOn('kuiper')) dots(D.kuiper, this.ink.kuiper, 0.38);
   }
-  protected ring(r: number, label: string) {
+  protected ring(r: number, label: string, color?: string) {
     const c = this.x, o = this.screen(0, 0, 0), ox = o[0], oy = o[1], R0 = r * this.cam.z, sp = Math.sin(this.cam.pitch); if (R0 > 2e4) return;
-    c.strokeStyle = this.ink.grid; c.lineWidth = 1; c.setLineDash([1, 5]); c.lineCap = 'round'; c.strokeStyle = this.ink.orbit; c.beginPath(); c.ellipse(ox, oy, R0, R0 * sp, 0, 0, 7); c.stroke(); c.setLineDash([]);
+    c.lineWidth = color ? 1.4 : 1; c.setLineDash(color ? [6, 6] : [1, 5]); c.lineCap = 'round'; c.strokeStyle = color ?? this.ink.orbit; c.globalAlpha = color ? 0.7 : 1; c.beginPath(); c.ellipse(ox, oy, R0, R0 * sp, 0, 0, 7); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
     c.font = '500 11px "Nerdlife Sans", system-ui, sans-serif'; const w = c.measureText(label).width;
     for (const a of [250, 290, 110, 70, 200, 340]) { const x = ox + R0 * Math.cos(a * R), y = oy + R0 * sp * Math.sin(a * R), b = { x: x - w / 2 - 3, y: y - 7, w: w + 6, h: 14 }; if (b.x < 4 || b.y < 4 || b.x + b.w > this.w - 4 || b.y + b.h > this.h - 4 || this.boxes.some((k) => b.x < k.x + k.w && b.x + b.w > k.x && b.y < k.y + k.h && b.y + b.h > k.y)) continue; this.boxes.push(b); c.fillStyle = this.ink.bg; c.fillRect(b.x, b.y, b.w, b.h); c.fillStyle = this.ink.muted; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText(label, x, y + 0.5); c.textAlign = 'left'; return; }
   }

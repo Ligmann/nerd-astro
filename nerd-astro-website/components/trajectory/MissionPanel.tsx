@@ -23,6 +23,8 @@ export function place(w: World, m: Mission, t: number, lang: Lang, x: Text): str
   return `${x.num.earth}: ${n.earth > 6e7 ? f[2] : `${r[0]} ${r[1]}`}`;
 }
 
+/** Flights that go past the edges of the heliosphere (or will): the panel names the edges. */
+const OUTER = ['voyager-1', 'voyager-2', 'pioneer-10', 'pioneer-11', 'new-horizons'];
 const Close = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>;
 
 interface Props {
@@ -55,6 +57,7 @@ export default function MissionPanel({ lang, x, w, m, k, t, about, archive, foll
       </div>
       {moving && (m.legs.length > 0 && <div className="tj-data is-calc"><b><i aria-hidden="true" />{D.calc}</b><p>{D.calcNote}</p></div>)}
       {moving && f.view && <div className="tj-data"><b><i aria-hidden="true" />{f.spice ? D.spice : D.path}</b><p>{[f.part && D.part, f.stage && D.stage, m.state === 'active' && f.to && f.to > Date.now() + 864e5 && m.id !== 'roadster' ? D.plan(day(lang, Math.min(f.to, f.until ?? f.to))) : null, m.over && f.to && f.to > m.end + 30 * 864e5 && D.dead, late && !m.stays.length && D.until(day(lang, f.to!)), broken && x.noPath].filter(Boolean).join(' ')}</p></div>}
+      {OUTER.includes(m.id) && <div className="tj-data is-edge"><b><i aria-hidden="true" />{x.edges.shock} · {x.edges.pause}</b><p>{x.edges.note} <a href="https://science.nasa.gov/mission/voyager/interstellar-mission/" target="_blank" rel="noopener">NASA</a></p></div>}
       {moving && !f.view && !m.legs.length && <div className="tj-data is-none"><b>{D.none}</b><p>{D.noneNote}</p></div>}
       <h3>{P.events}</h3>
       <ol className="tj-events">

@@ -10,9 +10,16 @@ export type Frame = 'stars' | 'sun' | 'moon';
 export interface SceneState extends SpaceState {
   view: View; frame: Frame; sel: string[]; /** the craft to follow */ lead?: string; toSun: string;
   /** the film of the whole history: the camera widens as the probes get farther */ film?: boolean;
+  /** names of the edges of the heliosphere with their distances, see HELIOSPHERE */ edges?: [shock: string, pause: string];
 }
 interface Line { id: string; calc: boolean; t: Float64Array; p: Float32Array; a: number; b: number }
 const DAY = 864e5, R = Math.PI / 180;
+/**
+ * Edges of the bubble of the solar wind where the Voyagers crossed them, in au from the Sun (https://science.nasa.gov/mission/voyager/interstellar-mission/):
+ * termination shock: Voyager 1 at 94 au in December 2004, Voyager 2 at 84 au in August 2007; heliopause: Voyager 1 on 25 August 2012 (NASA: about 122 au,
+ * 121.6 au in the Horizons path), Voyager 2 on 5 November 2018 (119.0 au in the Horizons path). The bubble is not round: one circle in the middle of each pair.
+ */
+export const HELIOSPHERE = { shock: [84, 94], pause: [119, 121.6] } as const;
 
 export class Scene extends Space<SceneState> {
   private lines: Line[] = []; private built = '';
@@ -38,7 +45,8 @@ export class Scene extends Space<SceneState> {
       let any = false;
       for (const m of sun) {
         const p = pathOf(this.world, m.id);
-        if (p) { any = true; const stop = Math.max(min, tdb(Date.now())); for (let i = 0; i < p.t.length; i++) if (p.t[i] <= stop || m.legs.length) add(this.unit([p.p[3 * i], p.p[3 * i + 1], p.p[3 * i + 2]], p.t[i], u)); const w = whereIs(this.world, m, t); if (w?.center === 'sun') add(this.unit(w.pos, min, u)); }
+        // the whole path, also the predicted part after today: otherwise the dashed future of a craft leaving the solar system runs off the picture
+        if (p) { any = true; for (let i = 0; i < p.t.length; i++) add(this.unit([p.p[3 * i], p.p[3 * i + 1], p.p[3 * i + 2]], p.t[i], u)); const w = whereIs(this.world, m, t); if (w?.center === 'sun') add(this.unit(w.pos, min, u)); }
         for (const l of m.legs) { any = true; for (let i = 0; i <= 20; i++) { const x = l[0] + (l[1] - l[0]) * i / 20; add(this.unit(legAt(l, x), x, u)); } }
       }
       if (any) { add(this.unit(bodyAt(this.world, 'earth', min, 'sun'), min, u)); ball(Math.pow(1.05, this.g)); }
@@ -83,11 +91,19 @@ export class Scene extends Space<SceneState> {
       const m = this.world.by.get(id); if (!m) continue;
       const p = pathOf(this.world, id);
       if (p && m.f.view === view) {
-        let i0 = 0, i1 = p.t.length - 1, a = p.t[0], b = p.t[i1];
-        if (view === 'earth' && b - a > 500 * 1440) { a = Math.max(a, min - 200 * 1440); b = Math.min(b, min + 200 * 1440); if (b <= a) continue; i0 = seek(p.t, a); i1 = Math.min(p.t.length - 1, seek(p.t, b) + 1); }
-        const ts: number[] = [], ps: number[] = [], put = (i: number, x: number) => { between(p, i, i + 1, x, o); this.unit(o, x, u); ts.push(x); ps.push(u[0], u[1], u[2]); };
-        for (let i = i0; i < i1; i++) { const t0 = Math.max(a, p.t[i]), t1 = Math.min(b, p.t[i + 1]); if (t1 <= t0) continue; const n = Math.min(160, this.parts(p, i, view === 'earth' && frame !== 'stars' ? (t1 - t0) / (frame === 'moon' ? 500 : 2500) : 1)); for (let k = 0; k < n; k++) put(i, t0 + (t1 - t0) * k / n); if (i === i1 - 1) put(i, t1); }
-        this.lines.push({ id, calc: false, t: Float64Array.from(ts), p: Float32Array.from(ps), a, b });
+        const first = p.t[0], last = p.t[p.t.length - 1], spans: [number, number][] = [[first, last]];
+        // years of loops around L1 or L2 would hide each other: 200 days around the moment, and always the way out from the launch
+        if (view === 'earth' && last - first > 500 * 1440) {
+          const a = Math.max(first, min - 200 * 1440), b = Math.min(last, min + 200 * 1440), out = Math.min(last, first + 200 * 1440);
+          spans.length = 0;
+          if (b <= a) spans.push([first, out]); else if (out >= a) spans.push([first, b]); else spans.push([first, out], [a, b]);
+        }
+        for (const [a, b] of spans) {
+          const i0 = seek(p.t, a), i1 = Math.min(p.t.length - 1, seek(p.t, b) + 1);
+          const ts: number[] = [], ps: number[] = [], put = (i: number, x: number) => { between(p, i, i + 1, x, o); this.unit(o, x, u); ts.push(x); ps.push(u[0], u[1], u[2]); };
+          for (let i = i0; i < i1; i++) { const t0 = Math.max(a, p.t[i]), t1 = Math.min(b, p.t[i + 1]); if (t1 <= t0) continue; const n = Math.min(160, this.parts(p, i, view === 'earth' && frame !== 'stars' ? (t1 - t0) / (frame === 'moon' ? 500 : 2500) : 1)); for (let k = 0; k < n; k++) put(i, t0 + (t1 - t0) * k / n); if (t1 === b || i === i1 - 1) put(i, t1); }
+          if (ts.length > 1) this.lines.push({ id, calc: false, t: Float64Array.from(ts), p: Float32Array.from(ps), a, b });
+        }
       }
       if (view === 'sun') for (const l of m.legs) {
         const n = 120, ts = new Float64Array(n + 1), ps = new Float32Array(3 * n + 3);
@@ -163,7 +179,16 @@ export class Scene extends Space<SceneState> {
     for (const d of dots) if (sel.includes(d.m.id) || hover === `craft:${d.m.id}`) this.label(d.m.name, d.x, d.y, { bold: true, size: 13, gap: 13, must: true });
     for (const b of bodies) { const n = at.get(b.k) ?? 0, main = b.k !== 'pluto' || this.w > 560 || z > 120; if (main) this.label(this.s.name(b.k), b.x, b.y, { gap: b.r + (b.k === 'saturn' ? 9 : 5), color: ink.ink, bold: !!n, pill: n > 0 && !w.small[b.k] ? String(n) : undefined, must: hover === `body:${b.k}` }); }
     this.rings();
+    this.heliosphere();
     if (!sel.length || this.w > 700) for (const d of dots) if (!sel.includes(d.m.id) && hover !== `craft:${d.m.id}`) this.label(d.m.name.replace(/ \(.*/, '').replace('Nancy Grace ', ''), d.x, d.y, { size: 11, gap: 7, color: ink.muted });
+  }
+  /** Termination shock and heliopause as dashed circles, once they are large enough to mean something on the screen. */
+  private heliosphere() {
+    const e = this.s.edges; if (!e) return;
+    for (const [[a, b], label] of [[HELIOSPHERE.shock, e[0]], [HELIOSPHERE.pause, e[1]]] as const) {
+      const r = Math.pow((a + b) / 2, this.g), R0 = r * this.cam.z;
+      if (R0 > 36 && R0 < Math.max(this.w, this.h) * 4) this.ring(r, label, this.ink.sun);
+    }
   }
   private cache: { day: number; list: Mission[] } = { day: -1, list: [] };
   private moving(t: number) { const day = Math.floor(t / 36e5) + this.s.sel.join().length / 1e3; if (this.cache.day !== day) this.cache = { day, list: this.world.missions.filter((m) => flying(m, t) || (this.s.sel.includes(m.id) && m.result !== 'fail' && m.result !== 'stuck')) }; return this.cache.list; }

@@ -92,6 +92,7 @@ export const MISSIONS = [
   { id: 'gaia', h: -139479, cospar: '2013-074', view: earth, stop: '2025-03-27' },
   { id: 'dscovr', h: -78, cospar: '2015-007', view: earth },
   { id: 'lisa-pathfinder', h: -141043, cospar: '2015-070', view: earth },
+  { id: 'tess', h: -95, cospar: '2018-038', view: earth },   // high orbit around the Earth in step with the Moon
   { id: 'webb', h: -170, cospar: '2021-130', view: earth },
   { id: 'euclid', h: -680, cospar: '2023-092', view: earth },
   { id: 'aditya-l1', h: -156, cospar: '2023-132', view: earth },

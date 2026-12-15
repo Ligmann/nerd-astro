@@ -152,6 +152,7 @@ html[data-night="1"] .tj { --tj-s0: #ffd9d9; --tj-s1: #c88080; --tj-s2: #e89a9a;
 .tj-data b { display: flex; align-items: center; gap: 9px; font-weight: 600; }
 .tj-data i { flex: none; width: 22px; border-top: 3px solid var(--c); }
 .tj-data.is-calc i { border-top-style: dotted; }
+.tj-data.is-edge i { border-top: 2px dashed var(--tj-sun); }
 .tj-data p { margin-top: 3px; color: var(--muted); line-height: 1.45; }
 .tj-data p:empty { display: none; }
 .tj-data.is-none { padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); }

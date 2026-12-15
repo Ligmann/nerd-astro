@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { SatRec } from 'satellite.js';
 import { u, type Lang } from '@/lib/site';
 import { ORBIT_TEXT } from '@/lib/orbit/text';
@@ -8,7 +8,10 @@ import { CLOUDS, buildIndex, norm, type SearchIndex } from '@/lib/orbit/search';
 import { CSS, DIMS, Facets, ISS, clusters, filterView, type Dim, type View } from '@/lib/orbit/groups';
 import { GROUP_TEXT, count, groupLabel, missingText } from '@/lib/orbit/groups-text';
 import { Clock } from '@/lib/orbit/clock';
-import type { OrbitScene } from '@/lib/orbit/scene';
+import type { FarDot, OrbitScene } from '@/lib/orbit/scene';
+import type { FarGroup, FarItem } from '@/lib/orbit/far';
+import type { World } from '@/lib/trajectory/data';
+import type { FarInfo } from './OrbitFar';
 import type { PassResult } from '@/lib/orbit/astro';
 import type { FromWorker, ToWorker } from '@/lib/orbit/protocol';
 import OrbitSearch from './OrbitSearch';
@@ -25,9 +28,13 @@ const PINNED = [ISS, CSS, 20580];
 const PIN_NAME: Record<number, string> = { 25544: 'ISS', 48274: 'Tiangong', 20580: 'Hubble' };
 const STATION = CATS.indexOf('station'), DEBRIS = CATS.indexOf('debris'), NONE: number[] = [];
 const WIDE = '(min-width: 1000px)';
+// the list of craft beyond the catalogue, with its panel and its data, comes only when it is opened
+const FarList = lazy(() => import('./OrbitFar').then((m) => ({ default: m.FarList })));
+const FarPanel = lazy(() => import('./OrbitFar').then((m) => ({ default: m.FarPanel })));
+type FarData = { world: World; far: typeof import('@/lib/orbit/far'); color: Record<FarGroup, string> };
 
 /** The whole live orbit page: globe, search, switches, object panel, time control, passes. */
-export default function OrbitApp({ lang }: { lang: Lang }) {
+export default function OrbitApp({ lang, far }: { lang: Lang; far: FarInfo }) {
   const t = ORBIT_TEXT[lang], g = GROUP_TEXT[lang];
   const nf = useMemo(() => new Intl.NumberFormat(lang), [lang]);
   const frame = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
@@ -55,6 +62,15 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
   const [site, setSite] = useState<Site | null>(null);
   const [glReady, setGlReady] = useState(0);
   const [full, setFull] = useState({ can: false, on: false });
+  // craft beyond the catalogue: is the list open, the chosen one, its data, the filters of the list
+  const [farOpen, setFarOpen] = useState(false);
+  const [farSel, setFarSel] = useState('');
+  const [farData, setFarData] = useState<FarData | null>(null);
+  const [farFail, setFarFail] = useState(false);
+  const [farTry, setFarTry] = useState(0);
+  const [farGroup, setFarGroup] = useState<FarGroup | ''>('');
+  const [farQ, setFarQ] = useState('');
+  const [farHour, setFarHour] = useState(0);
 
   const ix = useMemo<SearchIndex | null>(() => (c ? buildIndex(c) : null), [c]);
   const counts = useMemo(() => { const a = CATS.map(() => 0); c?.cat.forEach((k) => a[k]++); return a; }, [c]);
@@ -104,7 +120,7 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
     if (opts.follow !== undefined) setFollow(opts.follow);
   }, []);
   const writeUrl = useCallback((id: number | null) => setParams({ sat: id === null ? '' : String(id) }), []);
-  const userPick = useCallback((i: number) => { choose(i, { follow: true }); if (c) writeUrl(i < 0 ? null : c.id[i]); }, [c, choose, writeUrl]);
+  const userPick = useCallback((i: number) => { choose(i, { follow: true }); if (i >= 0) setFarSel(''); if (c) writeUrl(i < 0 ? null : c.id[i]); }, [c, choose, writeUrl]);
   const mobile = (el: Element | null | undefined) => { if (!wide) el?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
   const mobileRef = useRef(mobile);
   mobileRef.current = mobile;
@@ -170,11 +186,21 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
             if (i >= 0) { d.textContent = nameOf.current(i); d.style.transform = `translate(${Math.round(x + 14)}px, ${Math.round(y + 12)}px)`; }
           },
           onFrame: (list, fps) => {
+            // names of far craft: the chosen one first, then any that does not cover a name already placed (craft near L1 sit close together)
+            const boxes: [number, number, number, number][] = [], chosen = farSelRef.current;
+            const far = list.filter((m) => m.id[0] === 'f' && m.visible).sort((a, b) => Number(b.id === `f:${chosen}`) - Number(a.id === `f:${chosen}`));
+            const hide = new Set<string>();
+            for (const m of far) {
+              const d = marks.current.get(m.id), w = (d?.textContent?.length ?? 6) * 7.4 + 22, left = m.x > el.clientWidth - edge.current + 60;
+              const b: [number, number, number, number] = [left ? m.x - w : m.x, m.y - 14, left ? m.x : m.x + w, m.y + 14];
+              if (boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) hide.add(m.id); else boxes.push(b);
+            }
             for (const m of list) {
+              if (hide.has(m.id)) { m.visible = false; }
               const d = marks.current.get(m.id); if (!d) continue;
               d.style.opacity = m.visible ? '1' : '0';
-              if (m.id[0] === 'c') d.style.visibility = m.visible ? 'visible' : 'hidden';      // hidden buttons must not take the focus
-              if (m.visible && m.id[0] === 'c') d.classList.toggle('is-left', m.x > el.clientWidth - edge.current + 60);
+              if (m.id[0] === 'c' || m.id[0] === 'f') d.style.visibility = m.visible ? 'visible' : 'hidden';      // hidden buttons must not take the focus
+              if (m.visible && (m.id[0] === 'c' || m.id[0] === 'f')) d.classList.toggle('is-left', m.x > el.clientWidth - edge.current + 60);
               if (m.visible && m.id === 'sel') d.classList.toggle('is-left', m.x > el.clientWidth - edge.current);
               if (m.visible) d.style.transform = `translate(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px)`;
             }
@@ -203,12 +229,55 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
   useEffect(() => { scene.current?.setLabels(labels); }, [labels, glReady]);
   useEffect(() => { if (started.current) setParams(view ? { cat: CATS[view.cat], f: Object.entries(view.f).map((x) => x.join(':')).join(',') } : { cat: '', f: '' }); }, [view]);
   useEffect(() => { scene.current?.setSite(site); }, [site, glReady]);
-  useEffect(() => { if (wide) scene.current?.setInsets(legend ? 320 : 0, rec ? 350 : 0, 0, 96); else scene.current?.setInsets(0, 0, 64, 0); }, [wide, legend, rec, glReady]);
   useEffect(() => {
     if (!scene.current || !c) return;
     scene.current.select(sel, rec, sel >= 0);
   }, [sel, rec, c, glReady]);
   useEffect(() => { scene.current?.setFollow(follow && sel >= 0); }, [follow, sel, glReady]);
+
+  /* craft beyond the catalogue */
+  useEffect(() => {
+    if (!farOpen || farData) return;
+    let off = false; setFarFail(false);
+    Promise.all([import('@/lib/trajectory/data'), import('@/lib/orbit/far'), import('./OrbitFar')])
+      .then(([d, f, k]) => d.loadWorld().then((world) => { if (!off) setFarData({ world, far: f, color: k.FAR_COLOR }); }))
+      .catch(() => { if (!off) setFarFail(true); });
+    return () => { off = true; };
+  }, [farOpen, farTry, farData]);
+  useEffect(() => {
+    if (!farOpen) return;
+    const f = () => setFarHour(Math.floor(clock.current!.now() / 36e5));
+    f(); const k = setInterval(f, 3000); return () => clearInterval(k);
+  }, [farOpen]);
+  const farList = useMemo<FarItem[]>(() => (farData ? farData.far.farItems(farData.world, farHour ? farHour * 36e5 : clock.current!.now()) : []), [farData, farHour]);
+  const farNear = useMemo(() => (farData ? farList.filter((it) => it.m && farData.far.NEAR_GROUPS.includes(it.group)) : []), [farData, farList]);
+  const farFitted = useRef(false);
+  const atMoon = (id: string) => farList.find((it) => it.id === id)?.group === 'moon';
+  const farSelRef = useRef(farSel);
+  farSelRef.current = farSel;
+  useEffect(() => {
+    const s = scene.current; if (!s) return;
+    if (!farOpen || !farData) { s.setFar(null, null); farFitted.current = false; return; }
+    const { world, far: f, color } = farData;
+    s.setFar(farNear.map((it): FarDot => ({ id: it.id, color: color[it.group], at: (ms) => f.geoEquator(world, it.m!, ms), span: it.group === 'high' ? 14 : 100 })), (ms) => f.moonEquator(world, ms));
+    s.selectFar(farSel, false);
+    if (!farFitted.current) { farFitted.current = true; if (farSel) s.selectFar(farSel, true, atMoon(farSel)); else s.fitFar(); }
+  }, [farOpen, farData, farNear, glReady]);      // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { scene.current?.selectFar(farSel, false); }, [farSel, glReady]);
+  useEffect(() => { if (started.current) setParams({ far: farOpen ? farSel || '1' : '' }); }, [farOpen, farSel]);
+  const pickFar = (id: string) => {
+    setFarSel(id); if (sel >= 0) userPick(-1); setFollow(false);
+    scene.current?.selectFar(id, true, atMoon(id));
+    if (!wide) mobile(frame.current);
+  };
+  const openFar = () => { setFarOpen(true); setView(null); setLegend(true); requestAnimationFrame(() => mobileRef.current(frame.current?.querySelector('.orb__legend'))); };
+  const closeFar = () => { setFarOpen(false); setFarSel(''); setFarGroup(''); setFarQ(''); scene.current?.overview(); };
+  const farItem = farSel ? farList.find((it) => it.id === farSel) : undefined;
+  const farNames = useMemo(() => ({ names: far.names, label: far.text.open, onPick: (id: string) => { openFar(); pickFarRef.current(id); } }), [far]);      // eslint-disable-line react-hooks/exhaustive-deps
+  const pickFarRef = useRef(pickFar);
+  pickFarRef.current = pickFar;
+  const panelOpen = !!rec || !!farItem;
+  useEffect(() => { if (wide) scene.current?.setInsets(legend ? 320 : 0, panelOpen ? 350 : 0, 0, 96); else scene.current?.setInsets(0, 0, 64, 0); }, [wide, legend, panelOpen, glReady]);
 
   /* first view: from the address (?cat=rocket&f=family:proton and ?sat=25544), otherwise everything with the ISS chosen */
   const started = useRef(false);
@@ -224,6 +293,8 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
       setView({ cat, f, q: '' }); setLegend(true); fitNext.current = i === undefined ? 0.9 : 0;
     }
     started.current = true;
+    const fq = q.get('far');
+    if (fq && cat < 0 && i === undefined) { setFarOpen(true); setLegend(true); if (fq !== '1') setFarSel(fq); return; }
     if (i !== undefined) choose(i, { follow: true });
     else if (cat < 0) { const iss = ix.byId.get(ISS); if (iss !== undefined) choose(iss, { follow: true }); }
   }, [ix, facets, choose]);
@@ -296,13 +367,19 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
                   const name = titleOf(l.head), n = count(l.n, g.obj, lang, nf);
                   return <div key={l.id} ref={setMark(l.id)} className="orb__mark orb__mark--many" style={{ ['--c' as string]: CAT_COLOR[CATS[c.cat[l.i]]], opacity: 0, visibility: 'hidden' }}><button type="button" aria-label={g.members(name, n)} title={g.members(name, n)} onClick={() => openJoined(l)}>{name}<b>{l.n}</b></button></div>;
                 })}
+                {farOpen && farData && farNear.map((it) => (
+                  <div key={it.id} ref={setMark(`f:${it.id}`)} className={`orb__mark orb__mark--far${it.id === farSel ? ' is-on' : ''}`} style={{ ['--c' as string]: farData.color[it.group], opacity: 0, visibility: 'hidden' }}>
+                    <button type="button" aria-pressed={it.id === farSel} onClick={() => pickFar(it.id)}>{shortName(it.name)}</button>
+                  </div>
+                ))}
+                {farOpen && farData && <div ref={setMark('f:moon')} className="orb__mark orb__mark--far orb__mark--moon" style={{ opacity: 0, visibility: 'hidden' }}><span>{far.text.moon}</span></div>}
               </div>
               {!c && !fail && gl !== 'none' && <div className="orb__load" role="status"><i /><span>{t.loading}</span></div>}
               {fail && <div className="orb__msg" role="alert"><p>{t.err.data}</p><button type="button" className="orb__btn" onClick={() => setAttempt((a) => a + 1)}>{t.err.retry}</button></div>}
               {gl !== 'ok' && !fail && <div className="orb__msg" role="alert"><p>{gl === 'none' ? t.err.webgl : t.err.lost}</p></div>}
             </div>
 
-            <OrbitSearch t={t} nf={nf} ix={ix} onPick={userPick} />
+            <OrbitSearch t={t} nf={nf} ix={ix} onPick={userPick} far={farNames} />
 
             <div className="orb__tools" role="group">
               <Tool label={t.tools.in} onClick={() => scene.current?.zoom(0.75)} d="M12 5v14M5 12h14" />
@@ -315,18 +392,26 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
 
             <OrbitTime t={t} lang={lang} clock={clock.current} />
 
+            {farItem && farData && !rec && <Suspense fallback={null}><FarPanel key={farItem.id} lang={lang} info={far} world={farData.world} it={farItem} clock={clock.current} onClose={() => setFarSel('')} onShow={() => scene.current?.selectFar(farItem.id, true, farItem.group === 'moon')} /></Suspense>}
+
             {c && rec && <OrbitPanel key={sel} t={t} lang={lang} nf={nf} c={c} index={sel} rec={rec} clock={clock.current} follow={follow} onFollow={setFollow} onClose={() => userPick(-1)} twins={twins} onPick={userPick} onList={view ? () => mobile(frame.current?.querySelector('.orb__legend')) : undefined} />}
 
             <div className={`orb__legend${legend ? '' : ' is-off'}`}>
               <button type="button" className="orb__lhead" aria-expanded={legend} aria-label={legend ? t.legend.hide : t.legend.show} onClick={() => setLegend((v) => !v)}>
                 <b>{t.legend.title}</b><span>{c ? nf.format(shown) : ''}</span><i aria-hidden="true" />
               </button>
-              {legend && view && c && facets && ix && (
+              {legend && farOpen && (
+                <Suspense fallback={<div className="orb__lbody"><p className="orb-l__p" role="status">{far.text.loading}</p></div>}>
+                  <FarList lang={lang} info={far} world={farData?.world ?? null} failed={farFail} items={farList} clock={clock.current} sel={farSel} group={farGroup} q={farQ}
+                           onGroup={setFarGroup} onQ={setFarQ} onPick={pickFar} onBack={closeFar} onRetry={() => setFarTry((n) => n + 1)} onFit={() => { setFollow(false); scene.current?.fitFar(); mobile(frame.current); }} />
+                </Suspense>
+              )}
+              {legend && !farOpen && view && c && facets && ix && (
                 <OrbitList key={view.cat} t={t} lang={lang} nf={nf} c={c} facets={facets} names={ix.names} named={named} view={view} onView={(v) => { if (v.f !== view.f && !follow) fitNext.current = 0.9; setView(v); }} items={items ?? NONE} spots={spots} sel={sel}
                            onPick={(i) => { userPick(i); mobile(frame.current); }} onBack={close} where={where} ghost={ghost} onGhost={setGhost}
                            onFit={() => { setFollow(false); scene.current?.fitShown(1); mobile(frame.current); }} />
               )}
-              {legend && !view && (
+              {legend && !view && !farOpen && (
                 <div className="orb__lbody">
                   <div className="orb__lall">
                     <button type="button" onClick={() => setOn(CATS.map(() => true))}>{t.legend.all}</button>
@@ -342,6 +427,7 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
                       </li>
                     ))}
                   </ul>
+                  <button type="button" className="orb__farbtn" onClick={openFar}><span><b>{far.text.open}</b><small>{far.text.openHint}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
                   {clouds.length > 0 && (
                     <div className="orb__clouds">
                       <b>{t.legend.clouds}</b><small>{t.legend.cloudsHint}</small>
@@ -371,6 +457,9 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
     </>
   );
 }
+
+/** Names on the globe: short, the list and the panel have the full ones. */
+const shortName = (n: string) => n.replace(/ \(.*/, '').replace(/^Nancy Grace Roman Space Telescope$/, 'Roman').replace(/^James Webb Space Telescope$/, 'Webb').replace(/ Geocorona Observatory$/, '');
 
 /** Changes the address without a new entry in the history; an empty value removes the parameter. */
 function setParams(p: Record<string, string>) {

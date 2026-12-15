@@ -36,7 +36,7 @@ export function moment(lang: Lang, m: Moment, e: Entry): string {
     case 'land': return `Landed on ${B(1)}`; case 'crash': return e.events.some((x) => x.kind === 'orbit') && b === 'mars' ? 'The lander crashed on Mars' : `Crashed on ${B(1)}`;
     case 'impact': return `Hit ${B(1)} as planned`; case 'entry': return `Entered the atmosphere of ${B(1)}`;
     case 'lost': return 'Contact lost'; case 'end': return 'End of the mission'; case 'return': return 'Back on Earth'; case 'sample': return `Collected samples on ${B(1)}`;
-    case 'depart': return `Left ${B(1)}`; case 'reentry': return 'Burned up in the atmosphere of Earth'; case 'point': return `Reached ${B(1)}`; case 'near': return 'Closest approach to the Sun'; default: return 'Entered interstellar space';
+    case 'depart': return `Left ${B(1)}`; case 'reentry': return 'Burned up in the atmosphere of Earth'; case 'point': return `Reached ${B(1)}`; case 'near': return 'Closest approach to the Sun'; case 'shock': return 'Crossed the termination shock, where the solar wind slows down'; default: return 'Entered interstellar space';
   }
   if (lang === 'pl') switch (k) {
     case 'launch': return e.result === 'fail' ? 'Start, rakieta zawiodła' : 'Start';
@@ -45,7 +45,7 @@ export function moment(lang: Lang, m: Moment, e: Entry): string {
     case 'land': return ground || b === 'titan' ? `Lądowanie na ${B(1)}` : `Lądowanie na ${B(1)}`; case 'crash': return e.events.some((x) => x.kind === 'orbit') && b === 'mars' ? 'Lądownik rozbił się na Marsie' : `Rozbicie się na ${B(1)}`;
     case 'impact': return `Planowe uderzenie w ${b === 'moon' ? 'Księżyc' : b === 'mercury' ? 'Merkurego' : COMET.includes(b) ? `kometę ${B(0)}` : `planetoidę ${B(0)}`}`; case 'entry': return `Wejście w atmosferę ${B(2)}`;
     case 'lost': return 'Utrata łączności'; case 'end': return 'Koniec misji'; case 'return': return 'Powrót na Ziemię'; case 'sample': return `Pobranie próbek z ${B(2)}`;
-    case 'depart': return `Odlot od ${B(2)}`; case 'reentry': return 'Spłonięcie w atmosferze Ziemi'; case 'point': return `Dotarcie do ${B(2)}`; case 'near': return 'Najbliżej Słońca'; default: return 'Wejście w przestrzeń międzygwiazdową';
+    case 'depart': return `Odlot od ${B(2)}`; case 'reentry': return 'Spłonięcie w atmosferze Ziemi'; case 'point': return `Dotarcie do ${B(2)}`; case 'near': return 'Najbliżej Słońca'; case 'shock': return 'Przejście przez szok końcowy, gdzie wiatr słoneczny zwalnia'; default: return 'Wejście w przestrzeń międzygwiazdową';
   }
   const on = b === 'moon' ? 'auf dem Mond' : b === 'mars' ? 'auf dem Mars' : b === 'venus' ? 'auf der Venus' : b === 'titan' ? 'auf Titan' : `auf ${COMET.includes(b) ? 'dem Kometen' : 'dem Asteroiden'} ${B(0)}`;
   const of = b === 'jupiter' || b === 'saturn' || b === 'mars' ? `des ${B(0)}` : `der ${B(0)}`;
@@ -56,7 +56,7 @@ export function moment(lang: Lang, m: Moment, e: Entry): string {
     case 'land': return `Landung ${on}`; case 'crash': return e.events.some((x) => x.kind === 'orbit') && b === 'mars' ? 'Der Lander zerschellte auf dem Mars' : `Aufschlag ${on}`;
     case 'impact': return `Geplanter Einschlag ${b === 'mercury' ? 'auf dem Merkur' : on}`; case 'entry': return `Eintritt in die Atmosphäre ${of}`;
     case 'lost': return 'Kontakt verloren'; case 'end': return 'Ende der Mission'; case 'return': return 'Zurück auf der Erde'; case 'sample': return `Probennahme ${on}`;
-    case 'depart': return `Abflug ${b === 'moon' ? 'vom Mond' : `vom ${COMET.includes(b) ? 'Kometen' : 'Asteroiden'} ${B(0)}`}`; case 'reentry': return 'In der Erdatmosphäre verglüht'; case 'point': return `Ankunft ${B(1)}`; case 'near': return 'Größte Annäherung an die Sonne'; default: return 'Eintritt in den interstellaren Raum';
+    case 'depart': return `Abflug ${b === 'moon' ? 'vom Mond' : `vom ${COMET.includes(b) ? 'Kometen' : 'Asteroiden'} ${B(0)}`}`; case 'reentry': return 'In der Erdatmosphäre verglüht'; case 'point': return `Ankunft ${B(1)}`; case 'near': return 'Größte Annäherung an die Sonne'; case 'shock': return 'Durchquerung des Terminationsschocks, wo der Sonnenwind langsamer wird'; default: return 'Eintritt in den interstellaren Raum';
   }
 }
 
@@ -66,6 +66,7 @@ const en = {
   loading: 'Loading flight paths…', failed: 'The flight paths could not be loaded.', retry: 'Try again', noPath: 'The path of this mission could not be loaded. The simplified one is shown.',
   views: { label: 'View', sun: 'Solar System', earth: 'Earth and Moon', back: 'Back to the map' },
   scale: { label: 'Distances', squeezed: 'Readable scale', real: 'True scale', squeezedNote: 'Outer distances are squeezed. Planets are drawn larger than they are.', realNote: 'Distances are true. Planets are drawn larger than they are.' },
+  edges: { shock: 'Termination shock 84–94 au', pause: 'Heliopause 119–122 au', note: 'The edges of the bubble of the solar wind are drawn where Voyager 1 and 2 crossed them.' },
   frame: { label: 'Fixed', stars: 'Stars', sun: 'Direction of the Sun', moon: 'Direction of the Moon' },
   tools: { in: 'Zoom in', out: 'Zoom out', fit: 'Show everything', tilt: 'Look from the side or from above', full: 'Full screen', exit: 'Leave full screen' },
   map: 'Map of the solar system. W, A, S and D move it, plus and minus zoom, 0 shows everything, the space bar plays and pauses.',
@@ -107,6 +108,7 @@ const pl: Text = {
   loading: 'Wczytywanie torów lotu…', failed: 'Nie udało się wczytać torów lotu.', retry: 'Spróbuj ponownie', noPath: 'Nie udało się wczytać toru tej misji. Widać wersję uproszczoną.',
   views: { label: 'Widok', sun: 'Układ Słoneczny', earth: 'Ziemia i Księżyc', back: 'Wróć do mapy' },
   scale: { label: 'Odległości', squeezed: 'Czytelna skala', real: 'Prawdziwa skala', squeezedNote: 'Dalsze odległości są ściśnięte. Planety są narysowane większe, niż są.', realNote: 'Odległości są prawdziwe. Planety są narysowane większe, niż są.' },
+  edges: { shock: 'Szok końcowy 84–94 au', pause: 'Heliopauza 119–122 au', note: 'Granice bańki wiatru słonecznego narysowano tam, gdzie przekroczyły je Voyager 1 i 2.' },
   frame: { label: 'Nieruchome', stars: 'Gwiazdy', sun: 'Kierunek Słońca', moon: 'Kierunek Księżyca' },
   tools: { in: 'Przybliż', out: 'Oddal', fit: 'Pokaż całość', tilt: 'Patrz z boku lub z góry', full: 'Pełny ekran', exit: 'Zamknij pełny ekran' },
   map: 'Mapa Układu Słonecznego. Klawisze W, A, S i D ją przesuwają, plus i minus zmieniają powiększenie, 0 pokazuje całość, spacja odtwarza i zatrzymuje.',
@@ -147,6 +149,7 @@ const de: Text = {
   loading: 'Flugbahnen werden geladen…', failed: 'Die Flugbahnen konnten nicht geladen werden.', retry: 'Erneut versuchen', noPath: 'Die Bahn dieser Mission konnte nicht geladen werden. Zu sehen ist die vereinfachte.',
   views: { label: 'Ansicht', sun: 'Sonnensystem', earth: 'Erde und Mond', back: 'Zurück zur Karte' },
   scale: { label: 'Abstände', squeezed: 'Übersichtlich', real: 'Maßstabsgetreu', squeezedNote: 'Große Abstände sind gestaucht. Die Planeten sind größer gezeichnet, als sie sind.', realNote: 'Die Abstände sind echt. Die Planeten sind größer gezeichnet, als sie sind.' },
+  edges: { shock: 'Terminationsschock 84–94 AE', pause: 'Heliopause 119–122 AE', note: 'Die Grenzen der Sonnenwindblase sind dort gezeichnet, wo Voyager 1 und 2 sie durchquert haben.' },
   frame: { label: 'Fixiert', stars: 'Sterne', sun: 'Richtung zur Sonne', moon: 'Richtung zum Mond' },
   tools: { in: 'Vergrößern', out: 'Verkleinern', fit: 'Alles zeigen', tilt: 'Von der Seite oder von oben', full: 'Vollbild', exit: 'Vollbild beenden' },
   map: 'Karte des Sonnensystems. W, A, S und D verschieben sie, Plus und Minus zoomen, 0 zeigt alles, die Leertaste startet und pausiert.',

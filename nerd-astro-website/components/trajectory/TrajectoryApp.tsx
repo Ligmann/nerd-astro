@@ -52,7 +52,7 @@ export default function TrajectoryApp({ lang, about, archive }: { lang: Lang; ab
   }, [tries]);
   useEffect(() => {
     if (!world || !canvas.current) return;
-    const s = new Scene(canvas.current, world, { view: 'sun', squeezed: wish.current?.squeezed ?? true, frame: 'sun', sel: [], follow: false, t: now.current, hover: null, name: (b) => body(lang, b), au: x.unit.au, toSun: x.side.toSun });
+    const s = new Scene(canvas.current, world, { view: 'sun', squeezed: wish.current?.squeezed ?? true, frame: 'sun', sel: [], follow: false, t: now.current, hover: null, name: (b) => body(lang, b), au: x.unit.au, toSun: x.side.toSun, edges: [x.edges.shock, x.edges.pause] });
     s.still = calm.current; s.live = true; s.onTime = (v, ended) => { setT(v); if (ended) setDir(0); }; s.onFollowEnd = () => setFollow(false);
     scene.current = s;
     // for tests and for the curious: the state of the drawing

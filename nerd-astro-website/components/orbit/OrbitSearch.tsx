@@ -2,18 +2,23 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import type { OrbitText } from '@/lib/orbit/text';
 import { CATS, CAT_COLOR } from '@/lib/orbit/catalog';
-import { search, type SearchIndex } from '@/lib/orbit/search';
+import { norm, search, type SearchIndex } from '@/lib/orbit/search';
 
 const QUICK = { iss: 25544, hubble: 20580, tiangong: 48274, chandra: 25867 } as const;
 
 /** Combobox over the whole catalogue plus quick picks. */
-export default function OrbitSearch({ t, nf, ix, onPick }: { t: OrbitText; nf: Intl.NumberFormat; ix: SearchIndex | null; onPick: (i: number) => void }) {
+/** far: craft that are not in the catalogue (Webb, Voyager...), found by name and opened in the list "Farther away". */
+export type FarNames = { names: [id: string, name: string, place: string][]; label: string; onPick: (id: string) => void };
+export default function OrbitSearch({ t, nf, ix, onPick, far }: { t: OrbitText; nf: Intl.NumberFormat; ix: SearchIndex | null; onPick: (i: number) => void; far?: FarNames }) {
   const id = useId(), input = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [act, setAct] = useState(0);
   const res = useMemo(() => (ix && q.trim().length > 1 ? search(ix, q) : null), [ix, q]);
   const items = res?.items ?? [];
+  const words = q.trim().length > 1 ? norm(q) : '';
+  const farHits = useMemo(() => (far && words ? far.names.filter(([id, name]) => norm(name).includes(words) || norm(id).includes(words)).slice(0, 5) : []), [far, words]);
+  const pickFar = (id: string) => { setOpen(false); setQ(''); far?.onPick(id); input.current?.blur(); };
   const pick = (i: number) => { setOpen(false); setQ(''); onPick(i); input.current?.blur(); };
   const move = (d: number) => {
     setOpen(true);
@@ -31,7 +36,7 @@ export default function OrbitSearch({ t, nf, ix, onPick }: { t: OrbitText; nf: I
                onChange={(e) => { setQ(e.target.value); setAct(0); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
                onKeyDown={(e) => {
                  if (e.key === 'ArrowDown') { e.preventDefault(); move(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
-                 else if (e.key === 'Enter') { e.preventDefault(); if (items.length) pick(items[act] ?? items[0]); }
+                 else if (e.key === 'Enter') { e.preventDefault(); if (items.length) pick(items[act] ?? items[0]); else if (farHits.length) pickFar(farHits[0][0]); }
                  else if (e.key === 'Escape') { if (q) setQ(''); else input.current?.blur(); }
                }} />
         {q && <button type="button" className="orb__x" aria-label={t.search.clear} onMouseDown={(e) => e.preventDefault()} onClick={() => { setQ(''); input.current?.focus(); }}>×</button>}
@@ -51,7 +56,13 @@ export default function OrbitSearch({ t, nf, ix, onPick }: { t: OrbitText; nf: I
               );
             })}
           </ul>
-          {!items.length && <p role="status">{t.search.none}</p>}
+          {farHits.length > 0 && <>
+            <p>{far!.label}</p>
+            <ul aria-label={far!.label}>
+              {farHits.map(([fid, name, place]) => <li key={fid} role="option" aria-selected={false} style={{ ['--c' as string]: '#d2a8ff' }} onMouseDown={(e) => { e.preventDefault(); pickFar(fid); }}><i aria-hidden="true" /><b>{name}</b><small>{place}</small></li>)}
+            </ul>
+          </>}
+          {!items.length && !farHits.length && <p role="status">{t.search.none}</p>}
           {!res.near && res.total > items.length && <p>{t.search.more(nf.format(res.total - items.length))}</p>}
         </div>
       )}

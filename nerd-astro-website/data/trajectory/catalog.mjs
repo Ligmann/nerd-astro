@@ -4,7 +4,7 @@
 //   result       fail = the rocket failed, stuck = never left Earth orbit, lost = contact lost on the way or before the goal, miss = missed the goal,
 //                part = reached only some of its goals, ok = success, way = still flying to its goal
 //   dates        kind[/body[/km]]@date, in UTC. Kinds: flyby, orbit, land, crash, impact (meant to hit), entry (into an atmosphere), lost (contact lost),
-//                end (end of the mission), return (back on Earth), sample, depart, reentry (burned up on Earth), point (reached L1 or L2), near (closest to the Sun),
+//                end (end of the mission), return (back on Earth), sample, depart, reentry (burned up on Earth), point (reached L1 or L2), near (closest to the Sun), shock (crossed the termination shock),
 //                edge (left the bubble of the solar wind). Plans: plan-flyby, plan-orbit, plan-land, plan-return
 //   !            at the end of the line: the flight works today (checked on 2026-12-14), ? = it may still work, not confirmed by a recent official source
 // Sources: A. Siddiqi, Beyond Earth (NASA SP-2018-4041) up to 2016; landing and crash times: GCAT, J. McDowell (planet4589.org); later flights: the agency pages in sources.ts.
@@ -168,8 +168,8 @@ viking-2|Viking 2|1975-083|mars|NASA|ok|orbit/mars@1976-08-07 land/mars@1976-09-
 luna-e8-412|Luna E-8-5M No. 412|1975-F05|moon|USSR|fail|
 helios-2|Helios 2|1976-003|sun|DFVLR/NASA|ok|near/sun@1976-04-17 end@1980-03-03
 luna-24|Luna 24|1976-081|moon|USSR|ok|orbit/moon@1976-08-14 land/moon@1976-08-18T06:36 depart/moon@1976-08-19T05:25 return@1976-08-22T17:55
-voyager-2|Voyager 2|1977-076|outer|NASA|ok|edge@2018-11-05|!
-voyager-1|Voyager 1|1977-084|outer|NASA|ok|edge@2012-08-25|!
+voyager-2|Voyager 2|1977-076|outer|NASA|ok|shock@2007-08 edge@2018-11-05|!
+voyager-1|Voyager 1|1977-084|outer|NASA|ok|shock@2004-12 edge@2012-08-25|!
 pioneer-venus-1|Pioneer Venus Orbiter|1978-051|venus|NASA|ok|orbit/venus@1978-12-04T15:58 end@1992-10-08T19:22
 pioneer-venus-2|Pioneer Venus Multiprobe|1978-078|venus|NASA|ok|entry/venus@1978-12-09
 isee-3|ISEE-3 / ICE|1978-079|small|NASA|ok|point/l1@1978-11-20 flyby/gz/7862@1985-09-11T11:02 end@1997-05-05
@@ -256,6 +256,7 @@ lisa-pathfinder|LISA Pathfinder|2015-070|space|ESA|ok|point/l1@2016-01-22 end@20
 tgo|ExoMars Trace Gas Orbiter|2016-017|mars|ESA/Roscosmos|ok|orbit/mars@2016-10-19 crash/mars@2016-10-19|!
 osiris-rex|OSIRIS-REx / OSIRIS-APEX|2016-055|small|NASA|ok|orbit/bennu@2018-12-03 sample/bennu@2020-10-20 depart/bennu@2021-05-10 return@2023-09-24 plan-orbit/apophis@2029-04|!
 roadster|Tesla Roadster|2018-017|sun|SpaceX|ok|
+tess|TESS|2018-038|space|NASA/MIT|ok||!
 insight|InSight|2018-042|mars|NASA|ok|land/mars@2018-11-26 end@2022-12-15
 marco-a|MarCO-A|2018-042|mars|NASA|ok|flyby/mars@2018-11-26 lost@2019-01-04
 marco-b|MarCO-B|2018-042|mars|NASA|ok|flyby/mars@2018-11-26 lost@2018-12-29

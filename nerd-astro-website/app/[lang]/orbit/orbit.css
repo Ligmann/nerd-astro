@@ -328,3 +328,37 @@ html[data-theme="dark"] .orb-pass__err { color: #ff7b72; }
 @media (max-width: 860px) { .orb-about__list { grid-template-columns: minmax(0, 1fr); } }
 
 @media (prefers-reduced-motion: reduce) { .orb__mark--sel i::after, .orb__panel { animation: none; } .orb__tools { transition: none; } }
+
+/* craft beyond the catalogue (components/orbit/OrbitFar.tsx) */
+.orb .orb__farbtn { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 9px 8px; border-top: 1px solid var(--line); text-align: left; border-radius: 0; }
+.orb__farbtn span { flex: 1; display: grid; gap: 1px; }
+.orb__farbtn b { font-weight: 600; }
+.orb__farbtn small { color: var(--muted); font-size: 12.5px; }
+.orb__farbtn svg { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.orb .orb__farbtn:hover { background: rgba(240, 246, 252, .06); }
+.orb .orb__farbtn:hover svg { stroke: var(--acc); }
+.orb-far__list { display: grid; gap: 2px; margin-top: 8px; padding: 0; list-style: none; }
+.orb .orb-far__list button { display: grid; grid-template-columns: 10px minmax(0, 1fr); column-gap: 9px; align-items: center; width: 100%; min-height: 44px; padding: 5px 8px; border-radius: 7px; text-align: left; }
+.orb-far__list i { grid-row: span 2; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.orb-far__list b { font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
+.orb-far__list small { color: var(--muted); font-size: 12.5px; }
+.orb .orb-far__list button:hover { background: rgba(240, 246, 252, .06); }
+.orb .orb-far__list button[aria-pressed="true"] { background: rgba(108, 182, 255, .18); }
+.orb .orb-far__retry { text-decoration: underline; color: var(--acc); }
+.orb-far__state { display: inline-block; margin-top: 8px; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; background: rgba(86, 211, 100, .15); color: #56d364; }
+.orb-far__state.is-unknown, .orb-far__state.is-planned { background: rgba(227, 179, 65, .15); color: #e3b341; }
+.orb-far__state.is-ended { background: rgba(139, 152, 168, .18); color: #a7b3c2; }
+.orb-far__what { margin-top: 10px; font-size: 13.5px; line-height: 1.5; }
+.orb-far__panel .orb__live4 { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.orb__mark--far::before { content: ''; position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid transparent; }
+.orb__mark--far.is-on::before { border-color: var(--c); }
+.orb .orb__mark--far button { position: absolute; left: 8px; top: -13px; min-height: 26px; padding: 0 8px; border-radius: 99px; background: rgba(5, 8, 14, .72); color: var(--c); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: auto; }
+.orb .orb__mark--far.is-left button { left: auto; right: 8px; }
+.orb .orb__mark--far button:hover, .orb .orb__mark--far button[aria-pressed="true"] { background: rgba(5, 8, 14, .92); outline: 1px solid var(--c); }
+.orb__mark--moon span { color: #c9d1d9; left: 12px; }
+@media (max-width: 999px) { .orb .orb__mark--far button { min-height: 32px; top: -16px; } .orb .orb__farbtn { min-height: 52px; } }
+.orb-far .orb-l__bar { grid-template-columns: minmax(0, 1fr); }
+.orb-far__panel .orb__live4 { grid-template-columns: 1fr 1fr; }
+.orb-far__panel .orb__live4 dd { font-size: 18px; white-space: normal; }
+.orb-far__panel .orb__live4 dd small { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.orb-far__panel .orb__live4 div:nth-child(3) { grid-column: 1 / -1; border-top: 1px solid var(--line); border-left: 0; padding-left: 0; }
