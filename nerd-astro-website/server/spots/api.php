@@ -140,11 +140,11 @@ if (mb_strlen($name) < 2) out(400, ['error' => 'name']);
 $place = txt($_POST['place'] ?? '', 60);
 $note = txt($_POST['note'] ?? '', 300);
 $target = txt($_POST['target'] ?? '', 60);
-$bortle = (int)($_POST['bortle'] ?? 0);
+$bortle = is_string($_POST['bortle'] ?? null) ? (int)$_POST['bortle'] : 0; // an array would become 1
 if ($bortle < 1 || $bortle > 9) $bortle = null;
 $sqm = filter_var($_POST['sqm'] ?? null, FILTER_VALIDATE_FLOAT);
 $sqm = ($sqm !== false && $sqm >= 15 && $sqm <= 22.5) ? round($sqm, 2) : null;
-$zone = preg_match('/^(0|[1-7][ab])$/', (string)($_POST['zone'] ?? '')) ? (string)$_POST['zone'] : null;
+$zone = is_string($_POST['zone'] ?? null) && preg_match('/^(0|[1-7][ab])$/', $_POST['zone']) ? $_POST['zone'] : null;
 
 $mod = moderation($MOD);
 $waiting = count(array_filter($mod['items'], fn($s) => ($s['status'] ?? '') === 'waiting'));

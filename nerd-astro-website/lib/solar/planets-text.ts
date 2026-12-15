@@ -19,19 +19,19 @@ export function title(lang: Lang, e: PlanetEvent): string {
   const great = e.kind === 'meeting' && two[0] === 'jupiter' && two[1] === 'saturn';
   if (lang === 'en') switch (e.kind) {
     case 'opposition': return `${N(0)} at opposition`; case 'conjunction': return two[0] === 'mercury' || two[0] === 'venus' ? `${N(0)} behind the Sun` : `${N(0)} in conjunction with the Sun`; case 'inferior': return `${N(0)} between Earth and the Sun`;
-    case 'east': return `${N(0)} farthest from the Sun, evening`; case 'west': return `${N(0)} farthest from the Sun, morning`; case 'transit': return `Transit of ${N(0)} across the Sun`;
+    case 'east': return `${N(0)} at greatest elongation east of the Sun, evening`; case 'west': return `${N(0)} at greatest elongation west of the Sun, morning`; case 'transit': return `Transit of ${N(0)} across the Sun`;
     case 'meeting': return great ? 'Great conjunction: Jupiter and Saturn' : `${name(lang, two[0])} close to ${name(lang, two[1])}`; case 'group': return two.length === 5 ? 'Five planets together in the sky' : `Four planets together: ${row(lang, two)}`;
     case 'perihelion': return `${N(0)} closest to the Sun`; case 'aphelion': return `${N(0)} farthest from the Sun`; case 'rings': return 'Saturn’s rings edge-on to Earth'; case 'ringsun': return 'Saturn’s rings edge-on to the Sun'; default: return `${N(0)} closest to Earth`;
   }
   if (lang === 'pl') switch (e.kind) {
     case 'opposition': return `Opozycja ${N(1)}`; case 'conjunction': return two[0] === 'mercury' || two[0] === 'venus' ? `${N(0)} za Słońcem` : `Koniunkcja ${N(1)} ze Słońcem`; case 'inferior': return `${N(0)} między Ziemią a Słońcem`;
-    case 'east': return `${N(0)} najdalej od Słońca, wieczorem`; case 'west': return `${N(0)} najdalej od Słońca, rano`; case 'transit': return `Przejście ${N(1)} przed tarczą Słońca`;
+    case 'east': return `${N(0)} w największej elongacji wschodniej, wieczorem`; case 'west': return `${N(0)} w największej elongacji zachodniej, rano`; case 'transit': return `Przejście ${N(1)} przed tarczą Słońca`;
     case 'meeting': return great ? 'Wielka koniunkcja Jowisza i Saturna' : `${name(lang, two[0])} blisko ${name(lang, two[1], 1)}`; case 'group': return two.length === 5 ? 'Pięć planet obok siebie na niebie' : `Cztery planety obok siebie: ${row(lang, two)}`;
     case 'perihelion': return `${N(0)} najbliżej Słońca`; case 'aphelion': return `${N(0)} najdalej od Słońca`; case 'rings': return 'Pierścienie Saturna ustawione bokiem do Ziemi'; case 'ringsun': return 'Pierścienie Saturna ustawione bokiem do Słońca'; default: return `${N(0)} najbliżej Ziemi`;
   }
   switch (e.kind) {
     case 'opposition': return `${N(0)} in Opposition`; case 'conjunction': return two[0] === 'mercury' || two[0] === 'venus' ? `${N(0)} hinter der Sonne` : `${N(0)} in Konjunktion mit der Sonne`; case 'inferior': return `${N(0)} zwischen Erde und Sonne`;
-    case 'east': return `${N(0)} am weitesten von der Sonne, abends`; case 'west': return `${N(0)} am weitesten von der Sonne, morgens`; case 'transit': return `${N(0)} zieht vor der Sonne vorbei`;
+    case 'east': return `${N(0)} in größter östlicher Elongation, abends`; case 'west': return `${N(0)} in größter westlicher Elongation, morgens`; case 'transit': return `${N(0)} zieht vor der Sonne vorbei`;
     case 'meeting': return great ? 'Große Konjunktion: Jupiter und Saturn' : `${name(lang, two[0])} nahe bei ${name(lang, two[1])}`; case 'group': return two.length === 5 ? 'Fünf Planeten beieinander am Himmel' : `Vier Planeten beieinander: ${row(lang, two)}`;
     case 'perihelion': return `${N(0)} der Sonne am nächsten`; case 'aphelion': return `${N(0)} am weitesten von der Sonne`; case 'rings': return 'Saturnringe von der Erde aus genau von der Seite'; case 'ringsun': return 'Saturnringe von der Sonne aus genau von der Seite'; default: return `${N(0)} der Erde am nächsten`;
   }
