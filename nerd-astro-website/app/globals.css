@@ -713,7 +713,7 @@ p { margin: 0; }
 
 /* drawn planet (illustration) */
 .planet { position: relative; display: block; aspect-ratio: 1; border-radius: 50%;
-  background: url(../public/img/jupiter.png) center / contain no-repeat;
+  background: url(../public/img/jupiter-v2.webp) center / contain no-repeat;   /* made from the Jupiter map, scripts/make-planet-icons.mjs */
   filter: blur(var(--pb, 0px)); transition: filter .35s, transform .14s linear; }
 .planet__spot { display: none; }
 .planet--sharp { filter: blur(var(--pb, 0px)) contrast(1.12) saturate(1.08); }

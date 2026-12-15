@@ -1,4 +1,5 @@
 'use client';
+import PlanetIcon from '@/components/solar/PlanetIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { NELM } from '@/lib/sky/engine';
 import { dsoMag, loadDso, type Dso } from '@/lib/sky/data';
@@ -57,7 +58,7 @@ export default function Tonight({ lang }: { lang: Lang }) {
         <Weather place={place} N={N} lang={lang} on={saved.weather} />
       </div>
 
-      <section className="sk-sec"><h2>{n_.planets}</h2>{!planets ? <p className="sk-dim">{n_.calc}</p> : planets === 'fail' ? <p>{n_.failed}</p> : !planets.length ? <p>{n_.planetsNone}</p> : <ul className="sk-pl">{planets.map((p) => { const v = need(p.mag, null, 5.8)!, how = v.level === 'eye' ? n_.vis.eye : v.level === 'bino' ? n_.vis.bino : n_.vis.scope; return <li key={p.name}><div><h3>{bodyName(p.name, lang)}</h3><p>{num(p.mag, lang, 1)} mag, {how}</p></div><div><b>{T(p.from)} – {T(p.to)}</b><p>{n_.topAt} {T(p.t)}, {Math.round(p.alt)}° {compass(p.az, lang)}</p></div><Link2 lang={lang} o={p.name} t={p.t} label={`${n_.inSky}: ${bodyName(p.name, lang)}`} /></li>; })}</ul>}</section>
+      <section className="sk-sec"><h2>{n_.planets}</h2>{!planets ? <p className="sk-dim">{n_.calc}</p> : planets === 'fail' ? <p>{n_.failed}</p> : !planets.length ? <p>{n_.planetsNone}</p> : <ul className="sk-pl">{planets.map((p) => { const v = need(p.mag, null, 5.8)!, how = v.level === 'eye' ? n_.vis.eye : v.level === 'bino' ? n_.vis.bino : n_.vis.scope; return <li key={p.name}><div><h3 className="sk-pl__h"><PlanetIcon k={p.name.toLowerCase()} size={22} />{bodyName(p.name, lang)}</h3><p>{num(p.mag, lang, 1)} mag, {how}</p></div><div><b>{T(p.from)} – {T(p.to)}</b><p>{n_.topAt} {T(p.t)}, {Math.round(p.alt)}° {compass(p.az, lang)}</p></div><Link2 lang={lang} o={p.name} t={p.t} label={`${n_.inSky}: ${bodyName(p.name, lang)}`} /></li>; })}</ul>}</section>
 
       <Objects lang={lang} place={place} noon={noon} />
 

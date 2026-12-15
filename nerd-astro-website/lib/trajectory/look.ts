@@ -78,7 +78,7 @@ function bands(c: CanvasRenderingContext2D, k: string, x: number, y: number, r: 
  * A body as a ball. light = direction to the Sun as [x, y] in the picture (side light) or [x, y, z] with z towards the viewer.
  * pole: a pole of the rings to use instead of the fixed one (moons view with the exact pole of Saturn).
  */
-export function drawBody(c: CanvasRenderingContext2D, ink: Record<string, string>, k: string, x: number, y: number, r: number, cam: View, light?: readonly number[], o: { rings?: boolean; pole?: Vec | null } = {}) {
+export function drawBody(c: CanvasRenderingContext2D, ink: Record<string, string>, k: string, x: number, y: number, r: number, cam: View, light?: readonly number[], o: { rings?: boolean; pole?: Vec | null; img?: HTMLImageElement | null } = {}) {
   const col = ink[k] ?? ink.small ?? '#888';
   if (k === 'sun') { const g = c.createRadialGradient(x - r * 0.2, y - r * 0.2, r * 0.1, x, y, r); g.addColorStop(0, tone(col, 0.75)); g.addColorStop(0.6, col); g.addColorStop(1, tone(col, -0.15)); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); return; }
   let lx = 0, ly = 0, kz = 1; if (light) { const n = Math.hypot(light[0], light[1], light[2] ?? 0) || 1; lx = light[0] / n; ly = light[1] / n; kz = (light[2] ?? 0) / n; }
@@ -89,7 +89,8 @@ export function drawBody(c: CanvasRenderingContext2D, ink: Record<string, string
   const s = Math.sqrt(Math.max(0, 1 - kz * kz)), hx = x + lx * r * 0.5 * (light ? Math.max(s, 0.25) : 0), hy = y + ly * r * 0.5 * (light ? Math.max(s, 0.25) : 0) - (light ? 0 : r * 0.3);
   const g = c.createRadialGradient(hx, hy, r * 0.05, x, y, r * 1.02); g.addColorStop(0, tone(col, 0.32)); g.addColorStop(0.55, col); g.addColorStop(1, tone(col, -0.38));
   c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-  if (r >= 4.5) bands(c, k, x, y, r, cam, col);
+  // the real face from the map of the planet (public/planets/disc), when it is there; the light of the Sun comes on top
+  if (o.img) { c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip(); c.drawImage(o.img, x - r, y - r, 2 * r, 2 * r); c.restore(); } else if (r >= 4.5) bands(c, k, x, y, r, cam, col);
   if (light && big && kz < 0.995) {
     // a soft terminator: a wider faint shadow, then the real one
     c.fillStyle = 'rgba(0,0,0,.22)'; night(c, x, y, r, lx, ly, Math.min(1, kz + 0.16)); c.fill();

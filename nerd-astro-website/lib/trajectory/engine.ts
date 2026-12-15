@@ -67,7 +67,7 @@ export class Space<S extends SpaceState = SpaceState> {
   }
   start() {
     this.ro.observe(this.c); this.mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-night'] });
-    this.colours(); this.resize(); this.pointers(); this.raf = requestAnimationFrame(this.loop); return this;
+    this.colours(); this.resize(); this.pointers(); this.loadFaces(); this.raf = requestAnimationFrame(this.loop); return this;
   }
   destroy() { this.gone = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.mo.disconnect(); this.off.forEach((f) => f()); }
   protected colours() { const s = getComputedStyle(this.c); for (const k of INK) this.ink[k] = s.getPropertyValue(`--tj-${k}`).trim() || '#888'; }
@@ -201,7 +201,11 @@ export class Space<S extends SpaceState = SpaceState> {
     if (o.must) { this.boxes.push({ x: x + gap, y: y - size / 2, w, h: size }); c.textBaseline = 'top'; c.strokeStyle = this.ink.bg; c.lineWidth = 3.5; c.strokeText(text, Math.min(x + gap, this.w - w - 4), y - size / 2); c.fillStyle = o.color ?? this.ink.ink; c.fillText(text, Math.min(x + gap, this.w - w - 4), y - size / 2); }
   }
   /** A body as a shaded ball: sun = direction to the Sun, [x, y] in the picture or [x, y, z] with z towards the viewer (look.ts). */
-  protected ball(k: string, x: number, y: number, r: number, sun?: readonly number[], o?: { rings?: boolean; pole?: Vec | null }) { drawBody(this.x, this.ink, k, x, y, r, this.cam, sun, o); }
+  protected ball(k: string, x: number, y: number, r: number, sun?: readonly number[], o?: { rings?: boolean; pole?: Vec | null }) { const img = this.faces.get(k); drawBody(this.x, this.ink, k, x, y, r, this.cam, sun, { ...o, img: img?.complete && img.naturalWidth ? img : null }); }
+  /** Faces of the planets made from their maps (scripts/make-planet-icons.mjs), a few kB each; until they come the balls are only shaded colour. */
+  protected faces = new Map<string, HTMLImageElement>();
+  protected loadFaces() { if (typeof Image === 'undefined') return; for (const k of ['mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']) { const i = new Image(); i.decoding = 'async'; i.onload = () => { this.dirty = true; }; i.src = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/planets/disc/${k}-v1.webp`; this.faces.set(k, i); } }
+
   protected draw() {
     const c = this.x, ink = this.ink;
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.fillStyle = ink.bg; c.fillRect(0, 0, this.w, this.h); this.hits = []; this.boxes = this.taken.slice();
