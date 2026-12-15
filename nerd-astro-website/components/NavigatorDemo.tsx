@@ -37,7 +37,7 @@ export default function NavigatorDemo({ src, label }: { src: string; label: stri
   };
   return (
     <div className="navdemo" ref={box} onPointerDown={() => { touched.current = true; }} onWheel={() => { touched.current = true; }}>
-      <div className="navdemo__view" aria-label={label}
+      <div className="navdemo__view" role="img" aria-label={label}
            style={{ backgroundImage: `url(${src})`, backgroundSize: `${zoom * 100}% ${zoom * 100}%`,
                     backgroundPosition: `${zoom === 1 ? 50 : ((c.x - vw / 2) / (1 - vw)) * 100}% ${zoom === 1 ? 50 : ((c.y - vh / 2) / (1 - vh)) * 100}%` }} />
       <div className="navdemo__panel">
