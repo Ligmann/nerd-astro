@@ -79,13 +79,14 @@ export class GlobeView {
     // the axis through the poles, and dashed the perpendicular to the orbit, to see the tilt
     const ax = new CylinderGeometry(0.012, 0.012, 3, 6), axm = new Mesh(ax, new ShaderMaterial({ vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}', fragmentShader: 'void main(){gl_FragColor=vec4(1.0,0.82,0.48,0.9);}' })); this.axisGroup.add(axm); this.parts.push(ax, axm.material as ShaderMaterial);
     const ng = new BufferGeometry(); ng.setAttribute('position', new Float32BufferAttribute([0, -1.6, 0, 0, 1.6, 0], 3)); const nm = new LineDashedMaterial({ color: 0x8aa0b8, dashSize: 0.06, gapSize: 0.05 }), nl = new Line(ng, nm); nl.computeLineDistances(); this.scene.add(nl); this.parts.push(ng, nm); this.normal = nl;
-    this.period = f.spin; this.ringed = !!rr; this.reset(); this.far = rr ? 22 : 10; this.dirty = true; this.onLoad(true);
+    this.period = f.spin; this.ringed = !!rr; this.reset(); this.dirty = true; this.onLoad(true);
   }
   private normal: Line | null = null;
   zoom(f: number) { this.dist = Math.min(this.far, Math.max(this.near, this.dist / f)); this.dirty = true; }
   turn(dyaw: number, dpitch: number) { this.yaw += dyaw; this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch + dpitch)); this.dirty = true; }
   private ringed = false;
-  reset() { this.yaw = -0.35; this.pitch = this.ringed ? 0.42 : 0.18; this.dist = this.ringed ? 11 : 4.6; this.dirty = true; }
+  /** start view: the whole body (with rings) fits also into a tall phone picture */
+  reset() { const fit = 1 / Math.min(1, this.cam.aspect || 1); this.yaw = -0.35; this.pitch = this.ringed ? 0.42 : 0.18; this.dist = (this.ringed ? 10.5 : 4.4) * fit; this.far = (this.ringed ? 22 : 10) * fit; this.dirty = true; }
   destroy() {
     this.gone = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.off.forEach((f) => f());
     for (const p of this.parts) p.dispose(); this.r.dispose(); this.r.forceContextLoss();

@@ -237,7 +237,7 @@ html[data-night="1"] .tj { --tj-s0: #ffd9d9; --tj-s1: #c88080; --tj-s2: #e89a9a;
   .tj-seg button, .tj .tj-now, .tj-chips button, .so-count button, .tj-list .so-more button { position: relative; }
   .tj-seg button::after, .tj .tj-now::after, .tj-chips button::after, .so-count button::after { content: ''; position: absolute; inset: -6px -2px; }
   .tj-seg button { min-height: 36px; } .tj .tj-btn { min-height: 44px; } .tj select, .tj input[type="date"], .tj input[type="search"] { min-height: 44px; }
-  .so-layers button { min-height: 44px; } .tj .tj-x { width: 44px; height: 44px; }
+  .so .so-layers button { min-height: 44px; } .tj .tj-x { width: 44px; height: 44px; } .tj .tj-now::after { inset: -8px -2px; }
 }
 @media (max-width: 559px) {
   .tj-btns button { flex: 1 1 0; max-width: 48px; } .tj-btns .tj-play { flex: none; max-width: none; }
