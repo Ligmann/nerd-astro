@@ -205,7 +205,7 @@ export class Walk {
     this.sunMesh.position.copy(s).multiplyScalar(D); this.sunMesh.scale.setScalar(D * 0.00465 * 9); this.sunMesh.lookAt(0, 0, 0); this.moved = true;
   }
   setMarks(m: Mark[]) {
-    this.marks = m.flatMap((k) => { if (k.id === 'earth') return [{ m: k, p: new Vector3() }]; const p = this.toXY(k.lat, k.lon); if (p.d > this.patch.w * 0.75) return []; const v = [0, 0, 0]; this.point(p.x, p.y, this.ground(p.x, p.y) + (k.up ?? 0) / 1000 + 0.02, v, 0); return [{ m: k, p: new Vector3(v[0], v[1], v[2]) }]; });
+    this.marks = m.flatMap((k) => { if (k.r) return []; if (k.id === 'earth') return [{ m: k, p: new Vector3() }]; const p = this.toXY(k.lat, k.lon); if (p.d > this.patch.w * 0.75) return []; const v = [0, 0, 0]; this.point(p.x, p.y, this.ground(p.x, p.y) + (k.up ?? 0) / 1000 + 0.02, v, 0); return [{ m: k, p: new Vector3(v[0], v[1], v[2]) }]; });
     this.moved = true;
   }
 

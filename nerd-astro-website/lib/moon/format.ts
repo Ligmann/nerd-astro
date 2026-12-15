@@ -12,8 +12,8 @@ export const monthKey = (t: number) => { const d = new Date(t); return `${d.getF
 export const month = (lang: Lang, m: number) => dtf(lang, { month: 'long' }).format(new Date(2026, m, 15));
 export const zoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone?.replace(/_/g, ' ') ?? 'UTC';
 /** 12°34′ N */
-export const coord = (lang: Lang, lat: number, lon: number) => {
-  const w = { en: 'NSEW', pl: 'NSEW', de: 'NSOW' }[lang], a = (v: number, p: string, m: string) => `${num(lang, Math.abs(v), 1)}° ${v < 0 ? m : p}`;
+export const coord = (lang: Lang, lat: number, lon: number, d = 1) => {
+  const w = { en: 'NSEW', pl: 'NSEW', de: 'NSOW' }[lang], a = (v: number, p: string, m: string) => `${num(lang, Math.abs(v), d)}° ${v < 0 ? m : p}`;
   return `${a(lat, w[0], w[1])}, ${a(lon, w[2], w[3])}`;
 };
 export const fill = (s: string, o: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(o[k] ?? ''));

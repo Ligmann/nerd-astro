@@ -16,14 +16,19 @@ import type { Lang } from '@/lib/site';
 import Phase from './Phase';
 import Place from './Place';
 import Landings from './Landings';
+import Bodies from './Bodies';
+import { CRAFT, UNTRACKED, loadCraft, pathAt, placeAt, span, type CraftData } from '@/lib/moon/craft';
+import { BODIES, PLANET, type BodyId } from '@/lib/moon/bodies';
+import { MORE } from '@/lib/moon/text-more';
 
-type Sel = { kind: 'name'; f: Feature } | { kind: 'site'; s: LandSite } | { kind: 'stop'; s: Stop } | { kind: 'point'; lat: number; lon: number };
+type Sel = { kind: 'name'; f: Feature } | { kind: 'site'; s: LandSite } | { kind: 'stop'; s: Stop } | { kind: 'point'; lat: number; lon: number } | { kind: 'craft'; id: string; lat: number; lon: number; alt: number };
 type Tour = { id: RouteId; stops: string[]; at: number; note: '' | 'full' | 'thin' };
 type Tab = 'now' | 'walks' | 'info';
 const RAD = Math.PI / 180, MEAN_SIZE = 2 * Math.asin(RM / MEAN_DISTANCE) / RAD;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const where = (s: Sel) => (s.kind === 'name' ? { lat: s.f.lat, lon: s.f.lon, km: s.f.km } : s.kind === 'point' ? { lat: s.lat, lon: s.lon, km: 0 } : s.kind === 'site' ? { lat: s.s.lat, lon: s.s.lon, km: 12 } : s.s);
-const icon = { in: 'M12 5v14M5 12h14', out: 'M5 12h14', names: 'M4 7h10M4 12h16M4 17h7', sky: 'M20 12a8 8 0 1 1-2.5-5.8M20 3v4h-4', full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', tilt: 'M3 17l6-9 4 6 2-3 6 6z', light: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' };
+const where = (s: Sel) => (s.kind === 'name' ? { lat: s.f.lat, lon: s.f.lon, km: s.f.km } : s.kind === 'point' || s.kind === 'craft' ? { lat: s.lat, lon: s.lon, km: 0 } : s.kind === 'site' ? { lat: s.s.lat, lon: s.s.lon, km: 12 } : s.s);
+const LANDED = new Set(['crew', 'rover', 'sample', 'soft', 'tipped']);
+const icon = { craft: 'M9.5 9.5l5 5M7 12l-3-3 3-3 3 3M17 12l3 3-3 3-3-3M12 7l2-2M5 19c1-3 3-5 6-6', in: 'M12 5v14M5 12h14', out: 'M5 12h14', names: 'M4 7h10M4 12h16M4 17h7', sky: 'M20 12a8 8 0 1 1-2.5-5.8M20 3v4h-4', full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', tilt: 'M3 17l6-9 4 6 2-3 6 6z', light: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' };
 const Svg = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 const compass = (az: number) => Math.round(((az % 360) + 360) % 360 / 45) % 8;
 const local = (t: number) => { const d = new Date(t - new Date(t).getTimezoneOffset() * 60e3); return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 16); };
@@ -46,7 +51,9 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
   const [ready, setReady] = useState(false), [failed, setFailed] = useState<'' | 'webgl' | 'lost' | 'load' | 'map'>(''), [loading, setLoading] = useState(1), [notice, setNotice] = useState('');
   const [names, setNames] = useState<Names | null>(null), [small, setSmall] = useState<Feature[] | null>(null), [origin, setOrigin] = useState<string[] | null>(null), [patches, setPatches] = useState<Record<string, Patch> | null>(null);
   const [tab, setTab] = useState<Tab>('now'), [sel, setSel] = useState<Sel | null>(null), [tour, setTour] = useState<Tour | null>(null), [study, setStudy] = useState(false), [showNames, setShowNames] = useState(true);
-  const [marks, setMarks] = useState<(Mark & { text: string; cls: string })[]>([]), [inWalk, setInWalk] = useState<Patch | null>(null), [walkBusy, setWalkBusy] = useState(false), [hud, setHud] = useState<{ lat: number; lon: number; alt: number; height: number; heading: number } | null>(null), [copied, setCopied] = useState(false), [hint, setHint] = useState(false);
+  const [marks, setMarks] = useState<(Mark & { text: string; cls: string; color?: string })[]>([]), [inWalk, setInWalk] = useState<Patch | null>(null), [walkBusy, setWalkBusy] = useState(false), [hud, setHud] = useState<{ lat: number; lon: number; alt: number; height: number; heading: number } | null>(null), [copied, setCopied] = useState(false), [hint, setHint] = useState(false);
+  const y = MORE[lang], [body, setBody] = useState<BodyId>('moon'), [craftOn, setCraftOn] = useState(true), [craft, setCraft] = useState<CraftData | null>(null), [clock, setClock] = useState(0);
+  const widths = useRef(new Map<string, number>()), boxes = useRef<[string, number, number, number][]>([]), tapRef = useRef<(x: number, y: number) => boolean>(() => false);
   const [view, setView] = useState<{ range: number; lat: number; lon: number } | null>(null), follow = useRef(true), [far, setFar] = useState(false), skyTurn = useRef(false), [sky, setSky] = useState(false);
 
   /* ---------- time ---------- */
@@ -73,14 +80,17 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches, net = (navigator as { connection?: { saveData?: boolean } }).connection;
     const weak = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
     const onFrame = (list: Placed[]) => {
-      const used: [number, number, number][] = [], width = stage.current?.clientWidth ?? 0;
+      const used: [number, number, number][] = [], width = stage.current?.clientWidth ?? 0, out: typeof boxes.current = [];
+      // widths are read once per label, before anything is moved, so that the browser does not lay out the page for every label
+      for (const p of list) { if (!widths.current.has(p.id)) { const el = labels.current.get(p.id); if (el) widths.current.set(p.id, el.offsetWidth); } }
       for (const p of list) {
         const el = labels.current.get(p.id);
         if (!el) continue;
-        const w = el.offsetWidth, flip = p.x + w > width - 4 && p.x - w > 0 && !el.classList.contains('is-sel'), left = flip ? p.x - w : p.x;
-        const clash = p.visible && used.some(([a, b, c]) => Math.abs(p.y - b) < 17 && left < a + c && left + w > a);
-        if (p.visible && !clash) { used.push([left, p.y, w]); el.toggleAttribute('data-flip', flip); el.style.transform = `translate(${left.toFixed(1)}px, ${p.y.toFixed(1)}px)`; el.style.visibility = 'visible'; } else el.style.visibility = 'hidden';
+        const w = widths.current.get(p.id) ?? 80, flip = p.x + w > width - 4 && p.x - w > 0 && !el.classList.contains('is-sel'), left = flip ? p.x - w : p.x;
+        const clash = p.visible && used.some(([a, b, c]) => Math.abs(p.y - b) < 17 && left - 3 < a + c && left + w + 3 > a);
+        if (p.visible && !clash) { used.push([left, p.y, w]); out.push([p.id, left, p.y, w]); el.toggleAttribute('data-flip', flip); el.style.transform = `translate(${left.toFixed(1)}px, ${p.y.toFixed(1)}px)`; el.style.visibility = 'visible'; } else el.style.visibility = 'hidden';
       }
+      boxes.current = out;
       if (s?.walk && performance.now() - lastHud > 120) { lastHud = performance.now(); setHud(s.walk.where()); }
     };
     import('@/lib/moon/scene').then(({ MoonScene: Scene }) => {
@@ -89,7 +99,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
         s = new Scene({
           canvas: canvas.current, asset, quality: weak ? 'light' : 'high', still, saveData: !!net?.saveData, onFrame,
           onView: (v) => { viewRef.current = v; if (!timer) timer = window.setTimeout(() => { timer = 0; const n = viewRef.current; if (n) setView({ range: n.range, lat: n.lat, lon: n.lon }); }, 180); },
-          onPick: (lat, lon, reach) => pick.current(lat, lon, reach), onMove: () => { follow.current = false; }, onLoading: setLoading, onLost: (l) => setFailed(l ? 'lost' : ''), onMissing: () => setFailed('map'),
+          onPick: (lat, lon, reach) => pick.current(lat, lon, reach), onTap: (px, py) => tapRef.current(px, py), onMove: () => { follow.current = false; }, onLoading: setLoading, onLost: (l) => setFailed(l ? 'lost' : ''), onMissing: () => setFailed('map'),
         });
       } catch { setFailed('webgl'); setLoading(0); return; }
       scene.current = s;
@@ -125,27 +135,69 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
     s.setLight(sun, [m.earth[1], m.earth[2], m.earth[0]], 1 - m.fraction);
   }, [ready, m, study, inWalk, study && !inWalk ? view : null, sel]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  /* ---------- spacecraft ---------- */
+  useEffect(() => { if (craftOn && (ready || failed) && !craft) loadCraft().then(setCraft, () => {}); }, [craftOn, ready, failed, craft]);
+  useEffect(() => {
+    if (!craftOn || !live || body !== 'moon') return;
+    const f = () => { if (!document.hidden) setClock(Date.now()); };
+    f(); const id = setInterval(f, 1000); return () => clearInterval(id);
+  }, [craftOn, live, body]);
+  const ct = live ? clock || t : t;
+  const craftNow = useMemo(() => {
+    if (!craftOn || !craft || ct === null) return [];
+    return CRAFT.flatMap((c) => { const tr = craft.craft.find((k) => k.id === c.id), p = tr && placeAt(tr, ct); return p ? [{ ...p, id: c.id, short: c.short, color: `#${c.color.toString(16).padStart(6, '0')}`, hex: c.color }] : []; });
+  }, [craftOn, craft, ct]);
+  const pathMinute = ct === null ? 0 : Math.floor(ct / 6e4);
+  useEffect(() => {
+    const s = scene.current;
+    if (!s) return;
+    if (!craftOn || !craft || !pathMinute) { s.setPaths([]); return; }
+    const at = pathMinute * 6e4, list = CRAFT.flatMap((c) => {
+      const tr = craft.craft.find((k) => k.id === c.id), p = tr && placeAt(tr, at), pts = p && tr ? pathAt(tr, at, p.period) : null;
+      return pts ? [{ id: c.id, pts, color: c.color, strong: sel?.kind === 'craft' && sel.id === c.id }] : [];
+    });
+    s.setPaths(list);
+  }, [ready, craftOn, craft, pathMinute, sel]);
+  const craftSpan = craft?.craft.length ? [Math.max(...craft.craft.map((c) => span(c)[0])), Math.min(...craft.craft.map((c) => span(c)[1]))] : null;
+
   /* ---------- names on the globe ---------- */
   const route = tour?.stops;
   useEffect(() => {
     const s = scene.current;
     if (!s) return;
     const out: typeof marks = [], seen = new Set<string>();
-    const add = (id: string, lat: number, lon: number, text: string, cls: string, up = 0) => { if (!seen.has(text)) { seen.add(text); out.push({ id, lat, lon, text, cls, up }); } };
-    if (sel && sel.kind !== 'point') { const p = where(sel); add('sel', p.lat, p.lon, sel.kind === 'name' ? sel.f.name : sel.s.name, 'is-sel'); }
+    const add = (id: string, lat: number, lon: number, text: string, cls: string, up = 0, at?: [number, number, number], color?: string) => { if (!seen.has(text)) { seen.add(text); out.push({ id, lat, lon, text, cls, up, ...(at ? { at, r: Math.hypot(...at) } : {}), color }); } };
+    if (sel && sel.kind !== 'point' && sel.kind !== 'craft') { const p = where(sel); add('sel', p.lat, p.lon, sel.kind === 'name' ? sel.f.name : sel.s.name, 'is-sel'); }
     if (inWalk) add('earth', 0, 0, { en: 'Earth', pl: 'Ziemia', de: 'Erde' }[lang], 'is-sea');
     route?.forEach((id, i) => { const p = STOPS.get(id)!; add(`r${id}`, p.lat, p.lon, `${i + 1}. ${p.name}`, 'is-stop'); });
+    for (const c of craftNow) add(`c${c.id}`, 0, 0, c.short, 'is-craft', 0, c.at, c.color);
     if (showNames) {
-      const c = inWalk ?? view, lim = inWalk ? 0 : (view?.range ?? 4), reach = inWalk ? inWalk.w / 2 / RM / RAD * 1.1 : clamp(lim * 24, 3, 88);
+      // The labels are chosen by size on the screen: a feature gets a label when it would be at least about 12 pixels wide.
+      // They come in order of importance (seas, then landing sites, then the larger features); the drawing step then drops every label that would overlap one placed before it.
+      const c = inWalk ?? view, range = inWalk ? 0 : (view?.range ?? 4), h = stage.current?.clientHeight || 600;
       if (c) {
-        for (const l of SITES) if ((l.result === 'crew' || lim < 1.2) && apart(l, c) < reach) add(`s${l.id}`, l.lat, l.lon, l.name, 'is-site');
-        const min = inWalk ? 2 : lim > 2.6 ? 330 : 60 * lim, rows = (names?.list ?? []).filter((f) => f.km >= min && f.type !== 'LF' && apart(f, c) < reach && (lim < 2.6 || isPlain(f.type)));
-        for (const f of rows.slice(0, inWalk ? 16 : lim > 2.6 ? 12 : 26)) add(`n${f.i}`, f.lat, f.lon, f.local || f.name, isPlain(f.type) ? 'is-sea' : '');
+        const pxKm = h / 2 / Math.tan(15 * RAD) / (Math.max(range, 0.03) * RM);                      // screen pixels per km near the middle
+        const reach = inWalk ? inWalk.w / 2 / RM / RAD * 1.15 : Math.min(Math.acos(1 / (1 + range)) / RAD + 4, range * 34 + 2);
+        const minKm = inWalk ? 0.25 : 12 / pxKm, rows: { f: Feature; k: string; w: number }[] = [];
+        for (const l of SITES) if ((range < 1.6 || inWalk || l.result === 'crew' || (LANDED.has(l.result) && l.date > '2013')) && apart(l, c) < reach) add(`s${l.id}`, l.lat, l.lon, l.name, 'is-site');
+        for (const f of names?.list ?? []) {
+          if ((f.type === 'LF' && !inWalk) || f.type === 'ST' || apart(f, c) > reach) continue;
+          const plain = isPlain(f.type), size = f.km || 1;
+          if (size < (plain ? minKm * 0.35 : f.type === 'LF' ? 0 : minKm)) continue;
+          rows.push({ f, k: `n${f.i}`, w: size * (plain ? 6 : isLong(f.type) ? 0.8 : 1) });
+        }
+        if (small && (inWalk || range < 0.7)) for (const f of small) if (f.km >= minKm * 1.3 && apart(f, c) < reach) rows.push({ f, k: `m${f.i}`, w: f.km * 0.7 });
+        rows.sort((a, b) => b.w - a.w);
+        for (const r of rows.slice(0, inWalk ? 70 : 160)) add(r.k, r.f.lat, r.f.lon, r.f.local || r.f.name, isPlain(r.f.type) ? 'is-sea' : r.f.small ? 'is-small' : '');
       }
     }
     setMarks(out); s.setMarks(out);
-  }, [ready, names, showNames, sel, route, inWalk, view, lang]);
-  useEffect(() => { scene.current?.select(sel && sel.kind !== 'point' && sel.kind !== 'site' ? where(sel) : null); }, [sel, ready]);
+  }, [ready, names, small, showNames, sel, route, inWalk, view, lang, craftNow]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { widths.current.clear(); }, [lang]);
+  // lettered craters once the view comes close
+  useEffect(() => { if (!small && (inWalk || (view && view.range < 0.7))) loadSmall().then(setSmall, () => {}); }, [small, inWalk, view]);
+  useEffect(() => { scene.current?.select(sel && sel.kind !== 'point' && sel.kind !== 'site' && sel.kind !== 'craft' ? where(sel) : null); }, [sel, ready]);
+
 
   /* ---------- choosing ---------- */
   const rangeFor = (km: number) => clamp(km / RM * 2.9, 0.06, 2.6);
@@ -155,6 +207,23 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
     if (fly && sc) { const r = rangeFor(p.km || 60); sc.fly({ lat: p.lat, lon: p.lon, range: r, tilt: r < 0.6 ? 38 : 0, heading: 0, roll: 0 }); setInWalk(null); }
     if (!origin) loadOrigins(lang).then(setOrigin, () => {});
   }, [lang, origin]);
+  tapRef.current = (px, py) => {
+    const pad = matchMedia('(pointer: coarse)').matches ? 8 : 3, box = boxes.current.find(([, a, b, w]) => px >= a - pad && px <= a + w + pad && Math.abs(py - b) <= 9 + pad);
+    if (!box) return false;
+    const id = box[0], k = id[0], rest = id.slice(1);
+    if (k === 'n' && names) { bring({ kind: 'name', f: names.list[+rest] }, false); return true; }
+    if (k === 'm' && small) { bring({ kind: 'name', f: small[+rest] }, false); return true; }
+    if (k === 's' && id !== 'sel') { const l = SITES.find((q) => q.id === rest); if (l) { bring({ kind: 'site', s: l }, false); return true; } }
+    if (k === 'r') { const st = STOPS.get(rest); if (st) { bring({ kind: 'stop', s: st }, false); return true; } }
+    if (k === 'c') { const c = craftNow.find((q) => q.id === rest); if (c) { setSel({ kind: 'craft', id: c.id, lat: c.lat, lon: c.lon, alt: c.alt }); setTab('info'); return true; } }
+    return false;
+  };
+  const showCraft = (id: string) => {
+    const c = craftNow.find((q) => q.id === id), sc = scene.current;
+    if (!c) return;
+    setSel({ kind: 'craft', id, lat: c.lat, lon: c.lon, alt: c.alt }); setTab('info'); follow.current = false; setFar(false);
+    if (sc) { sc.fly({ lat: c.lat, lon: c.lon, range: clamp(c.km / RM * 2.2, 3.2, 38), tilt: 0, heading: 0, roll: 0 }); setInWalk(null); }
+  };
   const pick = useRef<(lat: number, lon: number, reach: number) => void>(() => {});
   pick.current = (lat, lon, reach) => {
     const near = (p: { lat: number; lon: number }) => apart(p, { lat, lon }) * RAD * RM;
@@ -184,7 +253,9 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
   useEffect(() => {
     if (opened.current || !names || !m || (!ready && failed !== 'webgl' && failed !== 'load')) return;
     opened.current = true;
-    const q = new URLSearchParams(location.search), obj = q.get('obj'), r = q.get('route') as RouteId | null, when = Date.parse(q.get('t') ?? '');
+    const q = new URLSearchParams(location.search), obj = q.get('obj'), bd = q.get('body');
+    if (bd && BODIES.some((b) => b.id === bd)) setBody(bd as BodyId);
+    const r = q.get('route') as RouteId | null, when = Date.parse(q.get('t') ?? '');
     if (!Number.isNaN(when) && Math.abs(when) < 5e12) jump(when);
     const l = obj && SITES.find((s) => s.id === obj), f = obj && !l ? names.list.find((n) => n.name === obj) : null;
     if (l) bring({ kind: 'site', s: l }); else if (f) bring({ kind: 'name', f }); else if (r && (r === 'tonight' || Object.hasOwn(ROUTES, r))) go(r, Math.max(0, (parseInt(q.get('stop') ?? '1', 10) || 1) - 1));
@@ -226,6 +297,14 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
     setNotice(w.faceEarth() ? '' : x.walk.noEarth);
   };
 
+  const pickBody = (b: BodyId) => {
+    setBody(b);
+    const q = new URLSearchParams(location.search);
+    if (b === 'moon') q.delete('body'); else q.set('body', b);
+    history.replaceState(history.state, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
+    if (b !== 'moon' && inWalk) ascend();
+  };
+
   /* ---------- panel ---------- */
   const nowPhase = m ? (m.fraction < 0.005 ? 0 : m.fraction > 0.995 ? 4 : Math.abs(m.phase - 90) < 4 ? 2 : Math.abs(m.phase - 270) < 4 ? 6 : m.phase < 90 ? 1 : m.phase < 180 ? 3 : m.phase < 270 ? 5 : 7) : 0;
   const selSun = sel && m ? sunHeight(where(sel).lat, where(sel).lon, m.sun) : null;
@@ -246,10 +325,15 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
       </section>
       <section className="mn-sec section" aria-label={x.side.now}>
         <div className="wrap wrap--wide">
-          <div className={`mn${inWalk ? ' is-walk' : ''}`} ref={frame}>
+          <div className="mn-bodies" role="group" aria-label={y.pick}>
+            <button type="button" aria-pressed={body === 'moon'} onClick={() => pickBody('moon')}>{y.moon}<small>{y.ours}</small></button>
+            {BODIES.map((b, i) => <button key={b.id} type="button" aria-pressed={body === b.id} className={i && BODIES[i - 1].planet !== b.planet ? 'is-next' : ''} onClick={() => pickBody(b.id)}>{b.name[lang]}<small>{PLANET[b.planet][lang]}</small></button>)}
+          </div>
+          {body !== 'moon' && <Bodies lang={lang} id={body} />}
+          <div className={`mn${inWalk ? ' is-walk' : ''}`} ref={frame} hidden={body !== 'moon'}>
             <div className="mn-stage" ref={stage}>
               <canvas ref={canvas} tabIndex={0} role="application" aria-label={inWalk ? x.canvasWalk : x.canvas} />
-              <div className="mn-marks" aria-hidden="true">{marks.map((k) => <span key={k.id} className={k.cls} ref={(e) => { if (e) labels.current.set(k.id, e); else labels.current.delete(k.id); }}><i />{k.text}</span>)}</div>
+              <div className="mn-marks" aria-hidden="true">{marks.map((k) => <span key={k.id} className={k.cls} style={k.color ? { color: k.color } : undefined} ref={(e) => { if (e) labels.current.set(k.id, e); else labels.current.delete(k.id); }}><i />{k.text}</span>)}</div>
               {failed !== 'webgl' && failed !== 'load' && !ready && <p className="mn-load"><i />{x.loading}</p>}
               {ready && loading > 0 && !walkBusy && <p className="mn-busy"><i />{x.finer}</p>}
               {walkBusy && <p className="mn-load"><i />{x.walk.loading}</p>}
@@ -268,6 +352,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
                   <button type="button" title={x.walk.down} aria-label={x.walk.down} onClick={() => scene.current?.walk?.rise(1 / 1.5)}><Svg d={icon.out} /></button>
                 </>}
                 <button type="button" title={x.tools.names} aria-label={x.tools.names} aria-pressed={showNames} onClick={() => setShowNames(!showNames)}><Svg d={icon.names} /></button>
+                {!inWalk && <button type="button" title={y.craft.tool} aria-label={y.craft.tool} aria-pressed={craftOn} onClick={() => { setCraftOn(!craftOn); if (sel?.kind === 'craft') setSel(null); }}><Svg d={icon.craft} /></button>}
                 <button type="button" title={x.tools.light} aria-label={x.tools.light} aria-pressed={study} onClick={() => setStudy(!study)}><Svg d={icon.light} /></button>
                 <button type="button" title={x.tools.full} aria-label={x.tools.full} className="mn-fullb" onClick={full}><Svg d={icon.full} /></button>
               </div>}
@@ -325,7 +410,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
                   <div className="mn-acts"><button type="button" className="mn-btn" onClick={share}>{copied ? x.info.copied : x.info.share}</button><button type="button" className="mn-btn" onClick={() => { setTour(null); setSel(null); home(true); setInWalk(null); }}>{x.tour.end}</button></div>
                 </> : <ul className="mn-routes">{(['tonight', 'apollo', 'seas', 'sights', 'far', 'south'] as RouteId[]).map((id) => <li key={id}><button type="button" onClick={() => go(id)}><b>{x.routes[id][0]}</b><span>{x.routes[id][1]}</span>{id !== 'tonight' && <small>{fill(x.tour.stops, { n: ROUTES[id].length })}</small>}</button></li>)}</ul>)}
 
-                {tab === 'info' && (!sel ? <p className="mn-small">{x.info.empty}</p> : <>
+                {tab === 'info' && (!sel ? <><p className="mn-small">{x.info.empty}</p>{craftOn && CraftList()}</> : sel.kind === 'craft' ? CraftPanel(sel.id) : <>
                   {sel.kind === 'stop' ? <StopText s={sel.s} lang={lang} /> : sel.kind === 'site' ? <SiteText s={sel.s} lang={lang} archive={archive} /> : <h2>{sel.kind === 'name' ? sel.f.name : coord(lang, sel.lat, sel.lon)}</h2>}
                   {sel.kind === 'name' && sel.f.local && <p className="mn-local">{sel.f.local}</p>}
                   {Facts({ sel })}
@@ -344,12 +429,44 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
 
   /** Night at the chosen place, and the way down to it. Plain functions of the same state. */
   function Ground() {
-    if (!sel) return null;
+    if (!sel || sel.kind === 'craft') return null;
     const p = patchFor(sel);
     return <>
       {inWalk && <p className="mn-small">{fill(x.walk.note, { n: num(lang, Math.round(inWalk.w / 512 * 1000)) })}</p>}
       {dark && !study && <div className="mn-dark"><p>{x.tour.dark}</p><div className="mn-acts"><button type="button" className="mn-btn" onClick={() => wake(where(sel))}>{x.tour.wake}</button><button type="button" className="mn-btn" onClick={() => setStudy(true)}>{x.tour.study}</button></div></div>}
       {p && !inWalk && ready && <button type="button" className="mn-btn mn-btn--walk" onClick={() => descend(sel)} disabled={walkBusy}>{walkBusy ? x.walk.loading : sel.kind === 'stop' ? x.tour.down : x.info.walk}</button>}
+    </>;
+  }
+  function CraftList() {
+    return <div className="mn-craft">
+      <h3>{y.craft.title}</h3>
+      {craft && !craftNow.length && craftSpan && <p className="mn-small">{fill(y.craft.none, { a: day(lang, craftSpan[0]), b: day(lang, craftSpan[1]) })}</p>}
+      <ul className="mn-next">{CRAFT.map((c) => { const n = craftNow.find((q) => q.id === c.id); return <li key={c.id}><button type="button" disabled={!n} onClick={() => showCraft(c.id)}><i className="mn-sw" style={{ background: `#${c.color.toString(16).padStart(6, '0')}` }} /><b>{c.short}</b><span>{n ? `${num(lang, Math.round(n.alt))} km` : '–'}</span></button></li>; })}</ul>
+      <p className="mn-small">{y.craft.list} {y.craft.far}</p>
+    </div>;
+  }
+  function CraftPanel(id: string) {
+    const c = CRAFT.find((q) => q.id === id)!, n = craftNow.find((q) => q.id === id), tr = craft?.craft.find((q) => q.id === id);
+    const per = n ? n.period / 60 : 0;
+    return <>
+      <h2>{c.name}</h2>
+      <p className="mn-story">{c.t[lang]}</p>
+      <dl className="mn-rows">
+        {n ? <>
+          <div><dt>{y.craft.alt}</dt><dd>{num(lang, Math.round(n.alt))} km</dd></div>
+          <div><dt>{y.craft.pos}</dt><dd>{coord(lang, n.lat, n.lon)}</dd></div>
+          <div><dt>{y.craft.speed}</dt><dd>{per < 600 ? fill(y.craft.min, { n: num(lang, per, 0) }) : fill(y.craft.h, { n: num(lang, per / 60, 1) })}</dd></div>
+          <div><dt>{y.craft.orbit}</dt><dd>{fill(y.craft.peri, { lo: num(lang, Math.round(n.a * (1 - n.e) - RM)), hi: num(lang, Math.round(n.a * (1 + n.e) - RM)) })}</dd></div>
+        </> : craftSpan && <div><dt>{y.craft.alt}</dt><dd><small>{fill(y.craft.none, { a: day(lang, craftSpan[0]), b: day(lang, craftSpan[1]) })}</small></dd></div>}
+        <div><dt>{y.craft.who}</dt><dd>{c.who}</dd></div>
+        <div><dt>{y.craft.up}</dt><dd>{day(lang, Date.parse(`${c.up}T12:00:00Z`))}</dd></div>
+        <div><dt>{y.craft.arrived}</dt><dd>{day(lang, Date.parse(`${c.orbit}T12:00:00Z`))}</dd></div>
+        <div><dt>{y.craft.state}</dt><dd><a href={c.src} rel="noopener">{c.srcName}</a></dd></div>
+        {tr && craft && <div><dt>{y.craft.data}</dt><dd className="mn-origin">{fill(y.craft.dataNote, { s: tr.spk, n: tr.step, d: day(lang, Date.parse(`${craft.made}T12:00:00Z`)) })}</dd></div>}
+      </dl>
+      <div className="mn-acts"><button type="button" className="mn-btn" onClick={() => showCraft(id)}>{x.info.fly}</button><button type="button" className="mn-btn" onClick={() => setSel(null)}>{x.err.close}</button></div>
+      <h3>{y.craft.untracked}</h3>
+      <ul className="mn-plainlist">{UNTRACKED.map((u) => <li key={u.name}><b>{u.name}</b> <span>({u.who})</span> {u.t[lang]} <a href={u.src} rel="noopener">{new URL(u.src).hostname.replace(/^www\./, '')}</a></li>)}</ul>
     </>;
   }
   function Facts({ sel: s }: { sel: Sel }) {
@@ -362,7 +479,7 @@ export default function MoonApp({ lang, archive }: { lang: Lang; archive: Record
       {f && f.depth > 0 && <div><dt>{x.info.depth}</dt><dd>{num(lang, f.depth / 1000, 1)} km<small>{x.info.depthNote}</small></dd></div>}
       {f?.age && <div><dt>{x.info.age}</dt><dd>{x.ages[f.age]}</dd></div>}
       {typeof h === 'number' && <div><dt>{x.info.height}</dt><dd>{num(lang, Math.round(h / 10) * 10)} m<small>{x.info.heightNote}</small></dd></div>}
-      <div><dt>{x.info.pos}</dt><dd>{coord(lang, p.lat, p.lon)}</dd></div>
+      <div><dt>{x.info.pos}</dt><dd>{coord(lang, p.lat, p.lon, f && f.id > 0 ? 2 : 1)}</dd></div>
       {selSun !== null && <div><dt>{x.info.sun}</dt><dd>{selSun < 0 ? x.info.sunDown : fill(selSun < 15 ? x.info.sunLow : x.info.sunUp, { a: num(lang, selSun, selSun < 10 ? 1 : 0) })}</dd></div>}
       {f && f.id > 0 && <div><dt>{x.info.named}</dt><dd>{f.year || ''} <a href={`https://planetarynames.wr.usgs.gov/Feature/${f.id}`} rel="noopener">{x.info.gaz}</a></dd></div>}
     </dl>;
@@ -373,7 +490,7 @@ function See({ s, lang, t, site, jump }: { s: Sel; lang: Lang; t: number; site: 
   const x = MOON_TEXT[lang];
     const p = where(s), type = s.kind === 'name' ? s.f.type : s.kind === 'site' ? 'LF' : s.kind === 'stop' && /^(Mare|Oceanus)/.test(s.s.iau ?? '') ? 'ME' : 'AA', z = zone(p.lat, p.lon), g = gear({ ...p, type });
     const day1 = Math.floor(t / DAY) * DAY, b = useBest(p, z === 'far' ? null : day1, site);
-    if (s.kind === 'point') return null;
+    if (s.kind === 'point' || s.kind === 'craft') return null;
     return <div className="mn-see"><h3>{x.info.see}</h3>
       {x.info.zone[z] && <p>{x.info.zone[z]}</p>}
       {z !== 'far' && <p><b>{x.info.gear[g]}.</b> {!['none', 'orbit', 'thin'].includes(g) && x.info.gearNote}</p>}

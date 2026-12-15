@@ -1,7 +1,7 @@
 // The globe of the Moon: real elevation, true sunlight with shadows near the terminator, finer tiles only where you look.
 // World axes are fixed in the Moon: X = 90 E, Y = north, Z = 0 N 0 E (facing the Earth). Unit = 1737.4 km.
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Mesh, NoColorSpace, PerspectiveCamera, RedFormat, RepeatWrapping, RGBAFormat, Scene,
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Line, LineBasicMaterial, DataTexture, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, Mesh, NoColorSpace, PerspectiveCamera, RedFormat, RepeatWrapping, RGBAFormat, Scene,
   ShaderMaterial, Texture, Vector3, WebGLRenderer, type IUniform,
 } from 'three';
 import { LIGHT, bitmap, half, heightAt, unpack, type Grid } from './relief';
@@ -10,14 +10,16 @@ import type { V3 } from './astro';
 
 export type Quality = 'high' | 'light';
 export type View = { lat: number; lon: number; /** distance from the point looked at, Moon radii */ range: number; /** 0 = straight down */ tilt: number; heading: number; roll: number };
-export type Mark = { id: string; lat: number; lon: number; /** metres over the ground */ up?: number };
+export type Mark = { id: string; lat: number; lon: number; /** metres over the ground */ up?: number; /** distance from the centre in Moon radii, for things in orbit (then lat, lon and up are not used) */ r?: number; /** with r: position in world axes */ at?: [number, number, number] };
+/** A path in orbit, points in world axes (Moon radii), drawn as a thin line hidden by the Moon. */
+export type Path = { id: string; pts: Float32Array; color: number; strong?: boolean };
 export type Placed = { id: string; x: number; y: number; visible: boolean };
 export type Options = {
   canvas: HTMLCanvasElement; asset: (name: string) => string; quality: Quality; still: boolean; saveData: boolean;
-  onFrame: (marks: Placed[]) => void; onView: (v: View) => void; onPick: (lat: number, lon: number, reach: number) => void; onMove: (byHand: boolean) => void; onLoading: (n: number) => void; onLost: (lost: boolean) => void; onMissing: () => void;
+  onFrame: (marks: Placed[]) => void; onView: (v: View) => void; onPick: (lat: number, lon: number, reach: number) => void; /** a tap at a pixel; true when it was used (on a label), then onPick is not called */ onTap?: (x: number, y: number) => boolean; onMove: (byHand: boolean) => void; onLoading: (n: number) => void; onLost: (lost: boolean) => void; onMissing: () => void;
 };
 const RAD = Math.PI / 180, RM = 1737.4, FOV = 30;
-export const MIN_RANGE = 0.035, MAX_RANGE = 7;
+export const MIN_RANGE = 0.035, MAX_RANGE = 40;   // far enough for the high orbits of ARTEMIS
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
 export const dir = (lat: number, lon: number, out = new Vector3()) => out.set(Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD), Math.cos(lat * RAD) * Math.cos(lon * RAD));
@@ -88,7 +90,7 @@ export class MoonScene {
   private view: View = { lat: 0, lon: 0, range: 3.4, tilt: 0, heading: 0, roll: 0 };
   private w = 1; private h = 1; private dpr = 1;
   private dirty = true; private raf = 0; private dead = false; private last = 0; private busy = 0; private anyFade = false;
-  private marks: Mark[] = []; private markPos: Vector3[] = [];
+  private marks: Mark[] = []; private markPos: Vector3[] = []; private paths = new Map<string, Line>();
   private flight: { from: View; to: View; t0: number; ms: number; hop: number; done?: () => void } | null = null;
   private spin: { lat: number; lon: number } | null = null;
   private off: (() => void)[] = [];
@@ -220,7 +222,20 @@ export class MoonScene {
     (this.shared.uSelR.value as { x: number }).x = p ? Math.max(p.km / 2, 6) / RM : 0; this.dirty = true;
   }
   setMarks(m: Mark[]) { this.marks = m; this.placeMarks(); this.walk?.setMarks(m); this.dirty = true; }
-  private placeMarks() { this.markPos = this.marks.map((m) => dir(m.lat, m.lon).multiplyScalar(1 + ((this.grid ? heightAt(this.grid, m.lat, m.lon) : 0) + (m.up ?? 0)) / 1e3 / RM + 0.0005)); }
+  private placeMarks() { this.markPos = this.marks.map((m) => (m.at ? new Vector3(...m.at) : dir(m.lat, m.lon).multiplyScalar(1 + ((this.grid ? heightAt(this.grid, m.lat, m.lon) : 0) + (m.up ?? 0)) / 1e3 / RM + 0.0005))); }
+  /** Orbits: replaces all paths. */
+  setPaths(list: Path[]) {
+    const keep = new Set(list.map((p) => p.id));
+    for (const [id, l] of this.paths) if (!keep.has(id)) { this.scene.remove(l); l.geometry.dispose(); (l.material as LineBasicMaterial).dispose(); this.paths.delete(id); }
+    for (const p of list) {
+      let l = this.paths.get(p.id);
+      if (!l) { l = new Line(new BufferGeometry(), new LineBasicMaterial({ transparent: true, depthWrite: false })); l.frustumCulled = false; this.scene.add(l); this.paths.set(p.id, l); }
+      const g = l.geometry, a = g.getAttribute('position') as BufferAttribute | undefined;
+      if (a && a.array.length === p.pts.length) { (a.array as Float32Array).set(p.pts); a.needsUpdate = true; } else g.setAttribute('position', new BufferAttribute(p.pts, 3));
+      const m = l.material as LineBasicMaterial; m.color.setHex(p.color); m.opacity = p.strong ? 1 : 0.6;
+    }
+    this.dirty = true;
+  }
   setInset(right: number, bottom: number) { if (right !== this.inset.right || bottom !== this.inset.bottom) { this.inset = { right, bottom }; this.resizeNow(); } }
   getView(): View { return { ...this.view }; }
   setView(v: Partial<View>) { this.flight = null; this.spin = null; Object.assign(this.view, v); this.clampView(); this.dirty = true; }
@@ -267,7 +282,7 @@ export class MoonScene {
     this.cam.position.copy(pos);
     this.cam.up.copy(f).multiplyScalar(Math.cos(T)).addScaledVector(up, Math.sin(T)).applyAxisAngle(target.clone().sub(pos).normalize(), v.roll * RAD);
     this.cam.lookAt(target);
-    const alt = pos.length() - 1; this.cam.near = Math.max(0.0008, alt * 0.12); this.cam.far = alt + 3; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
+    const alt = pos.length() - 1; this.cam.near = Math.max(0.0008, alt * 0.12); this.cam.far = alt + (this.paths.size ? 50 : 3); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
     (this.shared.uEye.value as Vector3).copy(pos);
     // close to the ground the eye gets used to a low Sun
     const low = clamp(1 - up.dot(this.shared.uSun.value as Vector3) / 0.5, 0, 1), near = clamp((1.2 - v.range) / 0.8, 0, 1);
@@ -299,9 +314,16 @@ export class MoonScene {
     this.aim(); this.wantTiles(now);
     this.renderer.render(this.scene, this.cam);
     const eye = this.cam.position, q = new Vector3();
-    this.o.onFrame(this.marks.map((m, i) => { const p = this.markPos[i]; q.copy(eye).sub(p); const face = q.dot(p) > 0; q.copy(p).project(this.cam); return { id: m.id, x: (q.x + 1) / 2 * this.w, y: (1 - q.y) / 2 * this.h, visible: face && q.z < 1 && Math.abs(q.x) < 1.05 && Math.abs(q.y) < 1.05 }; }));
+    this.o.onFrame(this.marks.map((m, i) => { const p = this.markPos[i]; q.copy(eye).sub(p); const face = m.r ? !this.behind(eye, p) : q.dot(p) > 0; q.copy(p).project(this.cam); return { id: m.id, x: (q.x + 1) / 2 * this.w, y: (1 - q.y) / 2 * this.h, visible: face && q.z < 1 && Math.abs(q.x) < 1.05 && Math.abs(q.y) < 1.05 }; }));
     this.o.onView({ ...this.view });
   };
+  /** Is the point hidden by the sphere of the Moon? */
+  private behind(eye: Vector3, p: Vector3) {
+    const d = p.clone().sub(eye), a = d.lengthSq(), b = eye.dot(d), c = eye.lengthSq() - 1, q = b * b - a * c;
+    if (q < 0) return false;
+    const s = (-b - Math.sqrt(q)) / a;
+    return s > 0 && s < 1;
+  }
   resize(w: number, h: number) { this.w = Math.max(1, w); this.h = Math.max(1, h); this.resizeNow(); }
   private resizeNow() {
     this.dpr = Math.min(window.devicePixelRatio || 1, this.o.quality === 'high' ? 2 : 1.75);
@@ -363,7 +385,8 @@ export class MoonScene {
     const up = (e: PointerEvent) => {
       if (!pts.delete(e.pointerId)) return;
       if (pts.size === 0 && e.type === 'pointerup') {
-        if (moved < 5 && !right && !this.walk) { const h = this.hit(e.offsetX, e.offsetY); if (h) this.o.onPick(h.lat, h.lon, h.reach * 14); }
+        if (moved < 5 && !right && this.o.onTap?.(e.offsetX, e.offsetY)) { /* a label took it */ }
+        else if (moved < 5 && !right && !this.walk) { const h = this.hit(e.offsetX, e.offsetY); if (h) this.o.onPick(h.lat, h.lon, h.reach * 14); }
         else if (moved < 5 && this.walk) { const h = this.walk.hit(e.offsetX, e.offsetY); if (h) this.o.onPick(h.lat, h.lon, h.reach * 14); }
         else if (!this.walk && !right && !this.o.still && moved < 99999 && e.timeStamp - vel.t < 60 && Math.hypot(vel.x, vel.y) > 120) this.spin = { lon: vel.x, lat: vel.y };
       }
@@ -393,6 +416,7 @@ export class MoonScene {
   dispose() {
     this.dead = true; cancelAnimationFrame(this.raf); this.off.forEach((f) => f()); this.walk?.dispose();
     for (const t of this.tiles) { t.ctl?.abort(); t.tex.forEach((x) => x.dispose()); t.mesh.geometry.dispose(); t.mat.dispose(); }
+    for (const l of this.paths.values()) { l.geometry.dispose(); (l.material as LineBasicMaterial).dispose(); }
     for (const k of ['uColor', 'uEast', 'uNorth', 'uHeight']) (this.shared[k].value as Texture).dispose();
     this.renderer.dispose();
   }

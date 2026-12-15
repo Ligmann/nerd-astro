@@ -19,7 +19,7 @@ const v3 = (v: { x: number; y: number; z: number }): V3 => [v.x, v.y, v.z];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 /** Axes fixed in the Moon (x to 0 N 0 E, z to the north pole) in J2000 equatorial coordinates. */
-function axes(t: AstroTime): [V3, V3, V3] {
+export function axes(t: AstroTime): [V3, V3, V3] {
   const r = RotationAxis(Body.Moon, t), z = v3(r.north), w = r.spin * RAD, a = r.ra * 15 * RAD;
   const n: V3 = [-Math.sin(a), Math.cos(a), 0], m = cross(z, n);
   const x: V3 = [0, 1, 2].map((i) => Math.cos(w) * n[i] + Math.sin(w) * m[i]) as V3;
