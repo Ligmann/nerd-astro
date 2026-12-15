@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from '_map.html' import map, button, changes with context %}
+{% from '_map.html' import map, button, changes, sky with context %}
 {% block title %}{{ title(spot) }}{% endblock %}
 {% block head %}<script src="{{ url_for('static', filename='map.js') }}" defer></script>{% endblock %}
 {% block main %}
@@ -7,7 +7,7 @@
 <h1>{{ title(spot) }}</h1>
 <div class="cols">
   <div>
-    {% if spot.photo %}<a href="{{ url_for('photo', spot_id=spot.id, size='zdjecie') }}" target="_blank"><img class="photo" src="{{ url_for('photo', spot_id=spot.id, size='zdjecie') }}" alt="Zdjęcie od gościa"></a>{% else %}<p class="muted">Bez zdjęcia.</p>{% endif %}
+    {% if spot.photo %}<a href="{{ url_for('photo', spot_id=spot.id, size='zdjecie') }}" target="_blank"><img class="photo" src="{{ url_for('photo', spot_id=spot.id, size='zdjecie') }}" alt="Zdjęcie od gościa"></a>{% else %}<div class="noimg big">{{ sky(spot.id) }}<small>brak zdjęcia</small></div>{% endif %}
     {{ map(spot) }}
   </div>
   <div>

@@ -1,7 +1,7 @@
 // The globe: Earth, stars, all objects (one draw call), orbit and ground track of the selected object, camera.
 // World axes are inertial (TEME, z = north, unit = Earth radius); the Earth turns inside by sidereal time.
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CustomBlending, DynamicDrawUsage, Group, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, MaxEquation, Mesh,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CustomBlending, DynamicDrawUsage, GreaterDepth, Group, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, MaxEquation, Mesh,
   NoColorSpace, OneFactor, PerspectiveCamera, Points, Scene, ShaderMaterial, Texture, TextureLoader, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
@@ -16,6 +16,8 @@ import type { FromWorker, ToWorker } from './protocol';
 type Key = { t: number; pos: BufferAttribute; vel: BufferAttribute };
 export type Quality = 'high' | 'light';
 export type Overlay = { id: string; x: number; y: number; visible: boolean };
+/** Where the shown objects are right now, seen from the camera. The four numbers add up to everything that is shown. */
+export type Where = { visible: number; behind: number; outside: number; lost: number };
 export type SceneOptions = {
   canvas: HTMLCanvasElement; clock: Clock; quality: Quality; still: boolean;
   asset: (name: string) => string;
@@ -27,7 +29,7 @@ export type SceneOptions = {
 
 const SIZE: Record<string, number> = { station: 8, science: 6, nav: 5, earth: 4.2, constellation: 3.8, active: 3.8, starlink: 3.3, inactive: 3.2, rocket: 3, debris: 2.5 };
 const FOV = 38;
-const MIN_D = 1.25, MAX_D = 40;
+const MIN_D = 1.25, MAX_D = 90;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 const HERMITE = /* glsl */`
@@ -79,6 +81,8 @@ export class OrbitScene {
   private sun!: Mesh;
   private pts: Points | null = null;
   private ptsMat: ShaderMaterial;
+  /** The same points drawn faintly where the Earth covers them. */
+  private ghost: Points | null = null; private ghostMat: ShaderMaterial; private ghostOn = false;
   private orbit = new Trail(360, 2.2);
   private track = new Trail(480, 2);
   private foot = new Trail(96, 1.4);
@@ -90,8 +94,7 @@ export class OrbitScene {
   private spare: Key[] = []; private pending: Key | null = null;
   private queue: number[] = []; private restart: Key[] = []; private restarting = false;
   private busy = false; private gen = 0; private cost = 60;
-  private catOn = new Array(CATS.length).fill(1) as number[];
-  private mask: Uint8Array | null = null;
+  private mask: Uint8Array | null = null; private wantFit = 0;
   // camera
   private az = 0; private el = 0.35; private dist = 3.6;
   private tAz = 0; private tEl = 0.35; private tDist = 3.6;
@@ -102,7 +105,7 @@ export class OrbitScene {
   private w = 1; private h = 1;
   // selection
   private sel = -1; private rec: SatRec | null = null; private trailAt = NaN; private trailReal = 0; private selPos: Vector3 | null = null;
-  private pinned: number[] = [];
+  private labels: { id: string; i: number }[] = [];
   private site: { lat: number; lon: number } | null = null;
   private raf = 0; private visible = true; private onScreen = true; private last = 0; private fpsT = 0; private fpsN = 0; fps = 0;
   private cleanup: (() => void)[] = [];
@@ -114,6 +117,10 @@ export class OrbitScene {
     this.renderer.outputColorSpace = LinearSRGBColorSpace;          // shaders write display values directly
     this.cam.up.set(0, 0, 1);
     this.ptsMat = this.pointsMaterial();
+    // shares the uniforms, has its own strength
+    this.ghostMat = this.pointsMaterial();
+    this.ghostMat.uniforms = { ...this.ptsMat.uniforms, alpha: { value: 0.3 } };
+    this.ghostMat.depthFunc = GreaterDepth;
     this.buildEarth();
     this.buildSky();
     this.scene.add(this.earth, this.orbit.line, this.foot.line, this.nadir.line);
@@ -274,22 +281,22 @@ export class OrbitScene {
       uniforms: {
         s: { value: 0 }, h: { value: 1 }, px: { value: 1 }, sun: { value: new Vector3(1, 0, 0) }, dist: { value: 3 },
         color: { value: CATS.map((k) => { const c = new Color().setStyle(CAT_COLOR[k], NoColorSpace); return new Vector3(c.r, c.g, c.b); }) },
-        size: { value: CATS.map((k) => SIZE[k]) }, on: { value: CATS.map(() => 1) },
+        size: { value: CATS.map((k) => SIZE[k]) }, boost: { value: 1 }, least: { value: 0 }, alpha: { value: 0.92 },
       },
       vertexShader: /* glsl */`
         attribute vec3 v0, p1, v1; attribute float cat, show;
-        uniform float s, h, px, dist; uniform vec3 sun; uniform vec3 color[${CATS.length}]; uniform float size[${CATS.length}]; uniform float on[${CATS.length}];
+        uniform float s, h, px, dist, boost, least, alpha; uniform vec3 sun; uniform vec3 color[${CATS.length}]; uniform float size[${CATS.length}];
         varying vec4 vC; ${HERMITE}
         void main() {
           int k = int(cat + 0.5);
           vec3 p = hermite(position, v0, p1, v1, s, h);
           float r2 = dot(p, p);
-          if (on[k] < 0.5 || show < 0.5 || r2 < 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vC = vec4(0.0); return; }
+          if (show < 0.5 || r2 < 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vC = vec4(0.0); return; }
           vec4 e = viewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * e;
           float a = dot(p, sun), dark = a < 0.0 && r2 - a * a < 1.0 ? 0.42 : 1.0;       // in the Earth's shadow
-          gl_PointSize = px * size[k] * clamp(0.55 + 0.5 * dist / -e.z, 0.7, 1.9) * clamp(3.4 / dist, 0.72, 1.35);
-          vC = vec4(color[k] * dark, 0.92);
+          gl_PointSize = px * max(least, boost * size[k] * clamp(0.55 + 0.5 * dist / -e.z, 0.7, 1.9) * clamp(3.4 / dist, 0.72, 1.35));
+          vC = vec4(color[k] * dark, alpha);
         }`,
       fragmentShader: /* glsl */`varying vec4 vC; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.55, r); if (a < 0.02) discard; gl_FragColor = vec4(vC.rgb * (1.0 + 0.35 * smoothstep(0.5, 0.0, r)), vC.a * a); }`,
     });
@@ -311,19 +318,53 @@ export class OrbitScene {
     g.setDrawRange(0, n);
     this.pts = new Points(g, this.ptsMat);
     this.pts.frustumCulled = false; this.pts.renderOrder = 4; this.pts.visible = false;
-    this.scene.add(this.pts);
+    this.ghost = new Points(g, this.ghostMat);
+    this.ghost.frustumCulled = false; this.ghost.renderOrder = 4; this.ghost.visible = false;
+    this.scene.add(this.pts, this.ghost);
+    this.setMask(this.mask);
     this.wake();
   }
 
-  setCategories(on: boolean[]) { this.catOn = on.map(Number); this.ptsMat.uniforms.on.value = this.catOn; this.wake(); }
-  /** Show only these objects (null = all). */
+  /** Show only these objects (null = all). Small groups get larger dots. */
   setMask(m: Uint8Array | null) {
     this.mask = m;
     const a = this.pts?.geometry.getAttribute('show') as BufferAttribute | undefined;
-    if (a) { for (let i = 0; i < a.count; i++) (a.array as Float32Array)[i] = m ? m[i] : 1; a.needsUpdate = true; }
+    let n = 0;
+    if (a) { for (let i = 0; i < a.count; i++) n += (a.array as Float32Array)[i] = m ? m[i] : 1; a.needsUpdate = true; }
+    this.ptsMat.uniforms.boost.value = n <= 100 ? 1.5 : n <= 400 ? 1.3 : n <= 3000 ? 1.15 : 1;
+    this.ptsMat.uniforms.least.value = n <= 100 ? 4.5 : n <= 400 ? 3.6 : n <= 3000 ? 2.8 : n < (this.c?.n ?? 0) / 2 ? 2 : 0;      // pixels, also from far away
+    this.ghostMat.uniforms.alpha.value = clamp(0.6 - 0.11 * Math.log10(n + 1), 0.14, 0.45);
     this.wake();
   }
-  setPinned(ix: number[]) { this.pinned = ix; }
+  setGhost(on: boolean) { this.ghostOn = on; if (this.ghost && this.pts) this.ghost.visible = on && this.pts.visible; this.wake(); }
+  /** Names over objects: `id` comes back in onFrame. */
+  setLabels(l: { id: string; i: number }[]) { this.labels = l; this.wake(); }
+  where(): Where {
+    const w: Where = { visible: 0, behind: 0, outside: 0, lost: 0 };
+    if (!this.c || !this.A) return w;
+    const { s, h } = this.mixing(this.o.clock.now()), v = this.v;
+    for (let i = 0; i < this.c.n; i++) {
+      if (this.mask && !this.mask[i]) continue;
+      if (!this.at(i, s, h, v)) { w.lost++; continue; }
+      const q = this.project(v);
+      if (!q || q.x < 0 || q.y < 0 || q.x > this.w || q.y > this.h) w.outside++; else if (this.hidden(v)) w.behind++; else w.visible++;
+    }
+    return w;
+  }
+  /** Moves the camera back (or closer) until the shown objects fit. `part`: 1 = really all, less = without the few farthest. */
+  fitShown(part: number) {
+    if (!this.c || !this.A || !this.pts?.visible) { this.wantFit = part; return; }
+    const { s, h } = this.mixing(this.o.clock.now()), r: number[] = [];
+    for (let i = 0; i < this.c.n; i++) if ((!this.mask || this.mask[i]) && this.at(i, s, h, this.v)) r.push(this.v.length());
+    this.wantFit = 0; this.vAz = this.vEl = 0;
+    if (!r.length) { this.overview(); return; }
+    r.sort((a, b) => a - b);
+    // a ball of this radius fits into the field of view from 1 / sin(half angle) radii
+    const far = r[Math.min(r.length - 1, Math.ceil(r.length * part) - 1)];
+    this.tDist = clamp((far * 1.04 / Math.sin((FOV / 2) * RAD)) * this.fit(), 3.7, 250);      // a few objects fly almost as far as the Moon
+    if (this.o.still) this.dist = this.tDist;
+    this.wake();
+  }
   setSite(s: { lat: number; lon: number } | null) { this.site = s; }
 
   onWorker(m: Extract<FromWorker, { type: 'key' }>) {
@@ -348,7 +389,8 @@ export class OrbitScene {
     if (!this.pts || !this.A || !this.B) return;
     const g = this.pts.geometry;
     g.setAttribute('position', this.A.pos); g.setAttribute('v0', this.A.vel); g.setAttribute('p1', this.B.pos); g.setAttribute('v1', this.B.vel);
-    this.pts.visible = true;
+    this.pts.visible = true; if (this.ghost) this.ghost.visible = this.ghostOn;
+    if (this.wantFit) this.fitShown(this.wantFit);
   }
   private request(t: number) {
     if (!this.worker || this.busy) return;
@@ -431,9 +473,9 @@ export class OrbitScene {
   /** > 1 when the free area is narrow (phones). */
   private fit() {
     const w = this.w - this.inset.l - this.inset.r, h = this.h - this.inset.t - this.inset.b;
-    return clamp(h / Math.max(w, 1), 1, 2.2) * clamp(this.h / Math.max(h, 1), 1, 1.35);
+    return clamp(h / Math.max(w, 1), 1, 2.6) * clamp(this.h / Math.max(h, 1), 1, 1.35);
   }
-  overview() { this.tDist = clamp(3.7 * this.fit(), 2, MAX_D); this.wake(); }
+  overview() { this.tDist = clamp(3.7 * this.fit(), 2, MAX_D); if (this.o.still) this.dist = this.tDist; this.wake(); }
   zoom(k: number) { this.tDist = clamp(this.tDist * k, MIN_D, MAX_D); if (this.o.still) this.dist = this.tDist; this.wake(); }
   rotate(dAz: number, dEl: number) { this.tAz += dAz; this.tEl = clamp(this.tEl + dEl, -1.5, 1.5); if (this.o.still) { this.az = this.tAz; this.el = this.tEl; } this.wake(); }
   setInsets(l: number, r: number, t: number, b: number) {
@@ -500,20 +542,20 @@ export class OrbitScene {
     for (const [n, f, op] of on) { el.addEventListener(n, f, op); this.cleanup.push(() => el.removeEventListener(n, f)); }
   }
 
-  /** Nearest visible object within `tol` CSS pixels of x, y. */
+  /** Nearest object within `tol` CSS pixels of x, y. Objects behind the Earth count only when they are drawn and nothing in front is near. */
   private pick(x: number, y: number, tol: number): number {
     if (!this.c || !this.A) return -1;
     const { s, h } = this.mixing(this.o.clock.now()), v = this.v;
-    let best = -1, bd = tol * tol;
+    let best = -1, bd = tol * tol, back = -1, kd = bd;
     for (let i = 0; i < this.c.n; i++) {
-      if (!this.catOn[this.c.cat[i]] || (this.mask && !this.mask[i])) continue;
-      if (!this.at(i, s, h, v) || this.hidden(v)) continue;
+      if ((this.mask && !this.mask[i]) || !this.at(i, s, h, v)) continue;
       const q = this.project(v);
       if (!q) continue;
       const dx = q.x - x, dy = q.y - y, d = (dx * dx + dy * dy) * (i === this.sel ? 0.5 : 1);
-      if (d < bd) { bd = d; best = i; }
+      if (d >= bd && d >= kd) continue;
+      if (!this.hidden(v)) { if (d < bd) { bd = d; best = i; } } else if (this.ghostOn && d < kd) { kd = d; back = i; }
     }
-    return best;
+    return best >= 0 ? best : back;
   }
   private pr = new Vector3();
   private project(p: Vector3) {
@@ -635,7 +677,7 @@ export class OrbitScene {
     const out: Overlay[] = [], v = new Vector3();
     const add = (id: string, p: Vector3, show: boolean) => { const q = show ? this.project(p) : null; out.push({ id, x: q?.x ?? 0, y: q?.y ?? 0, visible: !!q && !this.hidden(p) }); };
     if (this.selPos) add('sel', this.selPos, true);
-    for (const i of this.pinned) if (i !== this.sel) { const ok = this.at(i, m.s, m.h, v); add(`p${i}`, v, ok && !!this.catOn[this.c!.cat[i]] && !this.mask); }
+    for (const l of this.labels) add(l.id, v, this.at(l.i, m.s, m.h, v));
     if (this.site) {
       const [x, y, z] = surface(this.site.lat, this.site.lon, 5), g = this.earth.rotation.z;
       v.set(x * Math.cos(g) - y * Math.sin(g), x * Math.sin(g) + y * Math.cos(g), z);
@@ -651,7 +693,7 @@ export class OrbitScene {
     for (const l of [this.orbit, this.track, this.foot, this.nadir]) l.dispose();
     this.scene.traverse((o) => { const x = o as Mesh; x.geometry?.dispose(); });
     for (const k of ['day', 'night']) (this.earthMat.uniforms[k].value as Texture).dispose();
-    for (const k of [this.earthMat, this.airMat, this.starMat, this.ptsMat]) k.dispose();
+    for (const k of [this.earthMat, this.airMat, this.starMat, this.ptsMat, this.ghostMat]) k.dispose();
     this.renderer.dispose();
   }
 }

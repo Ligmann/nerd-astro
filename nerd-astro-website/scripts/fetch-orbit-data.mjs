@@ -98,6 +98,7 @@ async function get(name, url) {
   } catch (e) { stopped = true; throw e; }
 }
 
+// The page corrects some categories itself (lib/orbit/groups.ts, refine), so its counts differ a little from status.json.
 function previous() {
   try {
     const d = JSON.parse(gunzipSync(readFileSync(FILE)));
@@ -170,6 +171,9 @@ async function main() {
     name: [], intl: [], id: [], cat: [], own: [], launch: [], rcs: [],
     epoch: [], mm: [], ecc: [], inc: [], raan: [], argp: [], ma: [], bstar: [],
   };
+  // CelesTrak's operational status, one character per object; older files do not have it
+  let status = '';
+  const knowStatus = !!cat || !!prev?.d.status;
   const counts = Object.fromEntries(CATS.map((c) => [c, 0]));
   let last = 0, lastEpoch = 0, skipped = 0;
   for (const id of [...gps.keys()].sort((a, b) => a - b)) {
@@ -197,15 +201,25 @@ async function main() {
       d.own.push(prev.d.own[pi] < 0 ? -1 : owner(prev.d.owners[prev.d.own[pi]]));
       d.launch.push(prev.d.launch[pi]); d.rcs.push(prev.d.rcs[pi]);
     }
+    status += (cat ? s?.OPS_STATUS_CODE : pi === undefined ? '' : prev.d.status?.[pi])?.[0] ?? '?';
     d.epoch.push(nums[0] - lastEpoch); lastEpoch = nums[0];
     ['mm', 'ecc', 'inc', 'raan', 'argp', 'ma', 'bstar'].forEach((k, i) => d[k].push(nums[i + 1]));
   }
   if (d.id.length < 15000) throw new Error(`only ${d.id.length} usable objects`);
   d.name = d.name.join('\n'); d.intl = d.intl.join('\n');
+  if (knowStatus) d.status = status;
+  // catalogued objects around the Earth that are not in this file: [CelesTrak has no elements, elements not in the lists above]
+  if (cat) {
+    d.missing = { pay: [0, 0], rocket: [0, 0], debris: [0, 0] };
+    for (const [id, s] of cat) {
+      if (s.DECAY_DATE || s.ORBIT_CENTER !== 'EA' || gps.has(id)) continue;
+      d.missing[s.OBJECT_TYPE === 'DEB' ? 'debris' : s.OBJECT_TYPE === 'R/B' ? 'rocket' : 'pay'][s.DATA_STATUS_CODE ? 0 : 1]++;
+    }
+  } else if (prev?.d.missing) d.missing = prev.d.missing;
 
   const gz = gzipSync(JSON.stringify(d), { level: 9 });
   await atomic(FILE, gz);
-  await atomic(join(OUT, 'status.json'), `${JSON.stringify({ generated: d.generated, satcat: d.satcat, objects: d.id.length, skipped, counts, bytes: gz.length }, null, 1)}\n`);
+  await atomic(join(OUT, 'status.json'), `${JSON.stringify({ generated: d.generated, satcat: d.satcat, objects: d.id.length, skipped, counts, missing: d.missing, bytes: gz.length }, null, 1)}\n`);
   log(`${d.id.length} objects, ${(gz.length / 1024).toFixed(0)} KB ->`, FILE);
 }
 
@@ -282,7 +296,7 @@ async function telescopes() {
   }
   let iss = old?.iss;      // the page hides it when it gets too old
   try { iss = await station(); } catch (e) { log(e.message); }
-  const gp = { ...c, name: [], intl: [], owners: [] };
+  const { status: _s, missing: _m, ...base } = c, gp = { ...base, name: [], intl: [], owners: [] };
   for (const k of ['id', 'cat', 'own', 'launch', 'rcs', 'epoch', 'mm', 'ecc', 'inc', 'raan', 'argp', 'ma', 'bstar']) gp[k] = [];
   const names = c.name.split('\n'), intl = c.intl.split('\n');
   let id = 0, epoch = 0, lastId = 0, lastEpoch = 0;

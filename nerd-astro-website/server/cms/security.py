@@ -186,8 +186,16 @@ class Attempts:
                 self.all[k] = x + [t]
             return True
 
+    def give_back(self, ip):
+        """The last attempt does not count."""
+        with self.lock:
+            for k, _ in self.keys(ip):
+                self.all[k] = self.all.get(k, [])[:-1]
+                if not self.all[k]:
+                    del self.all[k]
+
     def forget(self, ip):
-        """A good password: this visitor starts from zero."""
+        """A finished login: this visitor starts from zero."""
         with self.lock:
             for k, _ in self.keys(ip):
                 self.all.pop(k, None)

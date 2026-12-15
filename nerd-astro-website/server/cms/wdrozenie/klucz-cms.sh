@@ -18,5 +18,5 @@ print("scrypt$32768$8$3$" + base64.b64encode(s).decode() + "$" + base64.b64encod
 ') || { echo "Haslo musi miec od 14 do 200 znakow. Niczego nie zapisano."; exit 1; }
 unset odpowiedz
 printf %s "$skrot" | zaszyfruj vault_cms_haslo cms.yml
-wdroz apps
+wdroz cms
 koniec "Gotowe. Nowe haslo dziala od razu, a wszystkie wczesniejsze sesje sa wylogowane."

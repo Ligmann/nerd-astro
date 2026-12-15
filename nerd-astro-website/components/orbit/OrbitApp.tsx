@@ -1,15 +1,18 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { SatRec } from 'satellite.js';
 import { u, type Lang } from '@/lib/site';
 import { ORBIT_TEXT } from '@/lib/orbit/text';
 import { CATS, CAT_COLOR, satrecOf, type Catalog, type CatalogInfo } from '@/lib/orbit/catalog';
-import { CLOUDS, buildIndex, cloudMask, type SearchIndex } from '@/lib/orbit/search';
+import { CLOUDS, buildIndex, norm, type SearchIndex } from '@/lib/orbit/search';
+import { CSS, DIMS, Facets, ISS, clusters, filterView, type Dim, type View } from '@/lib/orbit/groups';
+import { GROUP_TEXT, count, groupLabel, missingText } from '@/lib/orbit/groups-text';
 import { Clock } from '@/lib/orbit/clock';
 import type { OrbitScene } from '@/lib/orbit/scene';
 import type { PassResult } from '@/lib/orbit/astro';
 import type { FromWorker, ToWorker } from '@/lib/orbit/protocol';
 import OrbitSearch from './OrbitSearch';
+import OrbitList from './OrbitList';
 import OrbitPanel from './OrbitPanel';
 import OrbitPasses, { type Site } from './OrbitPasses';
 import OrbitTime from './OrbitTime';
@@ -18,13 +21,14 @@ import { ago } from './format';
 // Fresh elements written by scripts/fetch-orbit-data.mjs on the server; without it (or when it fails) the dated copy in public/orbit/ is used.
 const LIVE = process.env.NEXT_PUBLIC_ORBIT_DATA || '';
 const SNAPSHOT = u('/orbit/catalog-snapshot.json.gz');
-const PINNED = [25544, 48274, 20580];
+const PINNED = [ISS, CSS, 20580];
 const PIN_NAME: Record<number, string> = { 25544: 'ISS', 48274: 'Tiangong', 20580: 'Hubble' };
+const STATION = CATS.indexOf('station'), DEBRIS = CATS.indexOf('debris'), NONE: number[] = [];
 const WIDE = '(min-width: 1000px)';
 
 /** The whole live orbit page: globe, search, switches, object panel, time control, passes. */
 export default function OrbitApp({ lang }: { lang: Lang }) {
-  const t = ORBIT_TEXT[lang];
+  const t = ORBIT_TEXT[lang], g = GROUP_TEXT[lang];
   const nf = useMemo(() => new Intl.NumberFormat(lang), [lang]);
   const frame = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<OrbitScene | null>(null), worker = useRef<Worker | null>(null);
@@ -42,7 +46,8 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
   const [sel, setSel] = useState(-1);
   const [follow, setFollow] = useState(false);
   const [on, setOn] = useState<boolean[]>(() => CATS.map(() => true));
-  const [cloud, setCloud] = useState<string>('');
+  const [view, setView] = useState<View | null>(null);          // one category opened as a list; null = the switches
+  const [ghost, setGhost] = useState(true);
   const [names, setNames] = useState(true);
   const [light, setLight] = useState<boolean | null>(null);    // null = chosen automatically
   const [legend, setLegend] = useState(false);
@@ -53,20 +58,65 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
 
   const ix = useMemo<SearchIndex | null>(() => (c ? buildIndex(c) : null), [c]);
   const counts = useMemo(() => { const a = CATS.map(() => 0); c?.cat.forEach((k) => a[k]++); return a; }, [c]);
-  const clouds = useMemo(() => (c ? CLOUDS.map((k) => ({ ...k, n: cloudMask(c, k.key).reduce((s, x) => s + x, 0) })) : []), [c]);
+  const facets = useMemo(() => (c ? new Facets(c) : null), [c]);
+  const clouds = useMemo(() => {
+    const n = new Map<string, number>();
+    if (facets) for (const k of facets.keys(DEBRIS, 'source').values()) n.set(k, (n.get(k) ?? 0) + 1);
+    return CLOUDS.map((k) => ({ ...k, n: n.get(k.test) ?? 0 })).filter((k) => k.n > 0);
+  }, [facets]);
+  // "proton" or "rosja" in the search of a list also find objects of that family or owner
+  const named = useMemo(() => {
+    const seen = new Map<string, string>();
+    return (i: number) => {
+      const k = c!.cat[i], o = c!.owners[c!.own[i]] ?? '?', f = DIMS[CATS[k]].includes('family') ? facets!.keys(k, 'family').get(i)! : '', id = `${o} ${f}`;
+      let v = seen.get(id);
+      if (v === undefined) seen.set(id, v = norm(`${groupLabel('owner', o, lang)} ${f ? groupLabel('family', f, lang) : ''}`));
+      return v;
+    };
+  }, [c, facets, lang]);
+  // the list and the globe use the same selection, so their numbers always agree
+  const lazy = useDeferredValue(view);
+  const items = useMemo(() => (lazy && facets && ix ? filterView(facets, ix.names, lazy, named) : null), [lazy, facets, ix, named]);
+  const mask = useMemo(() => {
+    if (!c) return null;
+    const m = new Uint8Array(c.n);
+    if (items) for (const i of items) m[i] = 1; else for (let i = 0; i < c.n; i++) m[i] = on[c.cat[i]] ? 1 : 0;
+    return m;
+  }, [c, items, on]);
+  const shown = useMemo(() => (mask ? mask.reduce((a, b) => a + b, 0) : 0), [mask]);
+  const groups = useMemo(() => (c && mask ? clusters(c, mask) : []), [c, mask]);
+  const spots = shown - groups.reduce((a, k) => a + k.n - 1, 0);
   const rec = useMemo<SatRec | null>(() => { try { return c && sel >= 0 ? satrecOf(c, sel) : null; } catch { return null; } }, [c, sel]);
   const pinned = useMemo(() => (ix ? PINNED.map((id) => ix.byId.get(id)).filter((i): i is number => i !== undefined) : []), [ix]);
+
+  /** Names on the globe: joined objects with their number (always, they are one dot), and the best known ones. */
+  const labels = useMemo(() => {
+    if (!c || !mask) return [];
+    const own = sel >= 0 && c.same ? c.same[sel] : -1, joined = new Set(groups.map((k) => k.head));
+    return [
+      ...groups.filter((k) => (view || (names && pinned.includes(k.head))) && k.head !== own).slice(0, 12).map((k) => ({ id: `c${k.head}`, i: k.i, head: k.head, n: k.n })),
+      ...(names ? pinned.filter((i) => i !== sel && mask[i] && !joined.has(i)) : []).map((i) => ({ id: `p${i}`, i, head: i, n: 1 })),
+    ];
+  }, [c, mask, groups, names, view, pinned, sel]);
 
   const choose = useCallback((i: number, opts: { follow?: boolean } = {}) => {
     setSel(i);
     if (opts.follow !== undefined) setFollow(opts.follow);
   }, []);
-  const writeUrl = useCallback((id: number | null) => {
-    const q = new URL(window.location.href);
-    if (id === null) q.searchParams.delete('sat'); else q.searchParams.set('sat', String(id));
-    window.history.replaceState(window.history.state, '', q);
-  }, []);
+  const writeUrl = useCallback((id: number | null) => setParams({ sat: id === null ? '' : String(id) }), []);
   const userPick = useCallback((i: number) => { choose(i, { follow: true }); if (c) writeUrl(i < 0 ? null : c.id[i]); }, [c, choose, writeUrl]);
+  const mobile = (el: Element | null | undefined) => { if (!wide) el?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  const mobileRef = useRef(mobile);
+  mobileRef.current = mobile;
+  /** Opens a category (with an optional filter) or goes back to the switches. */
+  const open = useCallback((cat: number, f: View['f'] = {}) => {
+    setView({ cat, f, q: '' }); setLegend(true); setFollow(false); fitNext.current = 0.9;
+    requestAnimationFrame(() => mobileRef.current(frame.current?.querySelector('.orb__legend')));
+    if (c && sel >= 0 && c.cat[sel] !== cat) { setSel(-1); writeUrl(null); }
+  }, [c, sel, writeUrl]);
+  const close = () => { setView(null); setOn(CATS.map(() => true)); scene.current?.overview(); };
+  const fitNext = useRef(0);
+  const where = useCallback(() => scene.current?.where() ?? null, []);
   const pickRef = useRef(userPick);
   pickRef.current = userPick;
 
@@ -123,6 +173,8 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
             for (const m of list) {
               const d = marks.current.get(m.id); if (!d) continue;
               d.style.opacity = m.visible ? '1' : '0';
+              if (m.id[0] === 'c') d.style.visibility = m.visible ? 'visible' : 'hidden';      // hidden buttons must not take the focus
+              if (m.visible && m.id[0] === 'c') d.classList.toggle('is-left', m.x > el.clientWidth - edge.current + 60);
               if (m.visible && m.id === 'sel') d.classList.toggle('is-left', m.x > el.clientWidth - edge.current);
               if (m.visible) d.style.transform = `translate(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px)`;
             }
@@ -142,28 +194,47 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
 
   useEffect(() => { if (c && worker.current && scene.current) scene.current.setCatalog(c, worker.current); }, [c, glReady]);
   useEffect(() => { if (light !== null) scene.current?.setQuality(light ? 'light' : 'high'); }, [light, glReady]);
-  useEffect(() => { scene.current?.setCategories(on); }, [on, c, glReady]);
-  useEffect(() => { scene.current?.setMask(c && cloud ? cloudMask(c, cloud) : null); }, [cloud, c, glReady]);
-  useEffect(() => { scene.current?.setPinned(names ? pinned : []); }, [names, pinned, glReady]);
+  useEffect(() => {
+    if (!scene.current || !mask) return;
+    scene.current.setMask(mask);
+    if (items && fitNext.current) { scene.current.fitShown(fitNext.current); fitNext.current = 0; }
+  }, [mask, items, glReady]);
+  useEffect(() => { scene.current?.setGhost(!!view && ghost); }, [view, ghost, c, glReady]);
+  useEffect(() => { scene.current?.setLabels(labels); }, [labels, glReady]);
+  useEffect(() => { if (started.current) setParams(view ? { cat: CATS[view.cat], f: Object.entries(view.f).map((x) => x.join(':')).join(',') } : { cat: '', f: '' }); }, [view]);
   useEffect(() => { scene.current?.setSite(site); }, [site, glReady]);
-  useEffect(() => { if (wide) scene.current?.setInsets(legend ? 300 : 0, rec ? 350 : 0, 0, 96); else scene.current?.setInsets(0, 0, 64, 0); }, [wide, legend, rec, glReady]);
+  useEffect(() => { if (wide) scene.current?.setInsets(legend ? 320 : 0, rec ? 350 : 0, 0, 96); else scene.current?.setInsets(0, 0, 64, 0); }, [wide, legend, rec, glReady]);
   useEffect(() => {
     if (!scene.current || !c) return;
     scene.current.select(sel, rec, sel >= 0);
   }, [sel, rec, c, glReady]);
   useEffect(() => { scene.current?.setFollow(follow && sel >= 0); }, [follow, sel, glReady]);
 
-  /* first selection: from the address, otherwise the ISS */
+  /* first view: from the address (?cat=rocket&f=family:proton and ?sat=25544), otherwise everything with the ISS chosen */
+  const started = useRef(false);
   useEffect(() => {
-    if (!ix) return;
-    const id = Number(new URLSearchParams(window.location.search).get('sat'));
-    const i = ix.byId.get(id);
-    if (i !== undefined && id) choose(i, { follow: true });
-    else { const iss = ix.byId.get(25544); if (iss !== undefined) choose(iss, { follow: true }); }
-  }, [ix, choose]);
+    if (!ix || !facets || started.current) return;
+    const q = new URLSearchParams(window.location.search), id = Number(q.get('sat')), i = id ? ix.byId.get(id) : undefined, cat = CATS.findIndex((k) => k === q.get('cat'));
+    if (cat >= 0) {
+      const f: View['f'] = {};
+      for (const x of (q.get('f') ?? '').split(',')) {
+        const p = x.indexOf(':'), d = x.slice(0, p) as Dim, k = x.slice(p + 1);
+        if (p > 0 && facets.dims(cat).includes(d) && [...facets.keys(cat, d).values()].includes(k)) f[d] = k;
+      }
+      setView({ cat, f, q: '' }); setLegend(true); fitNext.current = i === undefined ? 0.9 : 0;
+    }
+    started.current = true;
+    if (i !== undefined) choose(i, { follow: true });
+    else if (cat < 0) { const iss = ix.byId.get(ISS); if (iss !== undefined) choose(iss, { follow: true }); }
+  }, [ix, facets, choose]);
 
-  // keep the selected object's category visible
-  useEffect(() => { if (c && sel >= 0) { const k = c.cat[sel]; setOn((o) => (o[k] ? o : o.map((v, i) => v || i === k))); setCloud((x) => (x && !cloudMask(c, x)[sel] ? '' : x)); } }, [sel, c]);
+  // an object chosen elsewhere (search, globe, address) must be among the shown ones
+  useEffect(() => {
+    if (!c || sel < 0) return;
+    const k = c.cat[sel];
+    setView((v) => (!v || (facets && ix && filterView(facets, ix.names, v, named).includes(sel)) ? v : v.cat === k ? { ...v, f: {}, q: '' } : null));
+    setOn((o) => (o[k] ? o : o.map((v, i) => v || i === k)));
+  }, [sel, c]);      // eslint-disable-line react-hooks/exhaustive-deps
 
   edge.current = wide && rec ? 560 : wide ? 240 : 190;
 
@@ -173,12 +244,18 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
     worker.current?.postMessage({ type: 'passes', seq, index, from: Date.now(), observer: where } satisfies ToWorker);
   }, []);
 
-  const only = (k: number) => setOn((o) => (o.every((v, i) => v === (i === k)) ? CATS.map(() => true) : CATS.map((_, i) => i === k)));
   const setMark = (id: string) => (el: HTMLElement | null) => { if (el) marks.current.set(id, el); else marks.current.delete(id); };
   const flipLight = () => { const v = !light; setLight(v); try { localStorage.setItem('na-orbit-light', v ? '1' : '0'); } catch { /* private mode */ } };
   const date = (ms: number) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
   const stale = c && info?.source === 'live' && Date.now() - c.generated > 2 * 864e5;
-  const shown = c ? (cloud ? clouds.find((x) => x.key === cloud)?.n ?? 0 : counts.reduce((s, n, i) => s + (on[i] ? n : 0), 0)) : 0;
+  const twins = c?.same && sel >= 0 && c.same[sel] >= 0 ? [...c.same.keys()].filter((i) => i !== sel && c.same![i] === c.same![sel]) : [];
+  const titleOf = (i: number) => (c ? PIN_NAME[c.id[i]] ?? c.name[i] : '');
+  /** A dot that stands for several objects: a station opens its list, other pairs show the first object. */
+  const openJoined = (l: { i: number; head: number }) => {
+    const id = c!.id[l.head];
+    if (id !== ISS && id !== CSS) { userPick(l.i); return; }
+    open(STATION, { place: id === ISS ? 'iss' : 'css' });
+  };
 
   return (
     <>
@@ -206,13 +283,19 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
               <canvas ref={canvas} className="orb__canvas" tabIndex={0} role="application" aria-label={t.earth} />
               <div className="orb__marks" aria-hidden="true">
                 <div ref={setMark('sel')} className="orb__mark orb__mark--sel" style={{ ['--c' as string]: c && sel >= 0 ? CAT_COLOR[CATS[c.cat[sel]]] : '#fff', display: rec && gl === 'ok' ? undefined : 'none' }}>
-                  <i /><span>{c && sel >= 0 ? (PIN_NAME[c.id[sel]] ?? c.name[sel]) : ''}</span>
+                  <i /><span>{sel >= 0 ? titleOf(sel) : ''}{twins.length > 0 && <small> +{twins.length}</small>}</span>
                 </div>
-                {c && names && pinned.map((i) => i !== sel && (
-                  <div key={i} ref={setMark(`p${i}`)} className="orb__mark" style={{ ['--c' as string]: CAT_COLOR[CATS[c.cat[i]]], opacity: 0 }}><span>{PIN_NAME[c.id[i]]}</span></div>
+                {c && labels.filter((l) => l.n === 1).map((l) => (
+                  <div key={l.id} ref={setMark(l.id)} className="orb__mark" style={{ ['--c' as string]: CAT_COLOR[CATS[c.cat[l.i]]], opacity: 0 }}><span>{titleOf(l.i)}</span></div>
                 ))}
                 {site && <div ref={setMark('site')} className="orb__mark orb__mark--site" style={{ opacity: 0 }}><i /></div>}
                 <div ref={tip} className="orb__tip" hidden />
+              </div>
+              <div className="orb__marks">
+                {c && labels.filter((l) => l.n > 1).map((l) => {
+                  const name = titleOf(l.head), n = count(l.n, g.obj, lang, nf);
+                  return <div key={l.id} ref={setMark(l.id)} className="orb__mark orb__mark--many" style={{ ['--c' as string]: CAT_COLOR[CATS[c.cat[l.i]]], opacity: 0, visibility: 'hidden' }}><button type="button" aria-label={g.members(name, n)} title={g.members(name, n)} onClick={() => openJoined(l)}>{name}<b>{l.n}</b></button></div>;
+                })}
               </div>
               {!c && !fail && gl !== 'none' && <div className="orb__load" role="status"><i /><span>{t.loading}</span></div>}
               {fail && <div className="orb__msg" role="alert"><p>{t.err.data}</p><button type="button" className="orb__btn" onClick={() => setAttempt((a) => a + 1)}>{t.err.retry}</button></div>}
@@ -232,27 +315,29 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
 
             <OrbitTime t={t} lang={lang} clock={clock.current} />
 
-            {c && rec && <OrbitPanel key={sel} t={t} lang={lang} nf={nf} c={c} index={sel} rec={rec} clock={clock.current} follow={follow} onFollow={setFollow} onClose={() => userPick(-1)} />}
+            {c && rec && <OrbitPanel key={sel} t={t} lang={lang} nf={nf} c={c} index={sel} rec={rec} clock={clock.current} follow={follow} onFollow={setFollow} onClose={() => userPick(-1)} twins={twins} onPick={userPick} onList={view ? () => mobile(frame.current?.querySelector('.orb__legend')) : undefined} />}
 
             <div className={`orb__legend${legend ? '' : ' is-off'}`}>
               <button type="button" className="orb__lhead" aria-expanded={legend} aria-label={legend ? t.legend.hide : t.legend.show} onClick={() => setLegend((v) => !v)}>
                 <b>{t.legend.title}</b><span>{c ? nf.format(shown) : ''}</span><i aria-hidden="true" />
               </button>
-              {legend && (
+              {legend && view && c && facets && ix && (
+                <OrbitList key={view.cat} t={t} lang={lang} nf={nf} c={c} facets={facets} names={ix.names} named={named} view={view} onView={(v) => { if (v.f !== view.f && !follow) fitNext.current = 0.9; setView(v); }} items={items ?? NONE} spots={spots} sel={sel}
+                           onPick={(i) => { userPick(i); mobile(frame.current); }} onBack={close} where={where} ghost={ghost} onGhost={setGhost}
+                           onFit={() => { setFollow(false); scene.current?.fitShown(1); mobile(frame.current); }} />
+              )}
+              {legend && !view && (
                 <div className="orb__lbody">
                   <div className="orb__lall">
-                    <button type="button" onClick={() => { setCloud(''); setOn(CATS.map(() => true)); }}>{t.legend.all}</button>
-                    <button type="button" onClick={() => { setCloud(''); setOn(CATS.map(() => false)); }}>{t.legend.none}</button>
+                    <button type="button" onClick={() => setOn(CATS.map(() => true))}>{t.legend.all}</button>
+                    <button type="button" onClick={() => setOn(CATS.map(() => false))}>{t.legend.none}</button>
                   </div>
                   <ul>
                     {CATS.map((k, i) => (
-                      <li key={k}>
-                        <button type="button" role="switch" aria-checked={on[i]} className="orb__sw" style={{ ['--c' as string]: CAT_COLOR[k] } as CSSProperties}
-                                onClick={() => { setCloud(''); setOn((o) => o.map((v, j) => (j === i ? !v : v))); }}>
-                          <i aria-hidden="true" /><span>{t.cats[k]}</span><em>{nf.format(counts[i])}</em>
-                        </button>
-                        <button type="button" className="orb__only" title={t.legend.only} aria-label={`${t.legend.only}: ${t.cats[k]}`} onClick={() => { setCloud(''); only(i); }}>
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /></svg>
+                      <li key={k} style={{ ['--c' as string]: CAT_COLOR[k] } as CSSProperties}>
+                        <button type="button" role="switch" aria-checked={on[i]} className="orb__sw" title={g.toggle} aria-label={`${g.toggle}: ${t.cats[k]}`} onClick={() => setOn((o) => o.map((v, j) => (j === i ? !v : v)))}><i aria-hidden="true" /></button>
+                        <button type="button" className="orb__cat" title={g.open} disabled={!c} onClick={() => open(i)}>
+                          <span>{t.cats[k]}</span><em>{nf.format(counts[i])}</em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
                         </button>
                       </li>
                     ))}
@@ -260,15 +345,11 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
                   {clouds.length > 0 && (
                     <div className="orb__clouds">
                       <b>{t.legend.clouds}</b><small>{t.legend.cloudsHint}</small>
-                      {clouds.filter((k) => k.n > 0).map((k) => (
-                        <button type="button" key={k.key} aria-pressed={cloud === k.key} onClick={() => { const next = cloud === k.key ? '' : k.key; setCloud(next); setOn(CATS.map(() => true)); if (next) { setFollow(false); scene.current?.overview(); } }}>
-                          <span>{t.clouds[k.key]}</span><em>{nf.format(k.n)}</em>
-                        </button>
-                      ))}
-                      {cloud && <button type="button" className="orb__back" onClick={() => setCloud('')}>{t.legend.back}</button>}
+                      {clouds.map((k) => <button type="button" key={k.key} onClick={() => open(DEBRIS, { source: k.test })}><span>{t.clouds[k.key]}</span><em>{nf.format(k.n)}</em></button>)}
                     </div>
                   )}
                   <small className="orb__lnote">{t.legend.shadow}</small>
+                  {c && <small className="orb__lnote">{missingText(c, lang, nf)}</small>}
                 </div>
               )}
             </div>
@@ -289,6 +370,13 @@ export default function OrbitApp({ lang }: { lang: Lang }) {
       </section>
     </>
   );
+}
+
+/** Changes the address without a new entry in the history; an empty value removes the parameter. */
+function setParams(p: Record<string, string>) {
+  const q = new URL(window.location.href);
+  for (const [k, v] of Object.entries(p)) if (v) q.searchParams.set(k, v); else q.searchParams.delete(k);
+  window.history.replaceState(window.history.state, '', q);
 }
 
 function Tool({ label, d, onClick, pressed }: { label: string; d: string; onClick: () => void; pressed?: boolean }) {

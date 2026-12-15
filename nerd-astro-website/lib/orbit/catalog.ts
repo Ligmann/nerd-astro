@@ -8,10 +8,15 @@ export const CAT_COLOR: Record<Cat, string> = {
   science: '#ff8ac4', active: '#f0f6fc', inactive: '#e3b341', rocket: '#d9822b', debris: '#8b98a8',
 };
 
+/** Objects around the Earth that are in the satellite catalogue but not in this file, per type: [no orbit published, orbit not in the downloaded lists]. */
+export type Missing = { pay: [number, number]; rocket: [number, number]; debris: [number, number] };
+
 export type Raw = {
   v: number; generated: string; satcat: string; source: string; cats: string[]; owners: string[]; name: string; intl: string;
   id: number[]; cat: number[]; own: number[]; launch: (number | null)[]; rcs: number[];
   epoch: number[]; mm: number[]; ecc: number[]; inc: number[]; raan: number[]; argp: number[]; ma: number[]; bstar: number[];
+  /** Since December 2026; older files do not have them. */
+  status?: string; missing?: Missing;
 };
 
 /** Column-oriented catalogue: one index = one object. Numbers are exactly those of the source file. */
@@ -22,6 +27,10 @@ export type Catalog = {
   rcs: Float32Array;     // radar cross-section in m², 0 = unknown
   epoch: Float64Array;   // microseconds since 2000-01-01 UTC
   mm: Float64Array; ecc: Float64Array; inc: Float64Array; raan: Float64Array; argp: Float64Array; ma: Float64Array; bstar: Float64Array;
+  status?: string;       // one character per object, CelesTrak's operational status: + P B S X work, - does not, ? unknown
+  missing?: Missing;
+  same?: Int32Array;     // objects flying joined together: index of the first one, -1 = alone (see refine in groups.ts)
+  rank?: Int32Array;     // place in the alphabetical order
 };
 export type CatalogInfo = { source: 'live' | 'snapshot' };
 
@@ -49,6 +58,7 @@ export function decode(d: Raw): Catalog {
     own: Int16Array.from(d.own), launch: Float64Array.from(d.launch, (x) => (x === null ? NaN : x * 864e5)), rcs: Float32Array.from(d.rcs, (x) => x / 1e4),
     epoch: sum(d.epoch), mm: scaled(d.mm, 1e8), ecc: scaled(d.ecc, 1e8), inc: scaled(d.inc, 1e4), raan: scaled(d.raan, 1e4),
     argp: scaled(d.argp, 1e4), ma: scaled(d.ma, 1e4), bstar: Float64Array.from(d.bstar),
+    status: typeof d.status === 'string' && d.status.length === n ? d.status : undefined, missing: d.missing,
   };
 }
 

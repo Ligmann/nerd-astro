@@ -6,6 +6,9 @@ Settings (environment):
   CMS_ORIGIN         address in the browser, for example https://nerdlife.pl
   CMS_PROXY          name or network of the proxy whose X-Forwarded-For counts, for example caddy
   CMS_PASSWORD_FILE  file with the password hash (see security.py). Without it nobody can log in.
+  CMS_MAIL_FILE      file that turns on the second step of the login (see second_step.py)
+  CMS_SMTP_HOST      mail server with TLS, for example ssl0.ovh.net:465; CMS_SMTP_USER is the sender
+  CMS_SMTP_RELAY     host:port where the connection goes instead: this container has no internet
   CMS_DATA, CMS_PHOTOS   data and photos of the spots service
   CMS_SITE           address of the public map
 """
@@ -13,6 +16,9 @@ import hmac
 import logging
 import math
 import os
+import random
+import re
+import secrets
 from datetime import datetime
 from functools import wraps
 from urllib.parse import urlsplit
@@ -21,6 +27,7 @@ from zoneinfo import ZoneInfo
 from flask import Flask, Response, abort, g, redirect, render_template, request, url_for
 
 import store as data
+from second_step import Mail, SecondStep
 from security import Attempts, Password, Proxy, Sessions, fingerprint
 
 env = os.environ.get
@@ -28,6 +35,7 @@ PATH = '/' + env('CMS_PATH', '/sirilapp/nerd-astro-cms').strip('/')
 ORIGIN = env('CMS_ORIGIN', 'https://nerdlife.pl').rstrip('/')
 SITE = env('CMS_SITE', 'https://nerdlife.pl/sirilapp/nerd-astro/pl/map/')
 COOKIE = '__Secure-miejscowki'  # browsers accept this name only over HTTPS
+BROWSER = '__Secure-miejscowki-krok'  # ties the code to the browser that gave the password
 TILES = 'https://tile.openstreetmap.org'
 CSP = ("default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' " + TILES +
        "; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
@@ -38,6 +46,8 @@ app.config.update(MAX_CONTENT_LENGTH=64 * 1024, MAX_FORM_PARTS=50)
 app.jinja_env.trim_blocks = app.jinja_env.lstrip_blocks = True
 spots = data.Store(env('CMS_DATA', '/data/data'), env('CMS_PHOTOS', '/data/photos'))
 password = Password(env('CMS_PASSWORD_FILE', '/run/cms/haslo'))
+mail = Mail(env('CMS_MAIL_FILE', '/run/cms/poczta'), env('CMS_SMTP_HOST', 'ssl0.ovh.net:465'), env('CMS_SMTP_USER', ''), env('CMS_SMTP_RELAY', ''))
+second = SecondStep(mail)
 sessions, attempts, proxy = Sessions(), Attempts(), Proxy(env('CMS_PROXY', ''))
 
 STATE_NAMES = {'waiting': 'Czekają', 'published': 'Na mapie', 'rejected': 'Odrzucone', 'bin': 'Kosz'}
@@ -61,16 +71,22 @@ FIELDS = {'name': 'Dodał(a)', 'place': 'Nazwa miejsca', 'target': 'Na zdjęciu'
 
 # --- every request ---
 
+def login_id(current: str) -> str:
+    """Sessions and started logins hold only for this password and these rules: turning the second step on ends the old ones."""
+    m = mail.settings()
+    return fingerprint(f'{current}|{"off" if m is None else m[0] or "broken"}')
+
+
 @app.before_request
 def guard():
     g.session = None
     token, current = request.cookies.get(COOKIE, ''), password.stored()
     if token and current:
-        g.session = sessions.get(token, fingerprint(current))
+        g.session = sessions.get(token, login_id(current))
     if request.method not in ('GET', 'HEAD', 'OPTIONS'):
         if request.headers.get('Origin') != ORIGIN:
             return problem('Formularz przyszedł z innej strony. Otwórz CMS jeszcze raz.', 403)
-        if g.session and request.endpoint != 'login':
+        if g.session and request.endpoint not in ('login', 'code'):
             if not hmac.compare_digest(request.form.get('csrf', '').encode('utf-8', 'replace'), g.session['csrf'].encode()):
                 return problem('Formularz stracił ważność. Wróć, odśwież stronę i spróbuj ponownie.', 403)
 
@@ -158,38 +174,106 @@ def static_map(spot, zoom=13, width=720, height=400):
     return {'tiles': tiles, 'w': width, 'h': height, 'lat': lat, 'lng': lng, 'zoom': zoom}
 
 
+@app.template_global()
+def star_sky(spot_id: str) -> dict:
+    """Numbers for a drawn sky of a spot without a photo: the same id gives the same stars."""
+    rnd = random.Random(str(spot_id))
+    a, b = rnd.randrange(130, 155), rnd.randrange(135, 160)
+    return {'stars': [(rnd.randrange(320), rnd.randrange(150), rnd.randrange(5, 14) / 10) for _ in range(46)],
+            'hill': f'M0 {a}Q80 {a - 28} 160 {b}T320 {a}V180H0z'}
+
+
 @app.context_processor
 def common():
     done = DONE.get(request.args.get('ok', ''))
     return {'csrf': g.session['csrf'] if g.get('session') else '', 'logged': bool(g.get('session')), 'done': done,
-            'names': STATE_NAMES, 'actions': DONE, 'fields': FIELDS, 'site': SITE, 'bin_days': data.BIN_DAYS}
+            'one_step': bool(g.get('session')) and mail.settings() is None, 'names': STATE_NAMES, 'actions': DONE, 'fields': FIELDS, 'site': SITE, 'bin_days': data.BIN_DAYS}
 
 
 # --- login ---
 
-@app.route('/login', methods=['GET', 'POST'])
-def login():
-    if request.method != 'POST':  # HEAD must not count as a login attempt
-        if g.session:
-            return redirect(url_for('listing'), 303)
-        return render_template('login.html', ready=bool(password.stored()))
-    if not password.stored():
-        return render_template('login.html', ready=False), 503
-    ip = proxy.visitor(request.remote_addr or '', request.headers.get('X-Forwarded-For', ''))
-    if not attempts.take(ip):
-        return render_template('login.html', ready=True, error='Za dużo prób. Spróbuj ponownie za 15 minut.'), 429
-    try:
-        match = password.check(request.form.get('haslo', ''))
-    except TimeoutError:
-        return render_template('login.html', ready=True, error='Serwer jest zajęty. Spróbuj za chwilę.'), 503
-    if not match:
-        log.warning('failed login from %s', attempts.keys(ip)[0][0])
-        return render_template('login.html', ready=True, error='Hasło się nie zgadza.'), 403
+def visitor():
+    return proxy.visitor(request.remote_addr or '', request.headers.get('X-Forwarded-For', ''))
+
+
+def login_page(error: str = '', code: int = 200):
+    r = app.make_response(render_template('login.html', ready=bool(password.stored()), error=error))
+    r.status_code = code
+    if not browser_id():
+        cookie(r, BROWSER, secrets.token_urlsafe(32), 3600)
+    return r
+
+
+def browser_id() -> str:
+    """Given with the form already, so a double click on the button is one login and one mail."""
+    b = request.cookies.get(BROWSER, '')
+    return b if re.fullmatch(r'[A-Za-z0-9_-]{43}', b) else ''
+
+
+def cookie(r: Response, name: str, value: str, age: int):
+    r.set_cookie(name, value, max_age=age, path=PATH.rstrip('/') + '/', secure=True, httponly=True, samesite='Strict')
+
+
+def let_in(ip, who: str) -> Response:
     attempts.forget(ip)
     sessions.end(request.cookies.get(COOKIE, ''))
     r = redirect(url_for('listing'), 303)
-    r.set_cookie(COOKIE, sessions.start(match), max_age=7 * 86400, path=PATH.rstrip('/') + '/', secure=True, httponly=True, samesite='Strict')
+    cookie(r, COOKIE, sessions.start(who), 7 * 86400)
+    r.delete_cookie(BROWSER, path=PATH.rstrip('/') + '/', secure=True, httponly=True, samesite='Strict')
     return r
+
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method != 'POST':  # HEAD must not count as a login attempt
+        return redirect(url_for('listing'), 303) if g.session else login_page()
+    if not password.stored():
+        return login_page(code=503)
+    ip = visitor()
+    if not attempts.take(ip):
+        return login_page('Za dużo prób. Spróbuj ponownie za 15 minut.', 429)
+    try:
+        match = password.check(request.form.get('haslo', ''))
+    except TimeoutError:
+        return login_page('Serwer jest zajęty. Spróbuj za chwilę.', 503)
+    if not match:
+        log.warning('failed login from %s', attempts.keys(ip)[0][0])
+        return login_page('Hasło się nie zgadza.', 403)
+    who = login_id(password.stored())
+    if mail.settings() is None:
+        return let_in(ip, who)
+    # only this attempt is given back: earlier mistakes, also wrong codes, still count until the code is right
+    attempts.give_back(ip)
+    browser = browser_id() or secrets.token_urlsafe(32)
+    second.begin(browser, who, attempts.keys(ip)[0][0])
+    r = redirect(url_for('code'), 303)
+    cookie(r, BROWSER, browser, 3600)
+    return r
+
+
+# the address ends with /login on purpose: fail2ban counts requests sent to such addresses
+@app.route('/kod/login', methods=['GET', 'POST'])
+def code():
+    browser, who = browser_id(), login_id(password.stored())
+    state = second.state(browser, who) if browser else None
+    if not state:
+        return login_page('Zacznij od hasła, to logowanie już wygasło.', 403) if request.method == 'POST' else redirect(url_for('login'), 303)
+    error, status = '', 200
+    if request.method == 'POST':
+        ip = visitor()
+        if request.form.get('nowy'):
+            second.send(browser, who, attempts.keys(ip)[0][0])
+            return redirect(url_for('code'), 303)
+        if not attempts.take(ip):
+            error, status = 'Za dużo prób. Spróbuj ponownie za 15 minut.', 429
+        elif second.check(browser, who, re.sub(r'\s', '', request.form.get('kod', ''))):
+            return let_in(ip, who)
+        else:
+            log.warning('wrong login code from %s', attempts.keys(ip)[0][0])
+            error, status = 'Kod się nie zgadza albo stracił ważność. Po 5 pomyłkach trzeba wysłać nowy.', 403
+        state = second.state(browser, who) or state
+    sent = datetime.fromtimestamp(state['sent'], ZoneInfo('Europe/Warsaw')).strftime('%H:%M') if state['sent'] else ''
+    return render_template('code.html', address=mail.masked(), sent=sent, note=state['note'], error=error), status
 
 
 @app.post('/wyloguj')
@@ -352,6 +436,10 @@ def main():
         raise SystemExit('CMS_ORIGIN must start with https://')
     if not password.stored():
         log.warning('no password is set: nobody can log in')
+    if mail.settings() is None:
+        log.warning('mail is not set: the second step of the login is off')
+    elif not mail.settings()[0]:
+        log.error('mail settings are broken: login works only with an emergency code')
     # one process: sessions and limits are in its memory. X-Forwarded-For is checked in security.Proxy.
     serve(app, host='0.0.0.0', port=8080, url_scheme='https', threads=6, ident=None, connection_limit=60, channel_timeout=30,
           max_request_body_size=64 * 1024, max_request_header_size=16 * 1024, clear_untrusted_proxy_headers=False)
