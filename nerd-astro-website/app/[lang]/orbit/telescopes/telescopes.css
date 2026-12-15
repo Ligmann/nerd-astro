@@ -14,7 +14,7 @@ html[data-night] .tel { --acc: #fff; }
 html[data-night] .tel :is(.d-pt, .d-e circle) { fill: #fff; }
 html[data-night] .tel .is-on > i, html[data-night] .tel i.is-on { background: #fff; }
 html[data-night] .tel .f-p { fill: #777; }
-html[data-night] .tel :is(.is-main, [aria-pressed="true"]), html[data-night] .tel-seg button[aria-pressed="true"] { background: #7a3b3b !important; }
+html[data-night] .tel :is(.is-main, [aria-pressed="true"]), html[data-night] .tel-seg button[aria-pressed="true"] { background: #7a3b3b !important; color: #fff !important; }
 
 /* list */
 .tel__rail { position: relative; border-right: 1px solid var(--line); overflow-y: auto; height: 0; min-height: 100%; padding: 6px 8px 14px; scrollbar-width: thin; scrollbar-color: rgba(240, 246, 252, .2) transparent; }

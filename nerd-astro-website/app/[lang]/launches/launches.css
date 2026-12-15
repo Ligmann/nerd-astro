@@ -2,7 +2,7 @@
    Graph paper is not decoration here: in the drawings one line is 10 or 20 metres. */
 .lx { --lx-flame: #e16f24; --lx-link: #0969da; --lx-good: #1a7f37; --lx-bad: #c62828; --lx-warn: #8a5300; --lx-live: #d1242f;
   --h1: #ffd9b8; --h2: #f6a565; --h3: #dd6b20; --h4: #9a3f06; --g1: #4a2300; --g2: #3b1c00; --g3: #1f0e00; --g4: #fff; padding-top: 68px; }
-html[data-theme="dark"] .lx { --lx-flame: #f0883e; --lx-link: #58a6ff; --lx-good: #3fb950; --lx-bad: #ff7b72; --lx-warn: #e3b341; --lx-live: #ff6a69;
+html[data-theme="dark"] .lx, html[data-night] .lx { --lx-flame: #f0883e; --lx-link: #58a6ff; --lx-good: #3fb950; --lx-bad: #ff7b72; --lx-warn: #e3b341; --lx-live: #ff6a69;
   --h1: #4a2a14; --h2: #8a4a1c; --h3: #d2762f; --h4: #ffb077; --g1: #ffe3cc; --g2: #fff; --g3: #1a0c00; --g4: #1a0c00; }
 .lx button, .lx-dlg button { cursor: pointer; }
 .lx :focus-visible { outline: 2px solid var(--lx-link); outline-offset: 2px; }
@@ -28,15 +28,15 @@ html[data-theme="dark"] .lx { --lx-flame: #f0883e; --lx-link: #58a6ff; --lx-good
 .lx-sec .hh__title, .lx-lineup .hh__title { font-size: clamp(28px, 3.6vw, 44px); }
 .lx-sec .hsec__top .tlink { margin-bottom: clamp(24px, 3vw, 36px); color: var(--lx-link); }
 .lx .hh__eye--orange { color: var(--lx-flame); }
-html:not([data-theme="dark"]) .lx .hh__eye--orange { color: #b4510c; }
-html:not([data-theme="dark"]) .lx .hh__eye--green { color: var(--lx-good); }
-html:not([data-theme="dark"]) .lx .hh__eye--blue { color: var(--lx-link); }
-html[data-theme="dark"] .lx .hh__eye--purple { color: #ab7df8; }
+html:not([data-theme="dark"]):not([data-night]) .lx .hh__eye--orange { color: #b4510c; }
+html:not([data-theme="dark"]):not([data-night]) .lx .hh__eye--green { color: var(--lx-good); }
+html:not([data-theme="dark"]):not([data-night]) .lx .hh__eye--blue { color: var(--lx-link); }
+html[data-theme="dark"] .lx .hh__eye--purple, html[data-night] .lx .hh__eye--purple { color: #ab7df8; }
 
 /* ---------- next launch ---------- */
 .lx-next { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); border: 1px solid var(--line); border-radius: 16px; background: var(--bg); overflow: hidden;
   box-shadow: 0 30px 70px -40px rgba(31, 35, 40, .35); }
-html[data-theme="dark"] .lx-next { box-shadow: 0 30px 70px -40px rgba(0, 0, 0, .9); }
+html[data-theme="dark"] .lx-next, html[data-night] .lx-next { box-shadow: 0 30px 70px -40px rgba(0, 0, 0, .9); }
 .lx-next.is-live { border-color: var(--lx-live); }
 .lx-next--plain { grid-template-columns: minmax(0, 1fr); }
 .lx-next__txt { display: grid; align-content: start; gap: 18px; padding: clamp(20px, 3.2vw, 44px); min-width: 0; }

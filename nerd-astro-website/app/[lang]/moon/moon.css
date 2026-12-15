@@ -164,7 +164,7 @@
 .mn-place__ll { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
 .mn-place__ll .mn-btn { min-height: 40px; }
 .mn-place__msg { color: #9a6700; }
-html[data-theme="dark"] .mn-place__msg, .mn .mn-place__msg { color: #f2cc60; }
+html[data-theme="dark"] .mn-place__msg, html[data-night] .mn-place__msg, .mn .mn-place__msg { color: #f2cc60; }
 
 /* below the globe */
 .mn-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 16px; }

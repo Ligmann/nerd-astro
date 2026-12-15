@@ -1,6 +1,6 @@
 /* Planets, asteroids, comets and meteors. Built on trajectory.css (classes tj-), own parts have so-. */
 .so-page { --lx-flame: #e16f24; --lx-link: #0969da; --lx-good: #1a7f37; --lx-bad: #c62828; --lx-warn: #8a5300; }
-html[data-theme="dark"] .so-page { --lx-flame: #f0883e; --lx-link: #58a6ff; --lx-good: #3fb950; --lx-bad: #ff7b72; --lx-warn: #e3b341; }
+html[data-theme="dark"] .so-page, html[data-night] .so-page { --lx-flame: #f0883e; --lx-link: #58a6ff; --lx-good: #3fb950; --lx-bad: #ff7b72; --lx-warn: #e3b341; }
 .so-page { --so-neo: #0b8a6f; --so-belt: #9a8f80; --so-trojans: #7a6fc0; --so-tno: #4c7fa6; --so-comets: #2f8fd8; --so-inter: #c2468b; --so-sel: #d9480f; }
 html[data-theme="dark"] .so-page { --so-neo: #3ecfa8; --so-belt: #8f8577; --so-trojans: #9d92e0; --so-tno: #78b0da; --so-comets: #7cc7ff; --so-inter: #f07bb8; --so-sel: #ff8a4c; }
 html[data-night="1"] .so-page { --so-neo: #e0b0b0; --so-belt: #7c5c5c; --so-trojans: #a87878; --so-tno: #946a6a; --so-comets: #f2caca; --so-inter: #ffdede; --so-sel: #ffe2e2; }

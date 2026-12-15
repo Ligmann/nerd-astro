@@ -4,7 +4,7 @@
   --tj-sun: #f0a41c; --tj-mercury: #8d8378; --tj-venus: #d39a35; --tj-earth: #2f7de1; --tj-mars: #cf5232; --tj-jupiter: #c08a58; --tj-saturn: #c9a24c; --tj-uranus: #46a9b6; --tj-neptune: #3f63d8; --tj-pluto: #9c8371; --tj-moon: #8b929a; --tj-small: #7d6b58; --tj-belt: #9c8366; --tj-kuiper: #4f7fa8;
   --tj-acc: var(--lx-flame); display: grid; grid-template-columns: 292px minmax(0, 1fr) 336px; grid-template-areas: "list main side"; height: clamp(600px, calc(100svh - 264px), 920px);
   border: 1px solid var(--line); border-radius: 14px; background: var(--bg); overflow: hidden; scroll-margin-top: 80px; font-size: 15px; box-shadow: 0 30px 70px -50px rgba(31, 35, 40, .4); }
-html[data-theme="dark"] .tj { --tj-bg: #070a10; --tj-grid: #141a24; --tj-ink: #e6edf3; --tj-muted: #9aa4af; --tj-orbit: #343d4a; --tj-craft: #a9c7e8; --tj-star: #dfe8f5;
+html[data-theme="dark"] .tj, html[data-night] .tj { --tj-bg: #070a10; --tj-grid: #141a24; --tj-ink: #e6edf3; --tj-muted: #9aa4af; --tj-orbit: #343d4a; --tj-craft: #a9c7e8; --tj-star: #dfe8f5;
   --tj-s0: #4595ee; --tj-s1: #e86a28; --tj-s2: #12ab8e; --tj-s3: #c88906; --tj-s4: #e0629a; --tj-s5: #2cab45;
   --tj-sun: #ffc74d; --tj-mercury: #a89d92; --tj-venus: #e6b75c; --tj-earth: #4b96f3; --tj-mars: #e0684a; --tj-jupiter: #d3a275; --tj-saturn: #dcbb70; --tj-uranus: #67c3cf; --tj-neptune: #6584ee; --tj-pluto: #b49b88; --tj-moon: #a4abb3; --tj-small: #a38f7a; --tj-belt: #c2ab8c; --tj-kuiper: #86b0d4; }
 /* red light mode shows only the red part of a colour: here the paths differ in brightness */
