@@ -25,8 +25,8 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   const { lang, slug } = await params;
   const p = pluginBySlug(slug);
   if (!p || !isLang(lang)) return {};
-  const title = `${p.name}: ${p.tagline[lang]} · Nerd Astro`;
-  const description = `${p.summary[lang]}`.slice(0, 300);
+  const title = `${p.meta?.title?.[lang] ?? `${p.name}: ${p.tagline[lang]}`} · Nerd Astro`;
+  const description = p.meta?.description?.[lang] ?? p.summary[lang];
   return {
     title, description,
     alternates: {

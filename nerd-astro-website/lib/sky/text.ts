@@ -4,7 +4,7 @@ import type { Kind } from './objects';
 
 const en = {
   tabs: { nav: 'SkyNightStar views', map: 'Sky map', tonight: 'Tonight', calendar: 'Calendar' },
-  meta: { title: 'SkyNightStar: live sky map and planner', desc: 'A planetarium in the browser: stars, planets, deep-sky objects and satellites for your place and time, with a planner for the night and a calendar of sky events. Free, no account, your place stays on your device.',
+  meta: { title: 'SkyNightStar: live sky map and planner', desc: 'A planetarium in the browser: stars, planets, deep-sky objects and satellites for your place and time, with a night planner and an events calendar. Free, no account, your place stays on your device.',
     tonightT: 'The sky tonight', tonightD: 'Darkness, Moon, planets, best objects for your equipment and Space Station passes for your place, tonight or any other night.', calT: 'Calendar of sky events', calD: 'Eclipses, conjunctions, oppositions, occultations, meteor showers and Moon phases for your place, with local times and calendar reminders.' },
   h1: 'SkyNightStar', loading: 'Loading the stars', noGl: 'This browser cannot draw the sky map (WebGL 2 is missing). The Tonight and Calendar pages work without it.', lost: 'The graphics card stopped the map.', reload: 'Reload', offline: 'Some sky data could not be loaded. Check your connection.', retry: 'Try again', close: 'Close', back: 'Back',
   mapLabel: 'Sky map. Arrow keys turn the view, plus and minus zoom, slash opens the search, L opens a list of what is up now.',
@@ -31,7 +31,7 @@ export type SkyText = typeof en;
 
 const pl: SkyText = {
   tabs: { nav: 'Widoki SkyNightStar', map: 'Mapa nieba', tonight: 'Dziś w nocy', calendar: 'Kalendarz' },
-  meta: { title: 'SkyNightStar: mapa nieba na żywo i planer', desc: 'Planetarium w przeglądarce: gwiazdy, planety, obiekty głębokiego nieba i satelity dla Twojego miejsca i czasu, z planerem nocy i kalendarzem zjawisk. Za darmo, bez konta, a Twoje miejsce zostaje w urządzeniu.',
+  meta: { title: 'SkyNightStar: mapa nieba na żywo i planer', desc: 'Planetarium w przeglądarce: gwiazdy, planety, obiekty głębokiego nieba i satelity dla Twojego miejsca i czasu, z planerem nocy i kalendarzem zjawisk. Za darmo, bez konta, miejsce zostaje w urządzeniu.',
     tonightT: 'Niebo dziś w nocy', tonightD: 'Ciemność, Księżyc, planety, najlepsze obiekty dla Twojego sprzętu i przeloty stacji kosmicznej nad Twoim miejscem, dziś i każdej innej nocy.', calT: 'Kalendarz zjawisk na niebie', calD: 'Zaćmienia, złączenia, opozycje, zakrycia, roje meteorów i fazy Księżyca dla Twojego miejsca, z lokalnymi godzinami i przypomnieniami do kalendarza.' },
   h1: 'SkyNightStar', loading: 'Wczytuję gwiazdy', noGl: 'Ta przeglądarka nie potrafi narysować mapy nieba (brakuje WebGL 2). Strony „Dziś w nocy” i „Kalendarz” działają bez niej.', lost: 'Karta graficzna zatrzymała mapę.', reload: 'Wczytaj ponownie', offline: 'Nie udało się pobrać części danych o niebie. Sprawdź połączenie.', retry: 'Spróbuj ponownie', close: 'Zamknij', back: 'Wstecz',
   mapLabel: 'Mapa nieba. Strzałki obracają widok, plus i minus przybliżają i oddalają, ukośnik otwiera wyszukiwarkę, L otwiera listę tego, co teraz widać.',
@@ -57,7 +57,7 @@ const pl: SkyText = {
 
 const de: SkyText = {
   tabs: { nav: 'SkyNightStar-Ansichten', map: 'Himmelskarte', tonight: 'Heute Nacht', calendar: 'Kalender' },
-  meta: { title: 'SkyNightStar: Himmelskarte live und Planer', desc: 'Ein Planetarium im Browser: Sterne, Planeten, Deep-Sky-Objekte und Satelliten für deinen Ort und deine Zeit, mit Nachtplaner und Kalender der Himmelsereignisse. Kostenlos, ohne Konto, dein Ort bleibt auf deinem Gerät.',
+  meta: { title: 'SkyNightStar: Himmelskarte live und Planer', desc: 'Planetarium im Browser: Sterne, Planeten, Deep-Sky-Objekte und Satelliten für deinen Ort und deine Zeit, mit Nachtplaner und Ereigniskalender. Kostenlos, ohne Konto, dein Ort bleibt auf dem Gerät.',
     tonightT: 'Der Himmel heute Nacht', tonightD: 'Dunkelheit, Mond, Planeten, die besten Objekte für deine Ausrüstung und Überflüge der Raumstation an deinem Ort, heute oder in jeder anderen Nacht.', calT: 'Kalender der Himmelsereignisse', calD: 'Finsternisse, Konjunktionen, Oppositionen, Bedeckungen, Meteorströme und Mondphasen für deinen Ort, mit Ortszeiten und Kalendererinnerungen.' },
   h1: 'SkyNightStar', loading: 'Sterne werden geladen', noGl: 'Dieser Browser kann die Himmelskarte nicht zeichnen (WebGL 2 fehlt). Die Seiten „Heute Nacht“ und „Kalender“ funktionieren auch ohne sie.', lost: 'Die Grafikkarte hat die Karte angehalten.', reload: 'Neu laden', offline: 'Ein Teil der Himmelsdaten konnte nicht geladen werden. Prüfe deine Verbindung.', retry: 'Erneut versuchen', close: 'Schließen', back: 'Zurück',
   mapLabel: 'Himmelskarte. Pfeiltasten drehen die Ansicht, Plus und Minus zoomen, der Schrägstrich öffnet die Suche, L öffnet die Liste der sichtbaren Objekte.',

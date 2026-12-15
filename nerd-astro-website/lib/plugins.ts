@@ -17,11 +17,18 @@ export interface Plugin {
   window: Text;
   console: string[];
   stats: { v: string; l: Text }[];
+  /** search results and link previews: a title (without " · Nerd Astro") when name + tagline is too long, a description of at most 200 characters */
+  meta?: { title?: Partial<Text>; description?: Text };
 }
 
 export const PLUGINS: Plugin[] = [
   {
     slug: 'clodeai',
+    meta: { description: {
+      en: 'Claude works inside your running Siril: it runs commands, measures stars, background and noise, checks frames and can supervise a whole stacking session. With a Claude.ai plan or an API key.',
+      pl: 'Claude pracuje w działającym Siril: uruchamia komendy, mierzy gwiazdy, tło i szum, ocenia klatki i może nadzorować całe stackowanie. Działa z subskrypcją Claude.ai albo z kluczem API.',
+      de: 'Claude arbeitet in deinem laufenden Siril: führt Befehle aus, misst Sterne, Hintergrund und Rauschen, bewertet Frames und überwacht ganze Stacking-Sessions. Mit Claude.ai-Abo oder API-Schlüssel.',
+    } },
     dir: 'nerd-astro-clodeAI',
     file: 'claude.py',
     name: 'clodeAI',
@@ -102,6 +109,11 @@ export const PLUGINS: Plugin[] = [
   },
   {
     slug: 'cockpit',
+    meta: { title: { de: 'Cockpit: Ein UX-Overlay für bequemeres Arbeiten in Siril' }, description: {
+      en: 'A floating panel next to Siril: drag to pan a zoomed image, one-click zoom and display modes, a searchable command palette, recent folders and a shortcut cheat sheet.',
+      pl: 'Pływający panel obok Siril: przesuwanie powiększonego obrazu przeciąganiem, powiększenie i tryby podglądu jednym kliknięciem, wyszukiwarka komend, ostatnie katalogi i ściąga skrótów.',
+      de: 'Ein schwebendes Panel neben Siril: vergrößerte Bilder per Ziehen verschieben, Zoom und Anzeigemodi mit einem Klick, durchsuchbare Befehlspalette, letzte Ordner und Übersicht der Tastenkürzel.',
+    } },
     dir: 'nerd-astro-cockpit',
     file: 'nerd_cockpit.py',
     name: 'Cockpit',
@@ -170,6 +182,11 @@ export const PLUGINS: Plugin[] = [
   },
   {
     slug: 'hotpixels',
+    meta: { description: {
+      en: 'Finds isolated hot (and optionally dead) pixels and replaces them with the median of their neighbours. On raw Bayer frames it compares only pixels of the same colour. One image or a whole sequence.',
+      pl: 'Wykrywa odizolowane gorące (i opcjonalnie martwe) piksele i zastępuje je medianą sąsiadów. Na surowych klatkach Bayera porównuje tylko piksele tego samego koloru. Jeden obraz albo cała sekwencja.',
+      de: 'Findet isolierte heiße (und optional tote) Pixel und ersetzt sie durch den Median der Nachbarn. Bei Bayer-Rohbildern vergleicht es nur Pixel derselben Farbe. Für ein Bild oder eine ganze Sequenz.',
+    } },
     dir: 'nerd-astro-hotpixels',
     file: 'nerd_hotpixels.py',
     name: 'Hot pixels',
@@ -235,6 +252,11 @@ export const PLUGINS: Plugin[] = [
   },
   {
     slug: 'background',
+    meta: { title: { en: 'Gradient: removes light pollution and protects nebulae', de: 'Gradient: entfernt Lichtverschmutzung und schützt Nebel' }, description: {
+      en: 'Models the background (city glow, the Moon, vignetting) from a grid of samples, skips stars and nebulae and removes it by subtraction or division. See before, model and after first.',
+      pl: 'Modeluje tło (łunę miasta, Księżyc, winietowanie) z siatki próbek, pomija gwiazdy i mgławice i usuwa je odejmowaniem albo dzieleniem. Najpierw widzisz obraz przed, model tła i obraz po.',
+      de: 'Modelliert den Hintergrund (Stadtlicht, Mond, Vignettierung) aus Stichproben, lässt Sterne und Nebel aus und entfernt ihn per Subtraktion oder Division. Vorher, Modell und Nachher siehst du zuerst.',
+    } },
     dir: 'nerd-astro-background',
     file: 'nerd_background.py',
     name: 'Gradient',
