@@ -33,7 +33,7 @@ const en = {
     films: { launch: 'launch footage', mission: 'film about the mission', newsreel: 'newsreel', documentary: 'documentary', press: 'press material', memorial: 'memorial service' } },
   share: 'Copy link', copied: 'Link copied', close: 'Close', notFound: 'This launch is not in the archive.',
   src: {
-    live: 'Live data', updated: 'updated', saved: 'The launch service is not answering. Showing data saved on', limited: 'The hourly limit of the launch service is used up. Showing data saved on', loading: 'Checking for changes…',
+    live: 'Live data', updated: 'updated', saved: 'Newer data is not available right now. Showing data from', loading: 'Checking for changes…',
     credit: 'Launch data:', credit2: 'Descriptions, dates and video links come from this source and may contain errors.', gap: 'Not covered yet: launches between', until: (d: string) => `These counts cover launches up to ${d}.`,
   },
   search: {
@@ -85,7 +85,7 @@ const pl: T = {
     films: { launch: 'zdjęcia ze startu', mission: 'film o misji', newsreel: 'kronika filmowa', documentary: 'dokument', press: 'materiał prasowy', memorial: 'uroczystość żałobna' } },
   share: 'Kopiuj link', copied: 'Skopiowano link', close: 'Zamknij', notFound: 'Tego startu nie ma w archiwum.',
   src: {
-    live: 'Dane na żywo', updated: 'aktualizacja', saved: 'Serwis z danymi nie odpowiada. Pokazujemy dane zapisane', limited: 'Godzinny limit zapytań do serwisu z danymi jest wyczerpany. Pokazujemy dane zapisane', loading: 'Sprawdzamy zmiany…',
+    live: 'Dane na żywo', updated: 'aktualizacja', saved: 'Nowsze dane są teraz niedostępne. Pokazujemy dane z', loading: 'Sprawdzamy zmiany…',
     credit: 'Dane o startach:', credit2: 'Opisy, terminy i linki do filmów pochodzą z tego źródła i mogą zawierać błędy.', gap: 'Jeszcze bez danych: starty między', until: (d) => `Liczby obejmują starty do ${d}.`,
   },
   search: {
@@ -136,7 +136,7 @@ const de: T = {
     films: { launch: 'Startaufnahmen', mission: 'Film über die Mission', newsreel: 'Wochenschau', documentary: 'Dokumentarfilm', press: 'Pressematerial', memorial: 'Trauerfeier' } },
   share: 'Link kopieren', copied: 'Link kopiert', close: 'Schließen', notFound: 'Dieser Start ist nicht im Archiv.',
   src: {
-    live: 'Live-Daten', updated: 'aktualisiert', saved: 'Der Datendienst antwortet nicht. Gezeigt werden Daten vom', limited: 'Das Stundenlimit des Datendienstes ist aufgebraucht. Gezeigt werden Daten vom', loading: 'Änderungen werden geprüft…',
+    live: 'Live-Daten', updated: 'aktualisiert', saved: 'Neuere Daten sind gerade nicht verfügbar. Gezeigt werden Daten vom', loading: 'Änderungen werden geprüft…',
     credit: 'Startdaten:', credit2: 'Beschreibungen, Termine und Videolinks stammen aus dieser Quelle und können Fehler enthalten.', gap: 'Noch ohne Daten: Starts zwischen', until: (d) => `Die Zahlen umfassen Starts bis ${d}.`,
   },
   search: {

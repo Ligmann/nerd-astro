@@ -28,9 +28,15 @@ Archive films about old launches are in `public/data/launches/films.json`, a lis
 of every film. `npm run launches` never changes it. After an edit run `npm run films` (with `-- --web` it also checks that every film
 still opens). We only link to the films or show the player of the site that has them.
 
-The browser adds newer launches itself (`lib/launches/feed.ts`): answers are kept in localStorage for 15 minutes (5 around a launch),
-and when the API is down or the limit is used up the saved data is shown with its date. Because the browser asks only for the 60 latest
-launches since the last update, run `npm run launches` and commit the result about once a month. It asks only for records changed since the last run;
+Visitors never contact The Space Devs. The server writes one file with the next launches and those of the last 45 days:
+```
+node scripts/fetch-launches-live.mjs /path/to/nerd-astro-orbit    # every 5 minutes; asks the API itself only when needed (5-7 requests an hour)
+```
+It writes `launches-live.json` (about 100-250 KB, gzip 30-60 KB) next to the orbit data, replaced atomically; on failure the old file stays,
+the exit code is 1 and nothing is asked for 15 minutes. The page (`lib/launches/feed.ts`) reads it every 3 minutes (every minute around a launch)
+from `NEXT_PUBLIC_LAUNCHES_DATA`, or from the folder of `NEXT_PUBLIC_ORBIT_DATA`. A file older than an hour is shown with its date; without a
+readable file the page shows the data built into it, also with its date. Serve the file with `Cache-Control: no-cache`.
+Because the file covers only 45 days, run `npm run launches` and commit the result about once a month. It asks only for records changed since the last run;
 `-- --full` downloads everything again (five to six hours because of the limit; it can be stopped and continued).
 
 Descriptions are in English, as the source gives them. Photos from the source are not used: most have no clear licence.

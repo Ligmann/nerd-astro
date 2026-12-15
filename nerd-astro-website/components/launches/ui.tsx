@@ -40,12 +40,12 @@ export function StatusBadge({ status, lang, live }: { status: Status | 'wait'; l
 export function SourceLine({ source, lang, now, hole }: { source: Source; lang: Lang; now: number; hole?: [number, number] | null }) {
   const t = tx(lang).src;
   const when = (ms: number, time = true) => dtf(lang, { day: 'numeric', month: 'long', year: 'numeric', ...(time ? { hour: '2-digit', minute: '2-digit' } : {}) } as Intl.DateTimeFormatOptions, now > 0).format(ms);
-  const bad = source.state === 'saved' || source.state === 'limited';
+  const bad = source.state === 'saved';
   return (
     <div className={`lx-src${bad ? ' lx-src--old' : ''}`}>
       <p role="status">
         <i aria-hidden="true" />
-        {source.state === 'loading' ? t.loading : source.state === 'live' ? `${t.live}, ${t.updated} ${when(source.at)}.` : `${source.state === 'limited' ? t.limited : t.saved} ${when(source.at)}.`}
+        {source.state === 'loading' ? t.loading : source.state === 'live' ? `${t.live}, ${t.updated} ${when(source.at)}.` : `${t.saved} ${when(source.at)}.`}
       </p>
       {hole && <p>{t.gap} {when(hole[0], false)} – {when(hole[1], false)}.</p>}
     </div>
