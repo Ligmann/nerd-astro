@@ -143,7 +143,7 @@ html[data-theme] .why__n { font-family: var(--body) !important; color: var(--mut
 
 /* ---------- footer ---------- */
 html[data-theme] .footer { background: var(--bg) !important; }
-.footer__in { padding-block: 56px 40px; }
+.footer > .wrap.footer__in { padding-block: 48px 36px; }
 .footer__col a, .footer__tag { color: var(--muted) !important; }
 .footer__col a:hover, .footer a:hover { color: var(--text) !important; text-decoration: underline; text-decoration-color: var(--now); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .footer__author a { color: var(--text) !important; text-decoration: underline; text-decoration-color: var(--now); text-decoration-thickness: 2px; text-underline-offset: 4px; }
